@@ -1,0 +1,224 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ритм · Онбординг</title><style>
+:root{color-scheme:light;--text:#172340;--muted:#596984;--primary:#365ae7;--line:#e4e9f4;--paper:#fff;--bg:#f4f6fb;--nav:#101b36}
+*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--bg);font:16px/1.5 "Inter",system-ui,sans-serif}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.12;letter-spacing:-.05em}h2{font-size:1.24rem;letter-spacing:-.025em}h3{font-size:1.04rem}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}small,.muted{color:var(--muted)}small{font-size:.875rem;display:block}
+.layout{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}.main{padding:42px clamp(22px,4vw,58px);width:100%;max-width:1550px}
+.sidebar{background:var(--nav);display:flex;flex-direction:column;padding:27px 17px;color:#dbe4ff}.brand{display:flex;gap:12px;align-items:center;font-weight:800;font-size:1.36rem;line-height:1.15;padding:6px 10px;color:#fff}.logo{height:42px;width:42px;border-radius:12px;background:#4467f3;color:white;display:grid;place-items:center;box-shadow:0 6px 18px #3454e35c}.brand small{font-weight:500;color:#afbddb;margin-top:3px}
+nav{display:grid;gap:6px;margin-top:41px}nav a{padding:11px 12px;border-radius:9px;font-weight:650;font-size:.95rem;display:flex;align-items:center;gap:11px}nav a:hover,nav a.selected{background:#26365c;color:white;text-decoration:none}.nav-icon{color:#a1b6ff;font-size:1.3rem;line-height:1}.profile{margin-top:auto;padding:17px 5px 5px;display:flex;gap:9px;align-items:center}.profile strong{font-size:.86rem}.profile small{color:#afbddb}.avatar{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:#e8edff;color:#344cc4;font-weight:800}.signout{padding:5px}.plain{background:none;color:inherit;border:0;padding:5px 3px;cursor:pointer}
+.hero{background:#233eaa;color:white;position:relative;overflow:hidden;padding:33px 32px;border-radius:19px;display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:22px}
+.hero:after{content:"";position:absolute;inset:auto -27px -166px auto;width:380px;height:380px;border:1px solid #7591ff;border-radius:50%;box-shadow:0 0 0 31px #ffffff10,0 0 0 63px #ffffff0f,0 0 0 96px #ffffff0a;pointer-events:none}
+.hero>*{position:relative;z-index:1}.hero p{margin-top:10px;color:#edf0ff}.top{margin-bottom:22px}.top .muted{margin-top:9px}.crumb{display:inline-block;margin-bottom:12px;color:#3f56a1;font-weight:650}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 22px}.tile,.panel{background:var(--paper);border:1px solid var(--line);border-radius:15px}.tile{padding:16px}.statkey{font-size:.88rem;color:var(--muted);font-weight:650}.statval{display:block;font-size:2rem;font-weight:800;letter-spacing:-.045em;line-height:1.2;margin:7px 0 1px}.stats .tile:nth-child(3) .statval{color:#a53231}
+.panel{padding:20px;margin-bottom:17px}.panel h2{margin-bottom:13px}.split{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(230px,1fr);gap:16px;align-items:start}.toolbar,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.toolbar{margin-bottom:12px}.toolbar input{flex:1;min-width:145px}.btn,button,input,select,textarea{font:inherit}.btn,button{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}.btn{padding:10px 14px;border:1px solid transparent;border-radius:9px;background:var(--primary);color:white;cursor:pointer;white-space:nowrap;font-weight:700;font-size:.9rem}.btn:hover{filter:brightness(.94);text-decoration:none}.btn.light{background:white;color:#263f9e}.btn.secondary{border-color:var(--line);background:#eef2ff;color:#334a9f}.btn.danger{background:#fff0ef;color:#a33039}.btn.compact{font-size:.84rem;padding:7px 9px}
+input,select,textarea{border-radius:8px;border:1px solid #cdd7eb;padding:8px 10px;background:white;color:var(--text);min-width:0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle}select{appearance:none;padding-right:2rem;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23596984' stroke-width='1.5'/%3E%3C/svg%3E");background-position:right .55rem center;background-size:1rem;background-repeat:no-repeat}textarea{resize:vertical}.fields>div{margin-bottom:13px}.fields label{display:block;font-weight:650;margin-bottom:4px}.fields input:not([type=checkbox]),.fields select,.fields textarea{width:100%}.form-panel{max-width:640px}.errorlist{color:#9e292e}.notice{padding:12px 15px;border-radius:9px;background:#e6f4ea;color:#215b38;margin-bottom:16px}.notice.error{background:#ffeeeb;color:#9e292e}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:11px 8px;border-bottom:1px solid var(--line);font-size:.875rem;vertical-align:middle}th{color:var(--muted);font-weight:700;background:#f6f8fd;white-space:nowrap}td:first-child{min-width:155px}tr:last-child td{border-bottom:0}.person{display:flex;align-items:center;gap:9px}.person .avatar{width:31px;height:31px;border-radius:8px}.progress{appearance:none;width:76px;height:6px;vertical-align:middle;margin-left:4px;border:0;border-radius:9px;overflow:hidden;background:#e9edfb;color:var(--primary)}progress::-webkit-progress-bar{background:#e9edfb}progress::-webkit-progress-value{background:var(--primary)}progress::-moz-progress-bar{background:var(--primary)}
+.tag{padding:4px 8px;border-radius:999px;background:#edf1ff;color:#334a9f;font-size:.84rem;font-weight:700;white-space:nowrap;display:inline-block}.tag.red{background:#feebec;color:#98353e}.tag.green{background:#e5f6eb;color:#266541}.agenda{list-style:none;padding:0;margin:0}.agenda li{border-top:1px solid var(--line);padding:11px 0}.agenda a{font-size:.91rem;font-weight:700}.agenda .tag{margin-bottom:4px}.empty{padding:13px 0;color:var(--muted)}details{margin-top:13px}summary{cursor:pointer;font-weight:700}details form{margin-top:13px}
+.login-shell{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.login-intro{display:grid;place-items:center;background:var(--nav);color:white;padding:36px}.login-intro p{color:#c3d0f0;margin-top:15px;max-width:440px}.login-card{display:grid;place-items:center;padding:24px}.login-card .panel{width:min(100%,440px);padding:29px}.login-card .panel p{margin-bottom:16px}.login-card .btn{width:100%;margin-bottom:12px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #698aff;outline-offset:3px}
+@media(max-width:1110px){.split{grid-template-columns:1fr}}@media(max-width:790px){.layout{grid-template-columns:1fr}.sidebar{padding:13px 15px;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}.profile{margin:0 0 0 auto;padding:0}.signout{padding:0}nav{margin:0;display:flex;flex-wrap:wrap;gap:2px}.brand{padding:0}.main{padding:22px 15px}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.hero{align-items:start;flex-direction:column;padding:23px 18px}.panel{padding:13px}.login-shell{grid-template-columns:1fr}.login-intro{padding:28px 20px;place-items:start}.profile{margin-left:0}}
+</style>
+</head><body><div class="layout"><aside class="sidebar"><div class="brand"><span class="logo">Р</span><span>Ритм<small>Онбординг</small></span></div><nav id="nav"></nav><div class="profile"><label for="role">Демо-роль</label></div><select id="role"><option value="hr">HR</option><option value="manager">Руководитель</option><option value="it">ИТ-специалист</option><option value="employee">Новый сотрудник</option></select></aside><main id="app" class="main"></main></div>
+<script>
+"use strict";
+const app = document.querySelector("#app");
+const nav = document.querySelector("#nav");
+const roleSelect = document.querySelector("#role");
+const roles = {hr:"HR", manager:"Руководитель", it:"ИТ-специалист", employee:"Новый сотрудник"};
+const statuses = {open:"К выполнению", active:"В работе", done:"Выполнена", cancelled:"Отменена"};
+const key = "ritm-standalone-v1";
+const date = new Date();
+const today = [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+const offset = (day, amount) => {const d = new Date(day+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+amount); return d.toISOString().slice(0,10)};
+const fmt = day => day.split("-").reverse().join(".");
+const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const seed = [
+  ["Подготовить рабочее место","it",-3,true],
+  ["Создать учётную запись","it",-1,true],
+  ["Провести вводную встречу","hr",0,false],
+  ["Согласовать цели адаптации","manager",2,false],
+  ["Изучить командную документацию","employee",5,false]
+];
+const makeCase = (id,name,position,start,plan) => ({
+  id,name,position,start,plan:plan.id,items:plan.items.map(i=>({...i})), cancelled:false,
+  tasks:[],events:["Карточка создана"]
+});
+function generate(record) {
+  for (const item of record.items) {
+    if (!record.tasks.some(task => task.id === item.id)) {
+      record.tasks.push({...item,due:offset(record.start,item.days),status:"open", completed:"",minutes:0});
+    }
+  }
+}
+function initial() {
+  const plan = {id:1,title:"Стандартный онбординг ИТ",version:1,
+    items:seed.map(([title,role,days,critical], i)=>({id:i+1,title,role,days,critical}))};
+  const cases = [
+    makeCase(1,"Анна Волкова","Frontend-разработчик",offset(today,2),plan),
+    makeCase(2,"Михаил Петров","Системный аналитик",offset(today,-2),plan)
+  ];
+  cases.forEach(generate);
+  Object.assign(cases[0].tasks[0],{status:"done",completed:today,minutes:25});
+  return {plans:[plan],cases};
+}
+let state;
+try {state = JSON.parse(localStorage.getItem(key)) || initial()} catch {state = initial()}
+let role = "hr", view = "home", selected = null, query = "", notice = "", storageOK = true;
+function save() {
+  try {localStorage.setItem(key,JSON.stringify(state)); storageOK = true}
+  catch {storageOK = false}
+}
+const canReport = () => role === "hr" || role === "manager";
+const visible = () => state.cases.filter(c => role !== "employee" || c.id === selected);
+const tasksFor = c => c.tasks.filter(t => canReport() || t.role === role);
+const nextId = rows => Math.max(0,...rows.map(row=>row.id))+1;
+const button = (label, action, id="", css="secondary") =>
+  `<button type="button" class="btn ${css}" data-action="${action}" data-id="${id}">${label}</button>`;
+const statusTag = t => t.status === "done" ? '<span class="tag green">Выполнена</span>' :
+  t.due < today && ["open","active"].includes(t.status) ? '<span class="tag red">Просрочена</span>' :
+  `<span class="tag">${statuses[t.status]}</span>`;
+const table = (heads, rows) => `<div class="scroll"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.join(""):`<tr><td colspan="${heads.length}">Записей пока нет.</td></tr>`}</tbody></table></div>`;
+const tile = (title, value) => `<div class="tile"><span class="statkey">${title}</span><strong class="statval">${value}</strong></div>`;
+const panel = (title, body) => `<section class="panel"><h2>${title}</h2>${body}</section>`;
+function home() {
+  const records = visible();
+  const active = records.filter(c=>!c.cancelled);
+  const tasks = active.flatMap(tasksFor);
+  return `<header class="hero"><div><h1>Онбординг</h1><p>Демонстрационные данные · ${roles[role]}</p></div>${role==="hr"?button("+ Новый онбординг","new","","light"):""}</header>
+  <div class="stats">${tile("Действующие карточки",active.length)}${tile("Выходы за 7 дней",active.filter(c=>c.start>=today&&c.start<=offset(today,6)).length)}
+  ${tile("Просроченные задачи",tasks.filter(t=>t.due<today&&["open","active"].includes(t.status)).length)}
+  ${tile("Выполненные задачи",tasks.filter(t=>t.status==="done").length)}</div>${panel("Карточки онбординга",
+    `<form class="toolbar" data-form="search"><input aria-label="Имя или должность" name="query" placeholder="Имя или должность" value="${esc(query)}"><button class="btn secondary">Найти</button></form>`+
+    table(["Сотрудник","Дата выхода","Прогресс",""], records.filter(c=>(c.name+" "+c.position).toLowerCase().includes(query.toLowerCase())).map(c=>{
+      const list=tasksFor(c);
+      return `<tr><td><strong>${esc(c.name)}</strong><small>${esc(c.position)}</small></td><td>${fmt(c.start)}</td><td>${c.cancelled?"Отменён":list.filter(t=>t.status==="done").length+" / "+list.length}</td><td>${button("Открыть","case",c.id)}</td></tr>`;
+    })))}`;
+}
+function field(name, label, type="text", value="") {
+  return `<div><label>${label}<input required name="${name}" type="${type}" value="${esc(value)}" ${type==="text"?'maxlength="120"':""}></label></div>`;
+}
+const form = (action,fields,label) => `<form class="fields" data-form="${action}">${fields}<button class="btn">${label}</button></form>`;
+function newCase() {
+  return panel("Новый онбординг", form("new",field("name","Имя сотрудника")+field("position","Должность")+
+    field("start","Дата выхода","date",today)+`<div><label>Шаблон<select name="plan">${state.plans.filter(p=>p.items.length).map(p=>`<option value="${p.id}">${esc(p.title)} · v${p.version}</option>`).join("")}</select></label></div>`,"Создать карточку"));
+}
+function detail(c) {
+  const rows = tasksFor(c).slice().sort((a,b)=>a.due.localeCompare(b.due)).map(t=>`<tr><td>${esc(t.title)}${t.critical?"<small>Критично до выхода</small>":""}</td><td>${roles[t.role]}</td><td>${fmt(t.due)}</td><td>${statusTag(t)}</td><td>${!c.cancelled&&t.role===role?button("Изменить","task",t.id):""}</td></tr>`);
+  let controls = "";
+  if (canReport() && !c.cancelled) {
+    controls = panel("Управление карточкой",(role==="hr"?button("Проверить и дополнить план","generate"):"")+
+      `<details><summary>Перенести дату выхода</summary>${form("move",field("start","Новая дата","date",c.start)+field("reason","Причина"),"Сохранить")}</details>
+       <details><summary>Отменить онбординг</summary>${form("cancel",field("reason","Причина"),"Подтвердить отмену")}</details>`);
+  }
+  return `<header class="top"><h1>${esc(c.name)}</h1><p class="muted">${esc(c.position)} · Выход ${fmt(c.start)}${c.cancelled?" · Отменён":""}</p></header>`+
+    panel("План адаптации",table(["Мероприятие","Исполнитель","Срок","Статус",""],rows))+controls+
+    (canReport()?panel("История изменений",`<ul class="agenda">${c.events.slice().reverse().map(e=>`<li>${esc(e)}</li>`).join("")}</ul>`):"");
+}
+let taskId = null, planId = null;
+function taskEditor(c) {
+  const task = c.tasks.find(t=>t.id===taskId && t.role===role);
+  return panel(esc(task.title),form("task",`<div><label>Статус<select name="status">${["open","active","done"].map(s=>`<option value="${s}" ${task.status===s?"selected":""}>${statuses[s]}</option>`).join("")}</select></label></div>
+  <div><label>Активное время, мин<input name="minutes" type="number" min="0" max="100000" required value="${task.minutes}"></label></div>`,"Сохранить"));
+}
+function plans() {
+  return panel("Шаблоны",table(["Название","Версия","Мероприятий",""],state.plans.map(p=>`<tr><td>${esc(p.title)}</td><td>${p.version}</td><td>${p.items.length}</td><td>${button("Открыть","plan",p.id)}</td></tr>`)))+
+    panel("Новый шаблон",form("newplan",field("title","Название"),"Создать"));
+}
+function planEditor(p) {
+  const locked = state.cases.some(c=>c.plan===p.id);
+  return panel(esc(p.title)+" · v"+p.version,table(["Мероприятие","Роль","Смещение, дней",""],p.items.map(t=>`<tr><td>${esc(t.title)}</td><td>${roles[t.role]}</td><td>${t.days}</td><td>${t.critical?"Критично":""}${locked?"":button("Убрать","remove",t.id)}</td></tr>`)))+
+    panel("Управление шаблоном",button("Копировать в новую версию","clone")+
+    (locked?"":`<details open><summary>Добавить мероприятие</summary>${form("item",field("title","Название")+
+      `<div><label>Роль<select name="role">${Object.entries(roles).map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label></div>
+      <div><label>Смещение от даты выхода, дней<input type="number" name="days" min="-365" max="365" value="0" required></label></div>
+      <div><label><input type="checkbox" name="critical"> Критично до выхода</label></div>`,"Добавить")}</details>`));
+}
+function report() {
+  const cases=state.cases.filter(c=>!c.cancelled);
+  const due=cases.flatMap(c=>c.tasks).filter(t=>t.due<today);
+  const expected=cases.reduce((sum,c)=>sum+c.items.length,0);
+  const readyCases=cases.filter(c=>c.start<=today && c.items.some(t=>t.critical));
+  const ready=readyCases.filter(c=>c.items.filter(t=>t.critical).every(i=>{
+    const t=c.tasks.find(task=>task.id===i.id);
+    return t?.completed && t.completed<c.start;
+  })).length;
+  const closed=cases.filter(c=>c.tasks.length&&c.tasks.every(t=>t.status==="done"));
+  const minutes=closed.flatMap(c=>c.tasks).filter(t=>t.role!=="employee").reduce((sum,t)=>sum+t.minutes,0);
+  const ratio=(n,d,scale,unit)=>d?`${+(n/d*scale).toFixed(1)} ${unit}`:"—";
+  return `<header class="top"><h1>Отчёт по онбордингу</h1><p class="muted">Расчёт по карточкам этой демоверсии</p></header><div class="stats">
+  ${tile("Готовность к первому дню",ratio(ready,readyCases.length,100,"%"))}
+  ${tile("Трудоёмкость сопровождения",ratio(minutes,closed.length,1/60,"чел.-ч"))}
+  ${tile("Задачи, выполненные в срок",ratio(due.filter(t=>t.completed&&t.completed<=t.due).length,due.length,100,"%"))}
+  ${tile("Полнота обязательных мероприятий",ratio(cases.flatMap(c=>c.tasks).length,expected,100,"%"))}</div>`;
+}
+function render() {
+  const c=state.cases.find(x=>x.id===selected), p=state.plans.find(x=>x.id===planId);
+  nav.innerHTML=button("Обзор","home")+(role==="hr"?button("Шаблоны","plans"):"")+(canReport()?button("Отчёты","report"):"");
+  const pages={home,new:newCase,case:()=>detail(c),task:()=>taskEditor(c),plans,plan:()=>planEditor(p),report};
+  app.innerHTML=(notice?`<p class="notice" role="status">${esc(notice)}</p>`:"")+
+    (!storageOK?'<p class="notice error">Браузер ограничил сохранение. Изменения действуют до закрытия страницы.</p>':"")+pages[view]();
+}
+roleSelect.addEventListener("change",()=>{
+  role=roleSelect.value;
+  selected=role==="employee"?(state.cases.find(c=>c.id===selected)||state.cases[0]).id:null;
+  view="home"; query=""; notice=""; render();
+});
+document.addEventListener("click",event=>{
+  const b=event.target.closest("[data-action]");
+  if (!b) return;
+  const {action,id}=b.dataset, c=state.cases.find(x=>x.id===selected), p=state.plans.find(x=>x.id===planId);
+  notice="";
+  if (["home","new","plans","report"].includes(action)) view=action;
+  if (action==="case") {selected=Number(id); view="case"}
+  if (action==="task") {taskId=Number(id); view="task"}
+  if (action==="plan") {planId=Number(id); view="plan"}
+  if (action==="generate") {const n=c.tasks.length; generate(c); save(); notice="Добавлено задач: "+(c.tasks.length-n)}
+  if (action==="clone") {
+    const copy={...p,id:nextId(state.plans),version:Math.max(...state.plans.filter(x=>x.title===p.title).map(x=>x.version))+1,items:p.items.map(i=>({...i}))};
+    state.plans.push(copy); planId=copy.id; save();
+  }
+  if (action==="remove") {p.items=p.items.filter(t=>t.id!==Number(id)); save()}
+  render();
+});
+app.addEventListener("submit",event=>{
+  event.preventDefault();
+  const {form:action}=event.target.dataset, f=new FormData(event.target);
+  const c=state.cases.find(x=>x.id===selected), p=state.plans.find(x=>x.id===planId);
+  notice="";
+  if (action==="search") query=f.get("query").trim();
+  if (action==="new") {
+    if (!f.get("name").trim()||!f.get("position").trim()) {notice="Введите имя и должность."; render(); return}
+    const record=makeCase(nextId(state.cases),f.get("name").trim(),f.get("position").trim(),f.get("start"),state.plans.find(x=>x.id===Number(f.get("plan"))));
+    generate(record); state.cases.push(record); selected=record.id; view="case"; notice="Карточка создана.";
+  }
+  if (action==="task") {
+    const t=c.tasks.find(x=>x.id===taskId);
+    t.status=f.get("status"); t.completed=t.status==="done"?(t.completed||today):"";
+    t.minutes=Number(f.get("minutes")); c.events.push(t.title+" — "+statuses[t.status]); view="case";
+  }
+  if (action==="move") {
+    c.events.push("Перенос с "+fmt(c.start)+" на "+fmt(f.get("start"))+" · "+f.get("reason"));
+    c.start=f.get("start");
+    c.tasks.filter(t=>["open","active"].includes(t.status)).forEach(t=>{t.due=offset(c.start,t.days)});
+  }
+  if (action==="cancel") {
+    c.cancelled=true; c.events.push("Отмена · "+f.get("reason"));
+    c.tasks.filter(t=>t.status!=="done").forEach(t=>{t.status="cancelled"});
+  }
+  if (action==="newplan") {
+    const title=f.get("title").trim();
+    if (!title || state.plans.some(x=>x.title===title)) {notice="Укажите новое название шаблона."; render(); return}
+    const plan={id:nextId(state.plans),title,version:1,items:[]};
+    state.plans.push(plan); planId=plan.id; view="plan";
+  }
+  if (action==="item") {
+    const days=Number(f.get("days")), critical=f.has("critical"), title=f.get("title").trim();
+    if (!title || (critical&&days>=0)) {notice="Укажите название и отрицательное смещение для критической задачи."; render(); return}
+    p.items.push({id:nextId(p.items),title,role:f.get("role"),days,critical});
+  }
+  if (action!=="search") save();
+  render();
+});
+save();
+render();
+</script></body></html>
