@@ -1,0 +1,26 @@
+digraph RITM {
+  graph [rankdir=LR, bgcolor="white", pad=.24, nodesep=.37, ranksep=.55, fontname="DejaVu Sans", fontsize=20, labelloc=t, label="Ритм · логическая схема данных"];
+  node [shape=plain, fontname="DejaVu Sans", fontsize=12];
+  edge [fontname="DejaVu Sans", fontsize=10, color="#536980", arrowsize=.7];
+  dept [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#e3eeff"><B>portal_department</B></TD></TR><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>UQ name</TD></TR></TABLE>>];
+  users [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#e3eeff"><B>auth_user</B></TD></TR><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>UQ username<BR ALIGN="LEFT"/>password, is_active</TD></TR></TABLE>>];
+  groups [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#e3eeff"><B>auth_group</B></TD></TR><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>UQ name</TD></TR></TABLE>>];
+  membership [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#e3eeff"><B>auth_user_groups</B></TD></TR><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>FK user_id, group_id<BR ALIGN="LEFT"/>UQ (user_id, group_id)</TD></TR></TABLE>>];
+  plan [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#e3eeff"><B>portal_plan</B></TD></TR><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>UQ (title, version)<BR ALIGN="LEFT"/>published</TD></TR></TABLE>>];
+  item [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#e3eeff"><B>portal_item</B></TD></TR><TR><TD ALIGN="LEFT">PK id · FK plan_id<BR ALIGN="LEFT"/>title, role, offset<BR ALIGN="LEFT"/>critical, required</TD></TR></TABLE>>];
+  card [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#d6e7ff"><B>portal_case</B></TD></TR><TR><TD ALIGN="LEFT">PK id · FK department_id, plan_id<BR ALIGN="LEFT"/>FK employee_id, manager_id<BR ALIGN="LEFT"/>FK specialist_id, coordinator_id<BR ALIGN="LEFT"/>start, actual_start, cancelled</TD></TR></TABLE>>];
+  task [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#d6e7ff"><B>portal_task</B></TD></TR><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>FK case_id, item_id, assignee_id<BR ALIGN="LEFT"/>UQ (case_id, item_id)<BR ALIGN="LEFT"/>initial_due, due, status<BR ALIGN="LEFT"/>completed, minutes</TD></TR></TABLE>>];
+  event [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#7a93b0"><TR><TD BGCOLOR="#e3eeff"><B>portal_event</B></TD></TR><TR><TD ALIGN="LEFT">PK id · FK case_id, actor_id<BR ALIGN="LEFT"/>FK task_id (NULL допустим)<BR ALIGN="LEFT"/>kind, details (JSONB)<BR ALIGN="LEFT"/>text, created</TD></TR></TABLE>>];
+  groups -> membership [label="1:N"];
+  users -> membership [label="1:N"];
+  dept -> card [label="1:N"];
+  users -> card [label="1:N · четыре роли"];
+  users -> task [label="1:N · исполнитель"];
+  users -> event [label="1:N · автор"];
+  plan -> card [label="1:N"];
+  plan -> item [label="1:N"];
+  item -> task [label="1:N"];
+  card -> task [label="1:N"];
+  card -> event [label="1:N"];
+  task -> event [label="1:N"];
+}

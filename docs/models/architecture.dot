@@ -1,0 +1,15 @@
+digraph Components {
+  graph [rankdir=LR, bgcolor="white", pad=.25, nodesep=.35, ranksep=.60, fontname="DejaVu Sans", fontsize=20, labelloc=t, label="Ритм · компоненты серверной сборки"];
+  node [shape=box, style="rounded,filled",fillcolor="#e8f1ff",color="#7a93b0",fontname="DejaVu Sans",fontsize=13,margin=".2,.14"];
+  edge [color="#536980",fontname="DejaVu Sans",fontsize=11];
+  browser [label="Браузер\nHR · руководитель · ИТ · новичок"];
+  app [label="Gunicorn / Django\nФормы, сессии, CSRF, доступ к карточкам"];
+  logic [label="Предметные операции\nШаблоны, генерация, сроки, KPI"];
+  admin [label="Django Admin\nПользователи, роли, подразделения"];
+  store [shape=cylinder,label="PostgreSQL 17\nКарточки, задачи, аудит"];
+  browser -> app [label="HTTP(S)"];
+  app -> logic [label="вызов сервиса"];
+  app -> admin [label="staff"];
+  logic -> store [label="ORM, транзакции"];
+  admin -> store [label="ORM"];
+}

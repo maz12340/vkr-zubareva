@@ -1,0 +1,15 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<header class="top"><a class="crumb" href="{% url 'dashboard' %}">Обзор</a><h1>{{ case.name }}</h1><p class="muted">{{ case.position }} · {{ case.department }} · Выход {{ case.start|date:"d.m.Y" }}{% if case.actual_start %} · Фактический выход {{ case.actual_start|date:"d.m.Y H:i" }}{% endif %}{% if case.cancelled %} · Онбординг отменён{% endif %}</p></header>
+<section class="panel"><h2>План адаптации</h2><div class="scroll"><table><thead><tr><th>Мероприятие</th><th>Исполнитель</th><th>Срок</th><th>Статус</th><th>Действие</th></tr></thead><tbody>
+{% for task in tasks %}<tr><td><strong>{{ task.item.title }}</strong>{% if task.item.critical %}<small>Критично до выхода</small>{% endif %}{% if task.item.instructions %}<small>{{ task.item.instructions }}</small>{% endif %}</td><td>{{ task.assignee.get_full_name|default:task.assignee.username }}</td><td>{{ task.due|date:"d.m.Y" }}</td><td><span class="tag {% if task.overdue %}red{% elif task.status == 'done' %}green{% endif %}">{% if task.overdue %}Просрочена{% else %}{{ task.get_status_display }}{% endif %}</span></td><td>{% if task.assignee_id == user.id and not case.cancelled and task.status != 'cancelled' %}<a class="btn secondary compact" href="{% url 'task' task.pk %}">Изменить</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">Назначенных задач пока нет.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% if role == 'hr' or role == 'manager' %}
+{% if not case.cancelled %}<section class="panel"><h2>Управление карточкой</h2>
+{% if role == 'hr' %}<form method="post" action="{% url 'case_action' case.pk 'regenerate' %}">{% csrf_token %}<button class="btn secondary">Проверить и дополнить план</button></form>{% endif %}
+{% if not case.actual_start %}<details><summary>Подтвердить фактический выход</summary><form method="post" class="fields form-panel" action="{% url 'case_action' case.pk 'confirm-start' %}">{% csrf_token %}{{ confirm_start.as_div }}<button class="btn secondary">Подтвердить выход</button></form></details>
+<details><summary>Перенести дату выхода</summary><form method="post" class="fields form-panel" action="{% url 'case_action' case.pk 'reschedule' %}">{% csrf_token %}{{ reschedule.as_div }}<button class="btn secondary">Сохранить новую дату</button></form></details>{% endif %}
+<details><summary>Отменить онбординг</summary><form method="post" class="fields form-panel" action="{% url 'case_action' case.pk 'cancel' %}">{% csrf_token %}<div><label for="reason">Причина отмены</label><input id="reason" name="reason" required maxlength="110"></div><button class="btn danger">Подтвердить отмену</button></form></details></section>{% endif %}
+<section class="panel"><h2>История изменений</h2><ul class="agenda">{% for event in events %}<li>{{ event.text }}<small>{{ event.actor.get_full_name|default:event.actor.username }} · {{ event.created|date:"d.m.Y H:i" }}</small></li>{% empty %}<li class="empty">Записей пока нет.</li>{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

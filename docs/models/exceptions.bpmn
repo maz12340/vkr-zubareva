@@ -1,0 +1,142 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Ritm" targetNamespace="https://ritm.example/bpmn/exceptions">
+  <bpmn:collaboration id="Collaboration_Ritm">
+    <bpmn:participant id="Participant_Ritm" name="Обработка исключений · перенос или отмена" processRef="Process_Ritm"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Ritm" name="Обработка исключений · перенос или отмена" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Ritm">
+      <bpmn:lane id="Lane_0" name="HR /|руководитель">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Choose</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Ритм">
+        <bpmn:flowNodeRef>Move</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Log</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Получено изменение">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Choose" name="Указать действие и причину">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Decision" name="Операция">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Move" name="Изменить дату и сроки открытых задач">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Cancel" name="Отменить карточку и открытые задачи">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Merge" name="">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Log" name="Сохранить событие в журнале">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End" name="Состояние сохранено">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start" targetRef="Choose"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Choose" targetRef="Decision"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Decision" targetRef="Move" name="Перенос"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Decision" targetRef="Cancel" name="Отмена"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Move" targetRef="Merge"/>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Cancel" targetRef="Merge"/>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Merge" targetRef="Log"/>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Log" targetRef="End"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Ritm">
+    <bpmndi:BPMNPlane id="Plane_Ritm" bpmnElement="Collaboration_Ritm">
+      <bpmndi:BPMNShape id="Shape_Participant_Ritm" bpmnElement="Participant_Ritm" isHorizontal="true">
+        <dc:Bounds x="22" y="70" width="1246" height="285"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_0" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="53" y="70" width="1215" height="113"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_1" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="53" y="183" width="1215" height="172"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start" bpmnElement="Start">
+        <dc:Bounds x="190" y="106" width="32" height="32"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Choose" bpmnElement="Choose">
+        <dc:Bounds x="263" y="96" width="160" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Decision" bpmnElement="Decision">
+        <dc:Bounds x="469" y="102" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Move" bpmnElement="Move">
+        <dc:Bounds x="614" y="202" width="199" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Cancel" bpmnElement="Cancel">
+        <dc:Bounds x="614" y="287" width="199" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Merge" bpmnElement="Merge">
+        <dc:Bounds x="883" y="249" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Log" bpmnElement="Log">
+        <dc:Bounds x="978" y="244" width="183" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End" bpmnElement="End">
+        <dc:Bounds x="1216" y="253" width="32" height="32"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_1" bpmnElement="Flow_1">
+        <di:waypoint x="222" y="122"/>
+        <di:waypoint x="263" y="122"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_2" bpmnElement="Flow_2">
+        <di:waypoint x="423" y="122"/>
+        <di:waypoint x="469" y="122"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_3" bpmnElement="Flow_3">
+        <di:waypoint x="509" y="122"/>
+        <di:waypoint x="565" y="122"/>
+        <di:waypoint x="565" y="227"/>
+        <di:waypoint x="614" y="227"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="511" y="100" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_4" bpmnElement="Flow_4">
+        <di:waypoint x="489" y="142"/>
+        <di:waypoint x="489" y="312"/>
+        <di:waypoint x="614" y="312"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="491" y="120" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_5" bpmnElement="Flow_5">
+        <di:waypoint x="813" y="227"/>
+        <di:waypoint x="903" y="227"/>
+        <di:waypoint x="903" y="249"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_6" bpmnElement="Flow_6">
+        <di:waypoint x="813" y="312"/>
+        <di:waypoint x="903" y="312"/>
+        <di:waypoint x="903" y="289"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_7" bpmnElement="Flow_7">
+        <di:waypoint x="923" y="269"/>
+        <di:waypoint x="978" y="269"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_8" bpmnElement="Flow_8">
+        <di:waypoint x="1161" y="269"/>
+        <di:waypoint x="1216" y="269"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

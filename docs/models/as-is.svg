@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1420" height="514" viewBox="0 0 1420 514" role="img">
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 Z" fill="#334d68"/></marker></defs>
+<rect width="1420" height="514" fill="white"/>
+<text x="22" y="46" font-family="DejaVu Sans" font-size="26" font-weight="700" fill="#173247">As-Is · ручная координация выхода</text>
+<rect x="22" y="70" width="1376" height="105" fill="#f7faff" stroke="#8c9fb2"/>
+<rect x="22" y="70" width="145" height="105" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="126.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">HR</text>
+<rect x="22" y="175" width="1376" height="105" fill="#ffffff" stroke="#8c9fb2"/>
+<rect x="22" y="175" width="145" height="105" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="231.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">Руководитель</text>
+<rect x="22" y="280" width="1376" height="105" fill="#f7faff" stroke="#8c9fb2"/>
+<rect x="22" y="280" width="145" height="105" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="336.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">ИТ-служба</text>
+<rect x="22" y="385" width="1376" height="105" fill="#ffffff" stroke="#8c9fb2"/>
+<rect x="22" y="385" width="145" height="105" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="441.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">Новый сотрудник</text>
+<polyline points="224,120 258,120" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="410,120 435,120 435,224 456,224" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="630,224 650,224 650,329 671,329" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="856,329 880,329 880,224 899,224" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="1084,224 1112,224 1112,434 1138,434" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="1313,434 1363,434" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<circle cx="207.0" cy="120.0" r="17.0" fill="#f4fbff" stroke="#174fa8" stroke-width="1.5"/>
+<rect x="258" y="94" width="152" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="334.0" y="115.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Передать сведения</text>
+<text x="334.0" y="134.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">о выходе</text>
+<rect x="456" y="198" width="174" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="543.0" y="219.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Вручную составить</text>
+<text x="543.0" y="238.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">перечень и сроки</text>
+<rect x="671" y="303" width="185" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="763.5" y="324.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Подготовить технику</text>
+<text x="763.5" y="343.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">и согласовать доступы</text>
+<rect x="899" y="198" width="185" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="991.5" y="219.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Собрать статусы</text>
+<text x="991.5" y="238.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">и сверить готовность</text>
+<rect x="1138" y="408" width="175" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="1225.5" y="429.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Выполнить задачи</text>
+<text x="1225.5" y="448.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">адаптации</text>
+<circle cx="1380.0" cy="435.0" r="17.0" fill="#f4fbff" stroke="#174fa8" stroke-width="2.8"/>
+</svg>

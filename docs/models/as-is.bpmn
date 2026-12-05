@@ -1,0 +1,129 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Ritm" targetNamespace="https://ritm.example/bpmn/as-is">
+  <bpmn:collaboration id="Collaboration_Ritm">
+    <bpmn:participant id="Participant_Ritm" name="As-Is · ручная координация выхода" processRef="Process_Ritm"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Ritm" name="As-Is · ручная координация выхода" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Ritm">
+      <bpmn:lane id="Lane_0" name="HR">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Notify</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Руководитель">
+        <bpmn:flowNodeRef>Plan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Review</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="ИТ-служба">
+        <bpmn:flowNodeRef>Prepare</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Новый сотрудник">
+        <bpmn:flowNodeRef>Learn</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Дата подтверждена">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Notify" name="Передать сведения о выходе">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Plan" name="Вручную составить перечень и сроки">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Prepare" name="Подготовить технику и согласовать доступы">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Review" name="Собрать статусы и сверить готовность">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Learn" name="Выполнить задачи адаптации">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End" name="План закрыт">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start" targetRef="Notify"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Notify" targetRef="Plan"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Plan" targetRef="Prepare"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Prepare" targetRef="Review"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Review" targetRef="Learn"/>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Learn" targetRef="End"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Ritm">
+    <bpmndi:BPMNPlane id="Plane_Ritm" bpmnElement="Collaboration_Ritm">
+      <bpmndi:BPMNShape id="Shape_Participant_Ritm" bpmnElement="Participant_Ritm" isHorizontal="true">
+        <dc:Bounds x="22" y="70" width="1376" height="420"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_0" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="53" y="70" width="1345" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_1" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="53" y="175" width="1345" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_2" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="53" y="280" width="1345" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_3" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="53" y="385" width="1345" height="105"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start" bpmnElement="Start">
+        <dc:Bounds x="190" y="103" width="34" height="34"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Notify" bpmnElement="Notify">
+        <dc:Bounds x="258" y="94" width="152" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Plan" bpmnElement="Plan">
+        <dc:Bounds x="456" y="198" width="174" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Prepare" bpmnElement="Prepare">
+        <dc:Bounds x="671" y="303" width="185" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Review" bpmnElement="Review">
+        <dc:Bounds x="899" y="198" width="185" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Learn" bpmnElement="Learn">
+        <dc:Bounds x="1138" y="408" width="175" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End" bpmnElement="End">
+        <dc:Bounds x="1363" y="418" width="34" height="34"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_1" bpmnElement="Flow_1">
+        <di:waypoint x="224" y="120"/>
+        <di:waypoint x="258" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_2" bpmnElement="Flow_2">
+        <di:waypoint x="410" y="120"/>
+        <di:waypoint x="435" y="120"/>
+        <di:waypoint x="435" y="224"/>
+        <di:waypoint x="456" y="224"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_3" bpmnElement="Flow_3">
+        <di:waypoint x="630" y="224"/>
+        <di:waypoint x="650" y="224"/>
+        <di:waypoint x="650" y="329"/>
+        <di:waypoint x="671" y="329"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_4" bpmnElement="Flow_4">
+        <di:waypoint x="856" y="329"/>
+        <di:waypoint x="880" y="329"/>
+        <di:waypoint x="880" y="224"/>
+        <di:waypoint x="899" y="224"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_5" bpmnElement="Flow_5">
+        <di:waypoint x="1084" y="224"/>
+        <di:waypoint x="1112" y="224"/>
+        <di:waypoint x="1112" y="434"/>
+        <di:waypoint x="1138" y="434"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_6" bpmnElement="Flow_6">
+        <di:waypoint x="1313" y="434"/>
+        <di:waypoint x="1363" y="434"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,14 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<header class="hero"><div><h1>Онбординг</h1><p>{% if role == 'employee' %}Ваш план адаптации и предстоящие задачи{% else %}Готовность сотрудников к выходу и сроки задач{% endif %}</p></div>{% if role == 'hr' %}<a class="btn light" href="{% url 'new_case' %}">+ Новый онбординг</a>{% endif %}</header>
+<section class="stats" aria-label="Сводка">{% for name, value in stats %}<div class="tile"><span class="statkey">{{ name }}</span><strong class="statval">{{ value }}</strong></div>{% endfor %}</section>
+<div class="split">
+<section class="panel"><h2>{% if role == 'employee' %}Мои планы{% else %}Карточки онбординга{% endif %}</h2>
+<form class="toolbar" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Имя, должность или подразделение" aria-label="Имя, должность или подразделение"><select name="status" aria-label="Состояние"><option value="">Все карточки</option><option value="active" {% if status == 'active' %}selected{% endif %}>Действующие</option><option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Отменённые</option></select><button class="btn secondary">Найти</button></form>
+<div class="scroll"><table><thead><tr><th>Сотрудник</th><th>Дата выхода</th>{% if role == 'hr' or role == 'manager' %}<th>Прогресс</th>{% endif %}<th>План</th></tr></thead><tbody>
+{% for case in cases %}<tr><td><div class="person"><span class="avatar">{{ case.name|slice:":1" }}</span><div><a href="{% url 'case' case.pk %}"><strong>{{ case.name }}</strong></a><small>{{ case.position }} · {{ case.department }}</small></div></div></td><td>{{ case.start|date:"d.m.Y" }}</td>{% if role == 'hr' or role == 'manager' %}<td>{% if case.cancelled %}<span class="tag red">Отменён</span>{% else %}{{ case.completion }}% <progress class="progress" value="{{ case.completion }}" max="100" aria-label="Прогресс"></progress>{% endif %}</td>{% endif %}<td><a class="btn secondary compact" href="{% url 'case' case.pk %}">Открыть</a></td></tr>
+{% empty %}<tr><td colspan="4" class="empty">Карточек по выбранным условиям нет.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel"><h2>Ближайшие задачи</h2><ul class="agenda">{% for task in upcoming %}<li><span class="tag {% if task.overdue %}red{% endif %}">{{ task.due|date:"d.m.Y" }}{% if task.overdue %} · Просрочена{% endif %}</span><br><a href="{% url 'case' task.case_id %}">{{ task.item.title }}</a><small>{{ task.case.name }}</small></li>{% empty %}<li class="empty">Открытых задач нет.</li>{% endfor %}</ul></section>
+</div>
+{% endblock %}

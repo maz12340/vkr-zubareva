@@ -1,0 +1,6 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<header class="top"><h1>Отчёт по онбордингу</h1><p class="muted">Расчёт по записям в системе за выбранный период</p></header>
+<section class="panel"><form class="toolbar"><label for="from">Выход с</label><input id="from" type="date" name="from" value="{{ start|date:'Y-m-d' }}"><label for="to">по</label><input id="to" type="date" name="to" value="{{ end|date:'Y-m-d' }}"><button class="btn">Рассчитать</button></form><small>Карточек в выборке: {{ count }}. При отсутствии наблюдений отображается прочерк.</small></section>
+<div class="stats">{% for row in rows %}<article class="tile"><h2 class="statkey">{{ row.title }}</h2><p class="statval">{% if row.value is not None %}{{ row.value }} <small style="display:inline">{{ row.unit }}</small>{% else %}—{% endif %}</p><small>{{ row.formula }}</small><small>{{ row.top|floatformat:2 }} / {{ row.bottom }}</small></article>{% endfor %}</div>
+{% endblock %}

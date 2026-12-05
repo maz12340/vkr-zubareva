@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% block title %}Ритм · Онбординг{% endblock %}</title>{% include 'portal/style.html' %}</head>
+<body>{% if user.is_authenticated %}
+<div class="layout"><aside class="sidebar">
+<a href="{% url 'dashboard' %}" class="brand"><span class="logo">Р</span><span>Ритм<small>Онбординг</small></span></a>
+<nav aria-label="Основное меню">
+<a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'case' %}selected{% endif %}"><span class="nav-icon">▦</span> Обзор</a>
+{% if role == 'hr' %}<a href="{% url 'plans' %}" class="{% if request.resolver_match.url_name == 'plans' or request.resolver_match.url_name == 'plan' %}selected{% endif %}"><span class="nav-icon">▤</span> Шаблоны</a>{% endif %}
+{% if role == 'hr' or role == 'manager' %}<a href="{% url 'report' %}" class="{% if request.resolver_match.url_name == 'report' %}selected{% endif %}"><span class="nav-icon">▥</span> Отчёты</a>{% endif %}
+{% if user.is_staff %}<a href="{% url 'admin:index' %}">Администрирование</a>{% endif %}
+</nav>
+<div class="profile"><span class="avatar">{{ user.first_name|default:user.username|slice:":1" }}</span><div><strong>{{ user.get_full_name|default:user.username }}</strong><small>{{ role_label }}</small></div></div>
+<form method="post" action="{% url 'logout' %}" class="signout">{% csrf_token %}<button class="plain">Выйти</button></form>
+</aside><main class="main">
+{% for message in messages %}<div class="notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main></div>
+{% else %}{% block guest %}{% endblock %}{% endif %}</body></html>

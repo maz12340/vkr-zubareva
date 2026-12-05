@@ -1,0 +1,4 @@
+{% extends 'portal/base.html' %}
+{% block content %}<header class="top"><h1>Шаблоны</h1><p class="muted">Наборы мероприятий для формирования планов адаптации</p></header>
+<div class="split"><section class="panel"><h2>Шаблоны онбординга</h2><ul class="agenda">{% for plan in plans %}<li><a href="{% url 'plan' plan.pk %}">{{ plan.title }}</a><small>Версия {{ plan.version }} · {% if plan.published %}Опубликована{% else %}Черновик{% endif %} · Мероприятий: {{ plan.items.all|length }}</small></li>{% empty %}<li>Шаблонов пока нет.</li>{% endfor %}</ul></section>
+<section class="panel"><h2>Новый шаблон</h2><form method="post" class="fields">{% csrf_token %}{{ form.as_div }}<button class="btn">Создать</button></form></section></div>{% endblock %}

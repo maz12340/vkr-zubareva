@@ -1,0 +1,12 @@
+digraph Route {
+  graph [rankdir=TB, bgcolor="white", pad=.25, nodesep=.30, ranksep=.32, fontname="DejaVu Sans", fontsize=19, labelloc=t, label="Ритм · сценарий формирования плана"];
+  node [shape=box, style="rounded,filled",fillcolor="#e8f1ff",color="#7a93b0",fontname="DejaVu Sans",fontsize=12,margin=".23,.13"];
+  edge [color="#536980",fontname="DejaVu Sans",fontsize=11];
+  hr [label="HR · выбрать подразделение, участников, дату и версию шаблона"];
+  validate [label="Django · проверить роль, поля и опубликованный шаблон"];
+  save [label="Транзакция · записать карточку и взять блокировку"];
+  generate [label="Генератор · рассчитать сроки и вставить отсутствующие задачи"];
+  audit [label="Журнал · сохранить число задач и идентификатор версии"];
+  result [label="Браузер · показать карточку и текущий план"];
+  hr -> validate -> save -> generate -> audit -> result;
+}

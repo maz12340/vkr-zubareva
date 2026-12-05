@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="544" viewBox="0 0 1480 544" role="img">
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 Z" fill="#334d68"/></marker></defs>
+<rect width="1480" height="544" fill="white"/>
+<text x="22" y="46" font-family="DejaVu Sans" font-size="26" font-weight="700" fill="#173247">To-Be · единая карточка в «Ритме»</text>
+<rect x="22" y="70" width="1436" height="88" fill="#f7faff" stroke="#8c9fb2"/>
+<rect x="22" y="70" width="145" height="88" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="118.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">HR</text>
+<rect x="22" y="158" width="1436" height="98" fill="#ffffff" stroke="#8c9fb2"/>
+<rect x="22" y="158" width="145" height="98" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="211.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">Ритм</text>
+<rect x="22" y="256" width="1436" height="88" fill="#f7faff" stroke="#8c9fb2"/>
+<rect x="22" y="256" width="145" height="88" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="304.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">ИТ-служба</text>
+<rect x="22" y="344" width="1436" height="88" fill="#ffffff" stroke="#8c9fb2"/>
+<rect x="22" y="344" width="145" height="88" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="392.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">Руководитель</text>
+<rect x="22" y="432" width="1436" height="88" fill="#f7faff" stroke="#8c9fb2"/>
+<rect x="22" y="432" width="145" height="88" fill="#f1f5fa" stroke="#8c9fb2"/>
+<text x="94" y="480.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">Новый сотрудник</text>
+<polyline points="214,112 239,112" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="398,112 413,112 413,205 430,205" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="597,205 635,205" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="653,187 653,112 716,112" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="653,223 653,298 716,298" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="889,112 948,112 948,187" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="889,298 948,298 948,223" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="966,205 987,205 987,386 1008,386" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="1182,386 1199,386 1199,475 1216,475" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="1378,475 1410,475" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
+<circle cx="198.0" cy="112.0" r="16.0" fill="#f4fbff" stroke="#174fa8" stroke-width="1.5"/>
+<rect x="239" y="87" width="159" height="50" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="318.5" y="107.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Создать карточку</text>
+<text x="318.5" y="126.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">и выбрать шаблон</text>
+<rect x="430" y="180" width="167" height="50" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="513.5" y="200.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Создать задачи</text>
+<text x="513.5" y="219.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">и рассчитать сроки</text>
+<polygon points="653.0,187 671,205.0 653.0,223 635,205.0" fill="#fff3cd" stroke="#173247" stroke-width="1.4"/>
+<text x="653.0" y="212.0" text-anchor="middle" font-family="DejaVu Sans" font-size="24" fill="#173247" font-weight="400">+</text>
+<rect x="716" y="87" width="173" height="50" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="802.5" y="107.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Выполнить кадровые</text>
+<text x="802.5" y="126.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">поручения</text>
+<rect x="716" y="273" width="173" height="50" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="802.5" y="293.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Отметить готовность</text>
+<text x="802.5" y="312.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">технических ресурсов</text>
+<polygon points="948.0,187 966,205.0 948.0,223 930,205.0" fill="#fff3cd" stroke="#173247" stroke-width="1.4"/>
+<text x="948.0" y="212.0" text-anchor="middle" font-family="DejaVu Sans" font-size="24" fill="#173247" font-weight="400">+</text>
+<rect x="1008" y="361" width="174" height="50" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="1095.0" y="381.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Проверить план</text>
+<text x="1095.0" y="400.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">и подтвердить выход</text>
+<rect x="1216" y="450" width="162" height="50" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
+<text x="1297.0" y="470.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Выполнить задачи</text>
+<text x="1297.0" y="489.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">своей роли</text>
+<circle cx="1426.0" cy="475.0" r="16.0" fill="#f4fbff" stroke="#174fa8" stroke-width="2.8"/>
+</svg>
