@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from hiring.models import Document, HiringCase, Meeting, Stage
-from hiring.process import ACADEMIC, BRIEFING_CODES, TEAM_LOGINS, briefing_deadline, month_deadline
+from hiring.process import ACADEMIC, BRIEFING_CODES, TEAM_LOGINS, briefing_deadline
 from hiring.workflow import generate, notify, record
 from portal.models import Department
 
@@ -53,16 +53,12 @@ class Command(BaseCommand):
             ("employee5", "Научный сотрудник", HiringCase.Staff.SCIENTIFIC, primary, faculty, 21),
         ]
         for login, position, staff, employment, department, days in rows:
-            competition = today - timedelta(days=7) if staff == teaching else None
             start = today + timedelta(days=days)
-            if competition:
-                start = min(start, month_deadline(competition))
             case, added = HiringCase.objects.get_or_create(employee=users.get(username=login), staff=staff,
                 employment=employment, process_version=2, defaults={
                     "coordinator": coordinator, "representative": representative, "position": position,
                     "department": department, "start": start, "visit_from": today,
                     "academic_lead": lead if staff == teaching else None,
-                    "competition": competition,
                     "military": login == "employee", "first_job": login == "employee2",
                     "has_tax_certificate": login != "employee2",
                 })
@@ -73,7 +69,7 @@ class Command(BaseCommand):
                     issued = timezone.now()
                     case.access_from = issued
                     case.save(update_fields=["access_from"])
-                    ready = ["application", "handoff", "extract", "documents", "release"]
+                    ready = ["application", "handoff", "documents", "release"]
                     if login == "employee2":
                         ready += ["visit", "directions", *BRIEFING_CODES, "medical", "decision", "contract", "order", "handoff_1c"]
                         case.decision, case.decided_at = HiringCase.Decision.PROCEED, issued

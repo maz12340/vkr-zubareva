@@ -1,4 +1,3 @@
-from calendar import monthrange
 from datetime import timedelta
 
 from portal.models import Role
@@ -67,15 +66,20 @@ BRIEFING_INSTRUCTIONS = (
     "Заполните контрольный лист и предъявите его очно. Ответственный подтверждает факт прохождения в системе."
 )
 
-# Calendar week and month are independent: the first is for briefings, the second is for the PPS contract.
+# Calendar week for on-site briefings starts when UCO issues the control sheet.
 def briefing_deadline(issued):
     return issued + timedelta(days=7)
 
 
-def month_deadline(day):
-    month = day.month % 12 + 1
-    year = day.year + (day.month == 12)
-    return day.replace(year=year, month=month, day=min(day.day, monthrange(year, month)[1]))
+FACULTY_EXCLUDED_STAGES = frozenset({"application", "handoff", "extract", "contract"})
+FACULTY_STAGES = {
+    "documents": ("Передача карточки и проверка кадровых сведений",
+                  "УКО открывает маршрут принятого преподавателя и проверяет документы для оставшихся кадровых действий."),
+    "decision": ("Проверка завершения кадровых процедур",
+                 "УКО сверяет контрольный лист, состоявшийся визит и применимые подтверждения."),
+    "order": ("Ознакомление с кадровыми документами",
+              "УКО отмечает ознакомление с локальными документами и правилами, применимыми к принятому преподавателю."),
+}
 
 
 ROUTE = [
@@ -83,8 +87,6 @@ ROUTE = [
      "Кандидат заполняет заявление по своей категории. Подразделение принимает заявление и подтверждает согласование."),
     ("handoff", "Передача заявления в УКО", Role.MANAGER, -19,
      "Представитель подразделения передаёт согласованное заявление в Управление кадрового обеспечения."),
-    ("extract", "Поступление выписки из Учёного совета", Role.HR, -18,
-     "УКО отмечает получение выписки по итогам конкурса ППС."),
     ("documents", "Полный комплект документов", Role.HR, -17,
      "УКО сверяет перечень для данного вида трудоустройства, принимает документы и фиксирует проверку."),
     ("release", "Выдача контрольного листа и открытие доступа", Role.HR, -16,
@@ -99,7 +101,7 @@ ROUTE = [
     ("decision", "Решение УКО по оформлению", Role.HR, -5,
      "УКО проверяет результаты и подтверждает продолжение оформления либо регистрирует прекращение процедуры."),
     ("contract", "Подписание трудового договора", Role.HR, -3,
-     "УКО фиксирует факт и дату подписания. Для ППС контролируется срок в один календарный месяц от завершения конкурса."),
+     "УКО фиксирует факт и дату подписания."),
     ("order", "Ознакомление с приказом о приёме", Role.HR, -2,
      "УКО фиксирует ознакомление, когда приказ оформлен."),
     ("handoff_1c", "Учёт в 1С и передача сведений", Role.HR, -1,
@@ -117,7 +119,7 @@ ROUTE = [
 ]
 
 DEPENDENCIES = {
-    "handoff": ["application"], "extract": ["handoff"], "documents": ["handoff", "extract"],
+    "handoff": ["application"], "documents": ["handoff"],
     "release": ["documents"], "visit": ["release"], "directions": ["release"],
     **{code: ["release"] for code in BRIEFING_CODES},
     "medical": ["directions"],

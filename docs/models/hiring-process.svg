@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="5110" height="1318" viewBox="0 0 5110 1318" role="img">
 <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 Z" fill="#334d68"/></marker></defs>
 <rect width="5110" height="1318" fill="white"/>
-<text x="22" y="46" font-family="DejaVu Sans" font-size="26" font-weight="700" fill="#173247">Приём на работу в ФУ · целевой процесс</text>
+<text x="22" y="46" font-family="DejaVu Sans" font-size="26" font-weight="700" fill="#173247">Приём АУП и научных сотрудников в ФУ · TO-BE</text>
 <rect x="22" y="70" width="5066" height="102" fill="#f7faff" stroke="#8c9fb2"/>
 <rect x="22" y="70" width="145" height="102" fill="#f1f5fa" stroke="#8c9fb2"/>
 <text x="94" y="116.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">Кандидат /</text>
@@ -93,8 +93,8 @@
 <text x="665.0" y="218.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Согласовать заявление</text>
 <text x="665.0" y="237.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">и передать в УКО</text>
 <rect x="794" y="299" width="192" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
-<text x="890.0" y="320.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Сверить документы,</text>
-<text x="890.0" y="339.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">для ППС получить выписку</text>
+<text x="890.0" y="320.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Сверить документы</text>
+<text x="890.0" y="339.5" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">по категории и виду найма</text>
 <rect x="1019" y="299" width="192" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>
 <text x="1115.0" y="330.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="400">Выдать контрольный лист</text>
 <rect x="1244" y="401" width="192" height="52" rx="10" fill="#e9f2ff" stroke="#174fa8" stroke-width="1.5"/>

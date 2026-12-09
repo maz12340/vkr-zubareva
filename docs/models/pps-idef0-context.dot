@@ -1,0 +1,15 @@
+digraph idef0 {
+  graph [rankdir=TB, bgcolor="#ffffff", pad=0.25, nodesep=0.4, ranksep=0.55, labelloc=t, label="IDEF0 A-0 · Онбординг принятого преподавателя\nЦель: определить необходимые условия и результаты · Точка зрения: УКО", fontname="DejaVu Sans", fontsize=16, fontcolor="#153f4e"];
+  node [fontname="DejaVu Sans", fontsize=11, fontcolor="#243b47"];
+  edge [arrowsize=.75, color="#365965"];
+  a0 [shape=box, style=filled, fillcolor="#e8f3f5", color="#7496a0", margin="0.35,0.17", label="Сопроводить онбординг\nпринятого преподавателя\n\n0"];
+  input [shape=plaintext, label="Вход\nСведения о преподавателе,\nкафедре и начале работы"];
+  control [shape=plaintext, label="Управление\nПравила ФУ, применимость процедур,\nсрок инструктажей, права доступа"];
+  result [shape=plaintext, label="Выход\nКадровые отметки, готовые доступы,\nподтверждение действий подразделений"];
+  mechanism [shape=plaintext, label="Механизмы\nУКО, преподаватель, кафедра, службы,\nИС «Ритм» и системы подразделений"];
+  {rank=same; input; a0; result;}
+  control -> a0:n;
+  a0:s -> mechanism [dir=back];
+  input:e -> a0:w;
+  a0:e -> result:w;
+}

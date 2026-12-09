@@ -8,7 +8,7 @@ from portal.models import Role
 
 from .models import Document, HiringCase, Meeting, Stage, Visit
 from .uploads import MAX_DOCUMENT_SIZE
-from .process import ACADEMIC, month_deadline
+from .process import ACADEMIC
 
 DATE = {"type": "date"}
 DATE_TIME = {"type": "datetime-local"}
@@ -18,13 +18,13 @@ class HiringForm(forms.ModelForm):
     class Meta:
         model = HiringCase
         fields = ["employee", "department", "position", "staff", "employment", "start", "visit_from", "representative",
-                  "competition", "academic_lead", "first_job", "military", "renamed", "has_tax_certificate",
+                  "academic_lead", "first_job", "military", "renamed", "has_tax_certificate",
                   "has_awards", "medical", "psychiatric", "criminal_record"]
         labels = {
             "employee": "Сотрудник", "department": "Подразделение или кафедра", "position": "Должность",
-            "staff": "Категория персонала", "employment": "Вид трудоустройства", "start": "Плановая дата выхода",
+            "staff": "Категория персонала", "employment": "Вид трудоустройства", "start": "Дата начала работы",
             "visit_from": "Визит в УКО возможен с", "representative": "Ответственный от подразделения или кафедры",
-            "competition": "Дата успешного прохождения конкурса ППС", "academic_lead": "Ответственный по УМР",
+            "academic_lead": "Ответственный по УМР",
             "first_job": "Первое трудоустройство", "military": "Требуется воинский учёт",
             "renamed": "В документах указана другая фамилия", "has_tax_certificate": "Есть свидетельство ИНН",
             "has_awards": "Есть государственные, правительственные или ведомственные награды",
@@ -32,7 +32,6 @@ class HiringForm(forms.ModelForm):
             "criminal_record": "Справка о наличии или отсутствии судимости",
         }
         help_texts = {
-            "competition": "Заполняется для ППС после прохождения конкурса.",
             "academic_lead": "Для ППС укажите заместителя заведующего кафедрой по УМР.",
             "military": "Используется в данном перечне для основного места работы.",
             "medical": "Применимость медицинских документов и справки о судимости УКО уточняет по должности.",
@@ -40,7 +39,6 @@ class HiringForm(forms.ModelForm):
         widgets = {
             "start": forms.DateInput(attrs=DATE),
             "visit_from": forms.DateInput(attrs=DATE),
-            "competition": forms.DateInput(attrs=DATE),
         }
 
     def __init__(self, *args, **kwargs):
@@ -52,20 +50,13 @@ class HiringForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         start = data.get("start")
-        competition = data.get("competition")
         if start and not date(1900, 1, 1) <= start <= date(2100, 12, 31):
             self.add_error("start", "Допустимы даты с 1900 по 2100 год.")
         if data.get("staff") == HiringCase.Staff.FACULTY:
-            if not competition:
-                self.add_error("competition", "Укажите дату прохождения конкурса для ППС.")
-            elif competition.year > 2100 or competition > timezone.localdate() or (start and competition > start):
-                self.add_error("competition", "Дата конкурса не должна быть в будущем или после даты выхода.")
-            if start and competition and competition.year <= 2100 and start > month_deadline(competition):
-                self.add_error("start", "Плановая дата приёма ППС должна быть в пределах календарного месяца после конкурса.")
             if not data.get("academic_lead"):
                 self.add_error("academic_lead", "Назначьте ответственного по УМР.")
         else:
-            data["competition"] = data["academic_lead"] = None
+            data["academic_lead"] = None
         if data.get("employment") == HiringCase.Employment.EXTERNAL:
             data["first_job"] = data["military"] = False
         if start and data.get("visit_from") and data["visit_from"] > start:

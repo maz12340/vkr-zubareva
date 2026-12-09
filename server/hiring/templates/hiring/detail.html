@@ -5,12 +5,12 @@
   <span class="hire-kicker">{{ case.get_staff_display }} · {{ case.get_employment_display }}</span>
   <h1>{{ case.name }}</h1>
   <p>{{ case.position }} · {{ case.department }} · Выход {{ case.start|date:"d.m.Y" }}</p>
-  {% if case.competition %}<p>Конкурс завершён {{ case.competition|date:"d.m.Y" }} · Договор до {{ case.contract_deadline|date:"d.m.Y" }}</p>{% endif %}
+  {% if case.faculty_onboarding %}<p>Онбординг принятого преподавателя</p>{% endif %}
   {% if briefing_due %}<p>Четыре очных инструктажа до {{ briefing_due|date:"d.m.Y" }} включительно.</p>{% endif %}
   {% if role == 'hr' and not case.opened and not case.declined %}<p>Доступ кандидата откроется после выдачи контрольного листа.</p>{% endif %}
 </div>
 <div class="hire-links">
-  <a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланк заявления</a>
+  {% if not case.faculty_onboarding %}<a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланк заявления</a>{% endif %}
   {% if case.process_version == 2 and not case.declined %}
   {% if role == 'hr' or role == 'employee' %}<a class="btn hire-secondary" href="{% url 'hiring:briefing_form' case.pk %}">Контрольный лист</a>{% endif %}
   {% endif %}
@@ -65,7 +65,7 @@
       </div>
       {% empty %}<p class="hire-meta">Время ещё не назначено.</p>{% endfor %}
       {% if eligible_visit %}<p><a class="btn hire-primary" href="{% url 'hiring:request_visit' case.pk %}">Запросить визит</a></p>
-      {% elif role == 'employee' and not visits %}<p class="hire-sub">Запись откроется после передачи заявления{% if case.staff == 'faculty' %} и получения выписки Учёного совета{% endif %}.</p>{% endif %}
+      {% elif role == 'employee' and not visits %}<p class="hire-sub">Время визита и место приёма подтверждает УКО.</p>{% endif %}
     </section>
     {% endif %}
     {% if documents %}

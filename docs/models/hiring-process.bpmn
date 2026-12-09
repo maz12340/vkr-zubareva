@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Ritm" targetNamespace="https://ritm.example/bpmn/hiring-process">
   <bpmn:collaboration id="Collaboration_Ritm">
-    <bpmn:participant id="Participant_Ritm" name="Приём на работу в ФУ · целевой процесс" processRef="Process_Ritm"/>
+    <bpmn:participant id="Participant_Ritm" name="Приём АУП и научных сотрудников в ФУ · TO-BE" processRef="Process_Ritm"/>
   </bpmn:collaboration>
-  <bpmn:process id="Process_Ritm" name="Приём на работу в ФУ · целевой процесс" isExecutable="false">
+  <bpmn:process id="Process_Ritm" name="Приём АУП и научных сотрудников в ФУ · TO-BE" isExecutable="false">
     <bpmn:laneSet id="LaneSet_Ritm">
       <bpmn:lane id="Lane_0" name="Кандидат /|сотрудник">
         <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
@@ -71,7 +71,7 @@
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Check" name="Сверить документы, для ППС получить выписку">
+    <bpmn:userTask id="Check" name="Сверить документы по категории и виду найма">
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>

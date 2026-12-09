@@ -20,8 +20,11 @@ from .forms import (
     VisitReviewForm,
 )
 from .models import Document, HiringCase, Meeting, Notice, OfficeContact, Participation, Question, Stage, Visit
-from .process import ACADEMIC, BRIEFING_CODES, CONTACTS, FU_DOCUMENTS, MILITARY, TEAM_LABELS, briefing_deadline
-from .workflow import available_stages, generate, notify, record, remind, role_of, stage_available, stage_recipients, visible_cases
+from .process import ACADEMIC, BRIEFING_CODES, CONTACTS, FACULTY_EXCLUDED_STAGES, FU_DOCUMENTS, MILITARY, TEAM_LABELS, briefing_deadline
+from .workflow import (
+    available_stages, generate, notify, record, remind, role_of, route_stages, stage_available, stage_recipients,
+    visible_cases,
+)
 
 ROLE_LABELS = {
     Role.HR: "Управление кадрового обеспечения",
@@ -59,7 +62,7 @@ def save_condition(request, form):
 
 
 def counters(case, role=None):
-    stages = list(case.stages.all())
+    stages = route_stages(case)
     active = available_stages(case, stages)
     if role in TEAM_LABELS:
         stages = [stage for stage in stages if stage.owner == role]
@@ -139,16 +142,20 @@ def new(request):
             case.coordinator = request.user
             case.save()
             generate(case)
-            record(case, request.user, "Создана карточка и сформирован маршрут.")
+            action = ("Создана карточка онбординга принятого преподавателя." if case.faculty_onboarding
+                      else "Создана карточка и сформирован маршрут.")
+            record(case, request.user, action)
             for recipient in [case.employee, case.representative]:
                 notify(case, recipient, "created", "Назначен маршрут приёма на работу.")
         return redirect("hiring:case", pk=case.pk)
-    return form_page(request, "Новый приём на работу", form, description=(
-        "Выберите категорию персонала и вид трудоустройства. Система сформирует маршрут и список документов."))
+    return form_page(request, "Новая карточка оформления", form, description=(
+        "Выберите категорию и вид трудоустройства. Для ППС карточка открывается на принятого преподавателя."))
 
 
 def accessible_documents(case, role):
     query = case.documents.defer("encrypted_file")
+    if case.faculty_onboarding:
+        query = query.exclude(stage__code__in=FACULTY_EXCLUDED_STAGES)
     if role == Role.MANAGER:
         return query.filter(owner=Role.MANAGER)
     if role not in (Role.HR, Role.EMPLOYEE):
@@ -180,7 +187,7 @@ def detail(request, pk):
         stage = get_object_or_404(case.stages, owner=role)
         return page(request, "team", case=case, stage=stage, office=directory().get(stage.code))
     done, total, current = counters(case)
-    stages = list(case.stages.all())
+    stages = route_stages(case)
     available = {stage.pk for stage in available_stages(case, stages)}
     offices = directory()
     for stage in stages:
@@ -202,7 +209,7 @@ def detail(request, pk):
     return page(request, "detail", case=case, done=done, total=total, current=current, documents=documents,
                 files_enabled=files_enabled, visits=visits, eligible_visit=eligible_visit,
                 meetings=meetings, events=events, stages=stages, academic_role=ACADEMIC,
-                can_decline=role == Role.HR and not case.declined and not any(
+                can_decline=role == Role.HR and not case.faculty_onboarding and not case.declined and not any(
                     stage.code == "contract" and stage.status == Stage.Status.DONE for stage in stages),
                 briefing_due=briefing_deadline(timezone.localdate(case.access_from)) if case.access_from else None,
                 uko=offices["uko"])
@@ -213,7 +220,9 @@ def detail(request, pk):
 @transaction.atomic
 def update_stage(request, pk, stage_id):
     case, role = case_for(request, pk, lock=request.method == "POST")
-    stage = get_object_or_404(case.stages, pk=stage_id, owner=role)
+    stage = next((stage for stage in route_stages(case) if stage.pk == stage_id and stage.owner == role), None)
+    if stage is None:
+        raise Http404
     if case.declined or stage.status == Stage.Status.DONE:
         return redirect("hiring:case", pk=pk)
     form = StageForm(request.POST if request.method == "POST" else None,
@@ -229,8 +238,6 @@ def update_stage(request, pk, stage_id):
         status, due = form.cleaned_data["status"], form.cleaned_data["due"]
         if status != Stage.Status.OPEN and not stage_available(stage):
             form.add_error("status", "Сначала завершите предыдущие этапы.")
-        if stage.code == "contract" and case.contract_deadline and due > case.contract_deadline:
-            form.add_error("due", "Контрольный срок договора ППС ограничен календарным месяцем после конкурса.")
         if status == Stage.Status.DONE:
             if stage.documents.filter(required=True).exclude(status=Document.Status.ACCEPTED).exists():
                 form.add_error("status", "Есть обязательные документы, которые ещё не проверены или не выданы.")
@@ -253,9 +260,6 @@ def update_stage(request, pk, stage_id):
             elif status == Stage.Status.DONE and stage.code == "decision":
                 case.decision, case.decided_at = HiringCase.Decision.PROCEED, stage.completed
                 case.save(update_fields=["decision", "decided_at"])
-            if (status == Stage.Status.DONE and stage.code == "contract" and case.contract_deadline
-                    and timezone.localdate(stage.completed) > case.contract_deadline):
-                record(case, request.user, "Фактическая дата договора ППС позже контрольного срока.")
             if status == Stage.Status.DONE or due != old_due:
                 notify(case, case.employee, f"stage:{stage.pk}:{status}:{due}", f"{stage.title}. {stage.get_status_display()}.")
             if status == Stage.Status.DONE:
@@ -271,7 +275,8 @@ def update_stage(request, pk, stage_id):
 @transaction.atomic
 def decline(request, pk):
     case, role = case_for(request, pk, lock=request.method == "POST")
-    if role != Role.HR or case.declined or case.stages.filter(code="contract", status=Stage.Status.DONE).exists():
+    if (role != Role.HR or case.faculty_onboarding or case.declined
+            or case.stages.filter(code="contract", status=Stage.Status.DONE).exists()):
         raise Http404
     form = RefusalForm(request.POST if request.method == "POST" else None)
     if save_condition(request, form):
@@ -348,7 +353,7 @@ def download(request, pk, doc_id):
 
 def can_request_visit(case):
     return (case.opened and not case.declined
-            and not case.stages.filter(code__in=["handoff", "extract"]).exclude(status=Stage.Status.DONE).exists()
+            and not any(stage.code == "handoff" and stage.status != Stage.Status.DONE for stage in route_stages(case))
             and not case.visits.exclude(status=Visit.Status.CANCELLED).exists())
 
 
@@ -555,9 +560,10 @@ def report(request):
         return result
     times = []
     for case, _, _, current in rows:
-        signed = next((stage for stage in case.stages.all() if stage.code == "contract"), None)
-        if signed and signed.completed:
-            times.append((signed.completed - case.created).total_seconds() / 3600)
+        milestone = "decision" if case.faculty_onboarding else "contract"
+        finished = next((stage for stage in route_stages(case) if stage.code == milestone), None)
+        if finished and finished.completed and finished.completed >= case.created:
+            times.append((finished.completed - case.created).total_seconds() / 3600)
     by_stage = Counter(report_status(case, current) for case, _, _, current in rows)
     by_department = Counter(case.department.name for case, _, _, current in rows if current)
     return page(request, "report", rows=rows, by_stage=by_stage.most_common(),

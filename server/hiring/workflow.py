@@ -7,7 +7,7 @@ from django.utils import timezone
 from portal.models import Role
 
 from .models import Audit, Document, HiringCase, Notice, Stage, Visit
-from .process import ACADEMIC, DEPENDENCIES, ROUTE, TEAM_LABELS
+from .process import ACADEMIC, DEPENDENCIES, FACULTY_EXCLUDED_STAGES, FACULTY_STAGES, ROUTE, TEAM_LABELS
 
 # Relative deadlines are initial planning values. UCO can adjust each stage.
 LEGACY_ROUTE = [
@@ -15,8 +15,6 @@ LEGACY_ROUTE = [
      "Подразделение принимает заявление и подтверждает согласование с ответственными. Для ППС заявление оформляет кафедра."),
     ("handoff", "Передача заявления в УКО", Role.MANAGER, -18,
      "Представитель подразделения передаёт согласованное заявление в Управление кадрового обеспечения."),
-    ("extract", "Поступление выписки из Учёного совета", Role.HR, -15,
-     "УКО отмечает получение выписки по итогам конкурса ППС."),
     ("documents", "Полный комплект документов", Role.HR, -12,
      "Соберите документы по вашему списку. УКО может отметить проверку оригиналов и копий при личном визите."),
     ("visit", "Первый визит в УКО", Role.HR, -10,
@@ -58,20 +56,37 @@ def visible_cases(user, role):
     if role in TEAM_LABELS:
         code = next(code for code, _, owner, _, _ in ROUTE if owner == role)
         outstanding = Stage.objects.filter(case=OuterRef("pk"), code__in=DEPENDENCIES.get(code, ())).exclude(
-            status=Stage.Status.DONE)
+            status=Stage.Status.DONE).exclude(case__staff=HiringCase.Staff.FACULTY, code__in=FACULTY_EXCLUDED_STAGES)
         return query.filter(stages__code=code).exclude(decision=HiringCase.Decision.DECLINED).filter(~Exists(outstanding))
     return query.none()
 
 
+def route_stages(case):
+    rows = list(case.stages.all())
+    if not case.faculty_onboarding:
+        return rows
+    active = [stage for stage in rows if stage.code not in FACULTY_EXCLUDED_STAGES]
+    for stage in active:
+        if stage.code in FACULTY_STAGES:
+            stage.title, stage.instructions = FACULTY_STAGES[stage.code]
+    return active
+
+
+def dependencies(case, code):
+    if case.faculty_onboarding and code == "order":
+        return ["decision"]
+    return DEPENDENCIES.get(code, ())
+
+
 def available_stages(case, stages=None):
-    rows = list(case.stages.all() if stages is None else stages)
+    rows = list(route_stages(case) if stages is None else stages)
     if case.declined:
         return []
     unfinished = {stage.code for stage in rows if stage.status != Stage.Status.DONE}
     if case.process_version == 1:
-        return [next((stage for stage in rows if stage.code in unfinished), None)] if unfinished else []
+        return [next(stage for stage in rows if stage.code in unfinished)] if unfinished else []
     return [stage for stage in rows if stage.code in unfinished and not unfinished.intersection(
-        DEPENDENCIES.get(stage.code, ()))]
+        dependencies(case, stage.code))]
 
 
 def stage_available(stage):
@@ -97,21 +112,22 @@ def stage_recipients(case, role):
 
 
 def generate(case):
-    faculty = case.staff == HiringCase.Staff.FACULTY
+    faculty = case.faculty_onboarding
     external = case.employment == HiringCase.Employment.EXTERNAL
     med = case.medical == HiringCase.Coverage.STANDARD
     psy = case.psychiatric == HiringCase.Coverage.STANDARD
-    enabled = {"extract": faculty, "meeting": faculty, "military": case.military,
+    enabled = {"meeting": faculty, "military": case.military,
                "directions": med or psy, "medical": med or psy}
     route = LEGACY_ROUTE if case.process_version == 1 else ROUTE
-    earliest = max(min(timezone.localdate(), case.start), case.competition or timezone.localdate(case.created))
-    earliest = min(earliest, case.start)
-    stages = [
-        Stage(case=case, code=code, title=title, owner=owner, position=index,
-              due=max(earliest, case.start + timedelta(days=offset)), instructions=instructions)
-        for index, (code, title, owner, offset, instructions) in enumerate(route, 1)
-        if enabled.get(code, True)
-    ]
+    earliest = min(timezone.localdate(case.created), case.start)
+    stages = []
+    for index, (code, title, owner, offset, instructions) in enumerate(route, 1):
+        if not enabled.get(code, True) or (faculty and code in FACULTY_EXCLUDED_STAGES):
+            continue
+        if faculty and code in FACULTY_STAGES:
+            title, instructions = FACULTY_STAGES[code]
+        stages.append(Stage(case=case, code=code, title=title, owner=owner, position=index,
+                            due=max(earliest, case.start + timedelta(days=offset)), instructions=instructions))
     Stage.objects.bulk_create(stages)
     stages = {stage.code: stage for stage in case.stages.all()}
 
@@ -147,11 +163,11 @@ def generate(case):
     def document(stage, code, title, owner=Role.EMPLOYEE, required=True):
         return Document(case=case, stage=stages[stage], code=code, title=title, owner=owner, required=required)
 
-    documents = [document("application", "signed_application", "Согласованное заявление о приёме", Role.MANAGER)]
+    documents = []
+    if "application" in stages:
+        documents.append(document("application", "signed_application", "Согласованное заявление о приёме", Role.MANAGER))
     documents.extend(document("documents", code, name, required=code != "work_record_first")
                      for code, name in packet)
-    if faculty:
-        documents.append(document("extract", "council_extract", "Выписка из Учёного совета", Role.HR))
     if med:
         documents.extend([
             document("directions", "medical_direction", "Направление на предварительный медосмотр", Role.HR),
@@ -164,7 +180,8 @@ def generate(case):
         ])
     sheet_step = "briefing" if case.process_version == 1 else "decision"
     documents.append(document(sheet_step, "briefing_sheet", "Контрольный лист инструктажей, 2 экземпляра"))
-    documents.append(document("contract", "signed_contract", "Подписанный трудовой договор", Role.HR, False))
+    if "contract" in stages:
+        documents.append(document("contract", "signed_contract", "Подписанный трудовой договор", Role.HR, False))
     Document.objects.bulk_create(documents)
 
 

@@ -7,7 +7,7 @@
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="full">{{ form.non_field_errors }}</div>{% endif %}
   {% for field in form %}
-    <div{% if field.name == 'competition' or field.name == 'academic_lead' %} data-only="faculty"{% elif field.name == 'first_job' or field.name == 'military' %} data-only="primary"{% endif %}>
+    <div{% if field.name == 'academic_lead' %} data-only="faculty"{% elif field.name == 'first_job' or field.name == 'military' %} data-only="primary"{% endif %}>
       {{ field.label_tag }} {{ field }}
       {% if field.help_text %}<div class="hire-sub" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
       {{ field.errors }}

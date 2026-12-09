@@ -1,9 +1,9 @@
 digraph hiring {
-  graph [rankdir=TB, bgcolor="#ffffff", pad=0.25, nodesep=0.35, ranksep=0.36, label="Приём на работу в Финансовый университет", labelloc=t, fontname="DejaVu Sans", fontsize=18, fontcolor="#153f4e"];
+  graph [rankdir=TB, bgcolor="#ffffff", pad=0.25, nodesep=0.35, ranksep=0.36, label="Приём АУП и научных сотрудников в ФУ", labelloc=t, fontname="DejaVu Sans", fontsize=18, fontcolor="#153f4e"];
   node [shape=box, style="rounded,filled", fillcolor="#edf5f6", color="#7496a0", fontsize=11, fontname="DejaVu Sans", margin="0.15,0.12"];
   edge [color="#496b78", fontname="DejaVu Sans", fontsize=9, arrowsize=.66];
   start [label="Кандидат подаёт заявление\nПодразделение передаёт его в УКО"];
-  packet [label="Документы по категории и виду трудоустройства\nДля ППС выписка и дата окончания конкурса"];
+  packet [label="Документы по категории и виду трудоустройства\nСведения об условиях трудоустройства"];
   blank [label="УКО выдаёт контрольный лист\nРитм открывает доступ и устанавливает срок в семь дней"];
   trainings [label="Очные инструктажи\nОхрана труда, пожарная и информационная\nбезопасность, гражданская оборона"];
   visit [label="Визит в УКО и предварительный\nмедосмотр по требованиям должности"];

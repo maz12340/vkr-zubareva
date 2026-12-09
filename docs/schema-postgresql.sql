@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict nc3m0mlim897fysP7yfm9ZUS6TVV4rjWFnLHnyVA8cGjjO4IEf1PbJe1u2QAxC2
+\restrict AYPsyEpTK7vVbZ9e9xFZMYbL1B45BzbIsUQ2UplpqKKI8bJHU40jplJt4y3a5rA
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -368,7 +368,7 @@ CREATE TABLE public.hiring_hiringcase (
     refusal_reason character varying(10) NOT NULL,
     CONSTRAINT hiring_external_route CHECK ((((employment)::text = 'primary'::text) OR ((NOT first_job) AND (NOT military)))),
     CONSTRAINT hiring_hiringcase_process_version_check CHECK ((process_version >= 0)),
-    CONSTRAINT hiring_staff_route CHECK ((((academic_lead_id IS NOT NULL) AND (competition IS NOT NULL) AND ((staff)::text = 'faculty'::text)) OR ((academic_lead_id IS NULL) AND (competition IS NULL) AND ((staff)::text = ANY ((ARRAY['admin'::character varying, 'scientific'::character varying])::text[])))))
+    CONSTRAINT hiring_staff_route CHECK ((((academic_lead_id IS NOT NULL) AND ((staff)::text = 'faculty'::text)) OR ((academic_lead_id IS NULL) AND (competition IS NULL) AND ((staff)::text = ANY ((ARRAY['admin'::character varying, 'scientific'::character varying])::text[])))))
 );
 
 
@@ -1827,4 +1827,4 @@ ALTER TABLE ONLY public.portal_task
 -- PostgreSQL database dump complete
 --
 
-\unrestrict nc3m0mlim897fysP7yfm9ZUS6TVV4rjWFnLHnyVA8cGjjO4IEf1PbJe1u2QAxC2
+\unrestrict AYPsyEpTK7vVbZ9e9xFZMYbL1B45BzbIsUQ2UplpqKKI8bJHU40jplJt4y3a5rA

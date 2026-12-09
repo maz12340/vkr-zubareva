@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from portal.models import Department
 
-from .process import CONTACTS, month_deadline
+from .process import CONTACTS
 
 
 class HiringCase(models.Model):
@@ -42,7 +42,7 @@ class HiringCase(models.Model):
     employment = models.CharField(max_length=10, choices=Employment.choices)
     start = models.DateField()
     visit_from = models.DateField(null=True, blank=True)
-    competition = models.DateField(null=True, blank=True)
+    competition = models.DateField(null=True, blank=True, editable=False)
     first_job = models.BooleanField(default=False)
     military = models.BooleanField(default=False)
     renamed = models.BooleanField(default=False)
@@ -67,8 +67,8 @@ class HiringCase(models.Model):
         return self.decision == self.Decision.DECLINED
 
     @property
-    def contract_deadline(self):
-        return month_deadline(self.competition) if self.staff == self.Staff.FACULTY and self.competition else None
+    def faculty_onboarding(self):
+        return self.staff == self.Staff.FACULTY
 
     @property
     def name(self):
@@ -81,7 +81,7 @@ class HiringCase(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(staff="faculty", competition__isnull=False, academic_lead__isnull=False) |
+                    models.Q(staff="faculty", academic_lead__isnull=False) |
                     models.Q(staff__in=["admin", "scientific"], competition__isnull=True, academic_lead__isnull=True)
                 ), name="hiring_staff_route",
             ),

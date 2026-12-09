@@ -9,7 +9,7 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(18 817)">
 <title>hiring</title>
 <polygon fill="#ffffff" stroke="transparent" points="-18,18 -18,-817 711.5,-817 711.5,18 -18,18"/>
-<text text-anchor="middle" x="346.75" y="-780.6" font-family="DejaVu Sans" font-size="18.00" fill="#153f4e">Приём на работу в Финансовый университет</text>
+<text text-anchor="middle" x="346.75" y="-780.6" font-family="DejaVu Sans" font-size="18.00" fill="#153f4e">Приём АУП и научных сотрудников в ФУ</text>
 <!-- start -->
 <g id="node1" class="node">
 <title>start</title>
@@ -22,7 +22,7 @@
 <title>packet</title>
 <path fill="#edf5f6" stroke="#7496a0" d="M441,-702C441,-702 144,-702 144,-702 138,-702 132,-696 132,-690 132,-690 132,-672 132,-672 132,-666 138,-660 144,-660 144,-660 441,-660 441,-660 447,-660 453,-666 453,-672 453,-672 453,-690 453,-690 453,-696 447,-702 441,-702"/>
 <text text-anchor="middle" x="292.5" y="-684.2" font-family="DejaVu Sans" font-size="11.00">Документы по категории и виду трудоустройства</text>
-<text text-anchor="middle" x="292.5" y="-672.2" font-family="DejaVu Sans" font-size="11.00">Для ППС выписка и дата окончания конкурса</text>
+<text text-anchor="middle" x="292.5" y="-672.2" font-family="DejaVu Sans" font-size="11.00">Сведения об условиях трудоустройства</text>
 </g>
 <!-- start&#45;&gt;packet -->
 <g id="edge1" class="edge">
