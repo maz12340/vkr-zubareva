@@ -4,7 +4,8 @@
 <div class="layout"><aside class="sidebar">
 <a href="{% url 'dashboard' %}" class="brand"><span class="logo">Р</span><span>Ритм<small>Онбординг</small></span></a>
 <nav aria-label="Основное меню">
-<a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'case' %}selected{% endif %}"><span class="nav-icon">▦</span> Обзор</a>
+{% if role != "it" %}<a href="{% url 'hiring:index' %}" class="{% if request.resolver_match.namespace == 'hiring' %}selected{% endif %}">Приём в ФУ</a>{% endif %}
+<a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'case' %}selected{% endif %}"><span class="nav-icon">▦</span> ИТ-онбординг</a>
 {% if role == 'hr' %}<a href="{% url 'plans' %}" class="{% if request.resolver_match.url_name == 'plans' or request.resolver_match.url_name == 'plan' %}selected{% endif %}"><span class="nav-icon">▤</span> Шаблоны</a>{% endif %}
 {% if role == 'hr' or role == 'manager' %}<a href="{% url 'report' %}" class="{% if request.resolver_match.url_name == 'report' %}selected{% endif %}"><span class="nav-icon">▥</span> Отчёты</a>{% endif %}
 {% if user.is_staff %}<a href="{% url 'admin:index' %}">Администрирование</a>{% endif %}

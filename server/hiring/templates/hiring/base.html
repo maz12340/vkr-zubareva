@@ -1,0 +1,9 @@
+{% extends 'portal/base.html' %}
+{% block title %}Ритм · Приём в Финансовый университет{% endblock %}
+{% block content %}
+{% include 'hiring/style.html' %}
+<div class="hire-shell">
+{% block hiring %}{% endblock %}
+<p class="hire-source"><a href="{{ source_url }}" target="_blank" rel="noopener noreferrer">Перечень документов на сайте Управления кадрового обеспечения ФУ</a></p>
+</div>
+{% endblock %}

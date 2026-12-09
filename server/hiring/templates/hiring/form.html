@@ -1,0 +1,34 @@
+{% extends 'hiring/base.html' %}
+{% block hiring %}
+<a class="hire-breadcrumb" href="{% if case %}{% url 'hiring:case' case.pk %}{% else %}{% url 'hiring:index' %}{% endif %}">{% if case %}К карточке{% else %}Приём на работу{% endif %}</a>
+<header class="hire-head"><div><h1>{{ title }}</h1>{% if description %}<p>{{ description }}</p>{% endif %}</div></header>
+<section class="hire-panel hire-form">
+<form method="post" class="fields"{% if upload %} enctype="multipart/form-data"{% endif %}>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="full">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form %}
+    <div{% if field.name == 'competition' or field.name == 'academic_lead' %} data-only="faculty"{% elif field.name == 'first_job' or field.name == 'military' %} data-only="primary"{% endif %}>
+      {{ field.label_tag }} {{ field }}
+      {% if field.help_text %}<div class="hire-sub" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+      {{ field.errors }}
+    </div>
+  {% endfor %}
+  <div class="full"><button class="btn hire-primary">{% if not case %}Создать карточку{% else %}Сохранить{% endif %}</button></div>
+</form>
+</section>
+<script>
+const type = document.getElementById("id_staff");
+const employment = document.getElementById("id_employment");
+if (type && employment) {
+  function showFields() {
+    document.querySelectorAll("[data-only]").forEach((group) => {
+      const field = group.dataset.only;
+      group.hidden = field === "faculty" ? type.value !== "faculty" : employment.value !== "primary";
+    });
+  }
+  type.addEventListener("change", showFields);
+  employment.addEventListener("change", showFields);
+  showFields();
+}
+</script>
+{% endblock %}

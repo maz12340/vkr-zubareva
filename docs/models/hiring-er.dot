@@ -1,0 +1,29 @@
+digraph hiring {
+  graph [rankdir=LR, bgcolor="#ffffff", pad=0.25, nodesep=0.32, ranksep=0.85, label="Модель данных модуля приёма в ФУ", labelloc=t, fontname="DejaVu Sans", fontsize=18, fontcolor="#153f4e"];
+  node [shape=box, style="rounded,filled", fillcolor="#eef6f7", color="#7496a0", fontsize=11, fontname="DejaVu Sans", margin="0.15,0.12"];
+  edge [color="#496b78", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65];
+  user [label="Django · пользователи"];
+  department [label="Подразделение"];
+  hire [label="Карточка приёма\nКатегория, вид найма, дата выхода", fillcolor="#d9ecf0"];
+  stage [label="Этап\nПорядок, срок, статус"];
+  doc [label="Документ\nВид, проверка, шифротекст"];
+  visit [label="Визит\nВремя, статус, пропуск"];
+  meeting [label="Собрание\nВремя, ссылка, материалы"];
+  participation [label="Запись на собрание"];
+  question [label="Вопрос и ответ"];
+  notice [label="Уведомление"];
+  audit [label="Запись в журнале"];
+  user -> hire [label="сотрудник, УКО,\nкафедра, УМР"];
+  department -> hire;
+  department -> meeting;
+  hire -> stage [label="1 : N"];
+  hire -> doc;
+  stage -> doc [label="1 : N"];
+  hire -> visit;
+  hire -> participation;
+  hire -> question;
+  hire -> notice;
+  hire -> audit;
+  meeting -> participation;
+  meeting -> question;
+}

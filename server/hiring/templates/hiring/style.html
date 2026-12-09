@@ -1,0 +1,61 @@
+<style>
+.hire-shell{max-width:1220px;margin:0 auto}
+.hire-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin:2px 0 24px}
+.hire-head h1{font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.13;margin:6px 0 8px;letter-spacing:-.04em}
+.hire-head p,.hire-meta{color:#45576a;margin:0}
+.hire-kicker{display:block;color:#1b5b69;font-size:.81rem;font-weight:650;letter-spacing:.025em}
+.hire-toolbar,.hire-links,.hire-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.hire-toolbar{margin:0 0 18px}
+.hire-toolbar input{flex:1;min-width:145px;max-width:360px}
+.hire-shell .hire-secondary{background:#edf4f6;color:#184d58;border:1px solid #c8dce2}
+.hire-shell .hire-secondary:hover{background:#deedf1}
+.hire-shell .hire-primary{background:#145a68;border-color:#145a68;color:white}
+.hire-shell .hire-primary:hover{background:#114b56}
+.hire-hero{background:#123d4c;color:#fff;border-radius:20px;padding:24px;margin-bottom:20px;
+ background-image:radial-gradient(ellipse at 92% 10%,#245e6d,transparent 58%)}
+.hire-hero .hire-head{margin:0;align-items:center}
+.hire-hero .hire-kicker,.hire-hero p{color:#dcebef}
+.hire-hero .hire-primary{background:#fff;color:#123d4c;border-color:#fff;white-space:nowrap}
+.hire-hero .hire-primary:hover{background:#eef7f9}
+.hire-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.hire-stat,.hire-panel{border:1px solid #dce5eb;background:#fff;border-radius:15px}
+.hire-stat{padding:14px 16px}
+.hire-stat strong{font-size:1.65rem;display:block;font-variant-numeric:tabular-nums}
+.hire-stat span,.hire-sub{font-size:.87rem;color:#45576a}
+.hire-panel{padding:18px;margin:0 0 18px}
+.hire-panel h2{margin:0 0 14px;font-size:1.2rem}
+.hire-panel h3{margin:0 0 5px}
+.hire-panel table{width:100%;margin:0}
+.hire-panel th,.hire-panel td{vertical-align:middle}
+.hire-panel a:not(.btn),.hire-breadcrumb,.hire-source a{color:#145766;text-decoration:underline;text-underline-offset:.18em}
+.hire-panel td:first-child small{display:block}
+.hire-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;background:#edf3f6;color:#304858;font-size:.79rem;line-height:1.3}
+.hire-chip.done{background:#e5f4ed;color:#1c603e}
+.hire-chip.late,.hire-chip.returned{background:#fcece7;color:#9a301d}
+.hire-chip.active,.hire-chip.submitted{background:#e9f1fb;color:#234d80}
+.hire-progress{height:8px;min-width:70px;width:100%;accent-color:#216b76}
+.hire-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;align-items:start}
+.hire-stage{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid #e6edf1}
+.hire-stage:first-of-type{border-top:0}
+.hire-stage-number{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#e8f2f4;color:#164e5b;font-weight:650;font-size:.84rem}
+.hire-stage p,.hire-doc p{margin:4px 0 7px;color:#45576a;font-size:.87rem}
+.hire-stage h3,.hire-doc h3{font-size:.96rem}
+.hire-stage .hire-meta{margin-top:4px;font-size:.84rem}
+.hire-doc,.hire-card-item{padding:10px 0;border-top:1px solid #e6edf1}
+.hire-doc:first-of-type,.hire-card-item:first-of-type{border-top:0}
+.hire-doc .hire-actions{font-size:.86rem}
+.hire-source{color:#45576a;font-size:.87rem;margin-top:22px}
+.hire-form .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:none}
+.hire-form .fields>div{min-width:0}
+.hire-form textarea{width:100%}
+.hire-form .errorlist{font-size:.9rem}
+.hire-form .full{grid-column:1/-1}
+.hire-card-item p{margin:4px 0;color:#45576a}
+.hire-questions{margin:12px 0 0;padding-left:14px;border-left:2px solid #dce5eb}
+.hire-shell a:focus-visible,.hire-shell button:focus-visible,.hire-shell input:focus-visible,.hire-shell select:focus-visible,.hire-shell textarea:focus-visible{outline:2px solid #146279;outline-offset:3px}
+@media(max-width:1020px){.hire-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.hire-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hire-stat{padding:10px}
+.hire-head,.hire-hero .hire-head{align-items:flex-start;flex-direction:column}.hire-hero,.hire-panel{padding:14px}
+.hire-form .fields{grid-template-columns:1fr}.hire-shell .hire-table{overflow-x:auto}.hire-table th,.hire-table td{min-width:7rem}}
+@media print{.sidebar,.hire-toolbar,.hire-links,.hire-actions,.hire-source,.hire-breadcrumb{display:none!important}.layout{display:block!important}.main{padding:0!important}.hire-panel{break-inside:avoid}}
+</style>

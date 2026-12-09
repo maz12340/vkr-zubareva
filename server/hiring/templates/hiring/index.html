@@ -1,0 +1,51 @@
+{% extends 'hiring/base.html' %}
+{% block hiring %}
+<section class="hire-hero">
+  <div class="hire-head">
+    <div><span class="hire-kicker">Финансовый университет</span>
+      <h1>{% if role == 'employee' %}Мой приём на работу{% else %}Приём на работу{% endif %}</h1>
+      <p>Документы, визиты и оформление административного персонала и ППС.</p>
+    </div>
+    {% if role == 'hr' %}<a class="btn hire-primary" href="{% url 'hiring:new' %}">Создать карточку</a>{% endif %}
+  </div>
+</section>
+{% if role != 'employee' and role != 'hiring_umr' %}
+<div class="hire-stats">{% for value,label in stats %}<div class="hire-stat"><strong>{{ value }}</strong><span>{{ label }}</span></div>{% endfor %}</div>
+{% endif %}
+<section class="hire-panel">
+<h2>{% if role == 'employee' %}Мои маршруты{% else %}Карточки сотрудников{% endif %}</h2>
+<div class="hire-toolbar">
+  {% if role != 'employee' %}
+  <form method="get" class="hire-toolbar" style="margin:0">
+    <input name="q" value="{{ term }}" aria-label="Поиск по имени, должности и подразделению" placeholder="Поиск сотрудника">
+    <select name="staff" aria-label="Категория персонала">
+      <option value="">Весь персонал</option>{% for value,name in staff_choices %}<option value="{{ value }}"{% if value == staff %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    {% if role == 'hr' %}<select name="state" aria-label="Готовность к оформлению">
+      <option value="">Все этапы</option><option value="ready"{% if state == 'ready' %} selected{% endif %}>Готовы к оформлению в УКО</option>
+    </select>{% endif %}
+    <button class="btn hire-secondary">Найти</button>
+  </form>
+  {% endif %}
+  {% if role == 'hr' %}<a class="btn hire-secondary" href="{% url 'hiring:schedule' %}">Расписание УКО</a>{% endif %}
+  <a class="btn hire-secondary" href="{% url 'hiring:notices' %}">Уведомления</a>
+  {% if role == 'hr' or role == 'manager' %}<a class="btn hire-secondary" href="{% url 'hiring:report' %}">Отчёт</a>{% endif %}
+</div>
+{% if rows %}
+<div class="hire-table"><table>
+  <thead><tr><th>Сотрудник</th><th>Оформление</th><th>Выход</th><th>Текущий этап</th><th>Прогресс</th></tr></thead>
+  <tbody>
+  {% for case,done,total,current in rows %}
+    <tr>
+      <td><a href="{% url 'hiring:case' case.pk %}"><strong>{{ case.name }}</strong></a><small>{{ case.position }} · {{ case.department }}</small></td>
+      <td>{{ case.get_staff_display }}<br><span class="hire-sub">{{ case.get_employment_display }}</span></td>
+      <td>{{ case.start|date:"d.m.Y" }}</td>
+      <td>{% if current %}{{ current.title }}{% if current.overdue %}<br><span class="hire-chip late">Просрочен</span>{% endif %}{% else %}<span class="hire-chip done">Завершено</span>{% endif %}</td>
+      <td><progress class="hire-progress" value="{{ done }}" max="{{ total }}" aria-label="Завершённые этапы"></progress><span class="hire-sub">{{ done }} из {{ total }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="hire-meta">Карточек по выбранным условиям пока нет.</p>{% endif %}
+</section>
+{% endblock %}

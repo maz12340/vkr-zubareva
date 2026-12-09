@@ -1,0 +1,115 @@
+{% extends 'hiring/base.html' %}
+{% block hiring %}
+<a href="{% url 'hiring:index' %}" class="hire-breadcrumb">Приём на работу</a>
+<header class="hire-head"><div>
+  <span class="hire-kicker">{{ case.get_staff_display }} · {{ case.get_employment_display }}</span>
+  <h1>{{ case.name }}</h1>
+  <p>{{ case.position }} · {{ case.department }} · Выход {{ case.start|date:"d.m.Y" }}</p>
+  {% if case.competition %}<p>Конкурс пройден {{ case.competition|date:"d.m.Y" }}</p>{% endif %}
+</div>
+<div class="hire-links"><a class="btn hire-secondary" href="{% url 'hiring:notices' %}">Уведомления</a></div>
+</header>
+<div class="hire-grid">
+  <section class="hire-panel">
+    <h2>Маршрут оформления</h2>
+    <progress class="hire-progress" value="{{ done }}" max="{{ total }}" aria-label="Завершённые этапы"></progress>
+    <p class="hire-sub">Завершено {{ done }} из {{ total }}{% if current %} · Текущий этап «{{ current.title }}»{% endif %}</p>
+    {% for stage in stages %}
+    <article class="hire-stage" {% if current.pk == stage.pk %}aria-current="step"{% endif %}>
+      <span class="hire-stage-number">{{ forloop.counter }}</span>
+      <div>
+        <h3>{{ stage.title }}</h3>
+        <p>{{ stage.instructions }}</p>
+        <div class="hire-actions">
+          {% if stage.overdue %}<span class="hire-chip late">Просрочен</span>{% else %}<span class="hire-chip {{ stage.status }}">{{ stage.get_status_display }}</span>{% endif %}
+          {% if stage.completed %}<span class="hire-sub">{{ stage.completed|date:"d.m.Y H:i" }}</span>{% else %}<span class="hire-sub">До {{ stage.due|date:"d.m.Y" }}</span>{% endif %}
+          {% if stage.owner == role and stage.status != 'done' %}<a href="{% url 'hiring:stage' case.pk stage.pk %}">Обновить этап</a>{% endif %}
+        </div>
+        <p class="hire-meta">
+        {% if stage.owner == 'hr' %}УКО · {{ case.coordinator.get_full_name|default:case.coordinator.username }}
+        {% elif stage.owner == 'manager' %}Подразделение · {{ case.representative.get_full_name|default:case.representative.username }}
+        {% else %}УМР · {{ case.academic_lead.get_full_name|default:case.academic_lead.username }}{% endif %}
+        </p>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  <div>
+    {% if role == 'hr' or role == 'employee' %}
+    <section class="hire-panel">
+      <h2>Визит в УКО</h2>
+      {% if case.visit_from %}<p class="hire-meta">Запись доступна на даты с {{ case.visit_from|date:"d.m.Y" }}.</p>{% endif %}
+      {% for visit in visits %}
+      <div class="hire-card-item">
+        <h3>{{ visit.time|date:"d.m.Y H:i" }}</h3>
+        <span class="hire-chip">{{ visit.get_status_display }}</span>
+        <span class="hire-chip">{{ visit.get_pass_status_display }}</span>
+        {% if visit.location %}<p>{{ visit.location }}</p>{% endif %}
+        {% if role == 'hr' and visit.status == 'requested' or role == 'hr' and visit.status == 'confirmed' %}
+          <a href="{% url 'hiring:review_visit' case.pk visit.pk %}">Управлять записью</a>
+        {% endif %}
+      </div>
+      {% empty %}<p class="hire-meta">Время ещё не назначено.</p>{% endfor %}
+      {% if eligible_visit %}<p><a class="btn hire-primary" href="{% url 'hiring:request_visit' case.pk %}">Запросить визит</a></p>
+      {% elif role == 'employee' and not visits %}<p class="hire-sub">Запись откроется после передачи заявления{% if case.staff == 'faculty' %} и получения выписки Учёного совета{% endif %}.</p>{% endif %}
+    </section>
+    {% endif %}
+    {% if documents %}
+    <section class="hire-panel">
+      <h2>Документы</h2>
+      {% if not files_enabled %}<p class="hire-sub">В этой сборке доступен учёт документов, предъявленных лично.</p>{% endif %}
+      {% for doc,upload,review in documents %}
+        <article class="hire-doc">
+          <h3>{{ doc.title }}</h3>
+          <div class="hire-actions">
+            <span class="hire-chip {% if doc.status == 'accepted' %}done{% else %}{{ doc.status }}{% endif %}">{{ doc.get_status_display }}</span>
+            {% if not doc.required %}<span class="hire-sub">По необходимости</span>{% endif %}
+            {% if upload %}<a href="{% url 'hiring:document' case.pk doc.pk 'upload' %}">Загрузить</a>{% endif %}
+            {% if doc.uploaded and files_enabled %}<a href="{% url 'hiring:file' case.pk doc.pk %}">Скачать</a>{% endif %}
+            {% if review and doc.stage.status != 'done' %}<a href="{% url 'hiring:document' case.pk doc.pk 'review' %}">Отметить проверку</a>{% endif %}
+          </div>
+          {% if doc.note %}<p>{{ doc.note }}</p>{% endif %}
+        </article>
+      {% endfor %}
+    </section>
+    {% endif %}
+    {% if case.staff == 'faculty' %}
+    <section class="hire-panel">
+      <h2>Вводные собрания кафедры</h2>
+      {% if role == academic_role %}<a class="btn hire-secondary" href="{% url 'hiring:meeting_new' case.pk %}">Создать собрание</a>{% endif %}
+      {% for meeting,registered,future in meetings %}
+      <article class="hire-card-item">
+        <h3>{{ meeting.title }}</h3>
+        <p>{{ meeting.time|date:"d.m.Y H:i" }}</p>
+        <div class="hire-actions">
+          <a href="{{ meeting.url }}" target="_blank" rel="noopener noreferrer">Подключиться</a>
+          {% if meeting.materials %}<a href="{{ meeting.materials }}" target="_blank" rel="noopener noreferrer">Материалы</a>{% endif %}
+          {% if meeting.recording %}<a href="{{ meeting.recording }}" target="_blank" rel="noopener noreferrer">Запись встречи</a>{% endif %}
+          {% if role == academic_role and meeting.author_id == user.pk %}<a href="{% url 'hiring:meeting' case.pk meeting.pk %}">Изменить</a>{% endif %}
+        </div>
+        {% if registered %}<p>Сотрудник записан.</p>
+        {% elif role == 'employee' and future %}
+        <form method="post" action="{% url 'hiring:register' case.pk meeting.pk %}">{% csrf_token %}<button class="btn hire-secondary">Записаться</button></form>
+        {% endif %}
+        {% if role == 'employee' %}<p><a href="{% url 'hiring:question_new' case.pk meeting.pk %}">Задать вопрос</a></p>{% endif %}
+        {% if role == 'employee' or role == academic_role %}
+        {% for item in meeting.case_questions %}
+        <div class="hire-questions">
+          <p>{{ item.text }}</p>{% if item.answer %}<p><strong>Ответ</strong> {{ item.answer }}</p>{% endif %}
+          {% if role == academic_role %}<a href="{% url 'hiring:question' case.pk meeting.pk item.pk %}">Ответить</a>{% endif %}
+        </div>
+        {% endfor %}
+        {% endif %}
+      </article>
+      {% empty %}<p class="hire-meta">Кафедра ещё не опубликовала дату собрания.</p>{% endfor %}
+    </section>
+    {% endif %}
+    {% if events %}
+    <section class="hire-panel">
+      <h2>Журнал действий</h2>
+      {% for event in events %}<div class="hire-card-item"><p>{{ event.action }}</p><small>{{ event.created|date:"d.m.Y H:i" }} · {{ event.actor.get_full_name|default:event.actor.username }}</small></div>{% endfor %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

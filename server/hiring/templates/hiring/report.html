@@ -1,0 +1,28 @@
+{% extends 'hiring/base.html' %}
+{% block hiring %}
+<a href="{% url 'hiring:index' %}" class="hire-breadcrumb">Приём на работу</a>
+<header class="hire-head">
+  <div><h1>Отчёт об оформлении</h1><p>Среднее время от создания карточки до договора{% if average != None %} · {{ average }} ч{% else %} пока не рассчитано{% endif %}</p></div>
+  <div class="hire-links"><a class="btn hire-secondary" href="?format=csv">Скачать CSV для Excel</a><button type="button" class="btn hire-secondary" onclick="window.print()">Печать / PDF</button></div>
+</header>
+<div class="hire-grid">
+  <section class="hire-panel">
+    <h2>Количество сотрудников по этапам</h2>
+    <table><thead><tr><th>Этап</th><th>Карточки</th></tr></thead><tbody>
+    {% for name,count in by_stage %}<tr><td>{{ name }}</td><td>{{ count }}</td></tr>{% empty %}<tr><td colspan="2">Данных пока нет.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <section class="hire-panel">
+    <h2>Открытые карточки по подразделениям</h2>
+    <table><thead><tr><th>Подразделение</th><th>Карточки</th></tr></thead><tbody>
+    {% for name,count in by_department %}<tr><td>{{ name }}</td><td>{{ count }}</td></tr>{% empty %}<tr><td colspan="2">Данных пока нет.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+</div>
+<section class="hire-panel">
+  <h2>Просроченные текущие этапы</h2>
+  {% for case,done,total,current in rows %}
+  {% if current.overdue %}<div class="hire-card-item"><a href="{% url 'hiring:case' case.pk %}">{{ case.name }}</a><p>{{ current.title }} · {{ current.due|date:"d.m.Y" }}</p></div>{% endif %}
+  {% endfor %}
+</section>
+{% endblock %}

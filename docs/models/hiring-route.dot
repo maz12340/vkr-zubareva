@@ -1,0 +1,25 @@
+digraph hiring_route {
+  graph [rankdir=TB, bgcolor="#ffffff", pad=0.2, nodesep=0.4, ranksep=0.35, label="Маршрут приёма в Финансовый университет", labelloc=t, fontname="DejaVu Sans", fontsize=18, fontcolor="#153f4e"];
+  node [shape=box, style="rounded,filled", fillcolor="#edf5f6", color="#7496a0", fontsize=11, fontname="DejaVu Sans", margin="0.15,0.1"];
+  edge [color="#496b78", fontname="DejaVu Sans", fontsize=9, arrowsize=.65];
+  new [label="УКО формирует маршрут"];
+  app [label="Заявление и передача в УКО\nПодразделение или кафедра"];
+  faculty [label="Категория?", shape=diamond, style=filled];
+  extract [label="Выписка Учёного совета\nППС после конкурса"];
+  packet [label="Проверка комплекта документов\nОсновное место или совместительство"];
+  visit [label="Визит в УКО\nПри необходимости заявка на пропуск"];
+  military [label="Второй отдел\nПри обязательности воинского учёта"];
+  med [label="Направления, медосмотр и освидетельствование\nПо требованиям к должности"];
+  brief [label="Инструктажи по охране труда\nи пожарной безопасности"];
+  finish [label="Трудовой договор, ознакомление с приказом,\nкампусная карта и учётная запись"];
+  meeting [label="Вводное онлайн-собрание\nДля ППС"];
+  end [label="Оформление завершено", fillcolor="#d9ece4"];
+  new -> app -> faculty;
+  faculty -> extract [label="ППС"];
+  faculty -> packet [label="административный"];
+  extract -> packet;
+  packet -> visit -> military -> med -> brief -> finish;
+  finish -> meeting [label="ППС"];
+  finish -> end [label="административный"];
+  meeting -> end;
+}

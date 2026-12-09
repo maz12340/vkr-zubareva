@@ -1,0 +1,17 @@
+{% extends 'hiring/base.html' %}
+{% block hiring %}
+<a href="{% url 'hiring:index' %}" class="hire-breadcrumb">Приём на работу</a>
+<header class="hire-head"><div><h1>Расписание визитов в УКО</h1><p>{{ start|date:"d.m.Y" }} – {{ end|date:"d.m.Y" }}</p></div></header>
+<div class="hire-toolbar">
+  <a class="btn hire-secondary" href="?start={{ previous|date:'Y-m-d' }}">Предыдущие 7 дней</a>
+  <a class="btn hire-secondary" href="?start={{ following|date:'Y-m-d' }}">Следующие 7 дней</a>
+</div>
+<section class="hire-panel hire-table">
+<table><thead><tr><th>Дата и время</th><th>Сотрудник</th><th>Статус</th><th>Пропуск</th></tr></thead><tbody>
+  {% for visit in visits %}
+  <tr><td>{{ visit.time|date:"d.m.Y H:i" }}</td><td><a href="{% url 'hiring:case' visit.case_id %}">{{ visit.case.name }}</a></td>
+    <td>{% if visit.status == 'requested' or visit.status == 'confirmed' %}<a href="{% url 'hiring:review_visit' visit.case_id visit.pk %}">{{ visit.get_status_display }}</a>{% else %}{{ visit.get_status_display }}{% endif %}</td><td>{{ visit.get_pass_status_display }}</td></tr>
+  {% empty %}<tr><td colspan="4">Визитов за этот период пока нет.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+{% endblock %}

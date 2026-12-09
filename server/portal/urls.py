@@ -1,11 +1,12 @@
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import views as auth
-from django.urls import path
+from django.urls import include, path
 from . import views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("hiring/", include("hiring.urls")),
     path("", views.dashboard, name="dashboard"),
     path("login/", auth.LoginView.as_view(template_name="portal/login.html", redirect_authenticated_user=True,
         extra_context={"demo_mode": settings.DEMO_MODE}), name="login"),

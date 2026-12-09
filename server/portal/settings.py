@@ -9,7 +9,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", *os.getenv("DJANGO_HOSTS", "").split(
 CSRF_TRUSTED_ORIGINS = os.getenv("DJANGO_ORIGINS", "").split()
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 ROOT_URLCONF = "portal.urls"
-INSTALLED_APPS = ["django.contrib.admin", "django.contrib.staticfiles", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "django.contrib.messages", "portal"]
+INSTALLED_APPS = ["django.contrib.admin", "django.contrib.staticfiles", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "django.contrib.messages", "portal", "hiring"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -41,7 +41,9 @@ TIME_ZONE = "Europe/Moscow"
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "dashboard"
+LOGIN_REDIRECT_URL = "hiring:index"
+HIRING_DOCUMENT_KEY = os.getenv("RITM_DOCUMENT_KEY", "")
+FILE_UPLOAD_HANDLERS = ["hiring.uploads.BoundedMemoryUploadHandler"]
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"

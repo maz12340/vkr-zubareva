@@ -1,0 +1,15 @@
+{% extends 'hiring/base.html' %}
+{% block hiring %}
+<a href="{% url 'hiring:index' %}" class="hire-breadcrumb">Приём на работу</a>
+<header class="hire-head"><h1>Уведомления</h1></header>
+<section class="hire-panel">
+  {% for item in incoming %}
+  <article class="hire-card-item">
+    <h3><a href="{% url 'hiring:case' item.case_id %}">{{ item.text }}</a></h3>
+    <span class="hire-sub">{{ item.created|date:"d.m.Y H:i" }}</span>
+    {% if not item.read %}<span class="hire-chip active">Новое</span>{% endif %}
+  </article>
+  {% empty %}<p>Уведомлений пока нет.</p>{% endfor %}
+  {% if incoming %}<form method="post">{% csrf_token %}<p><button class="btn hire-secondary">Отметить прочитанными</button></p></form>{% endif %}
+</section>
+{% endblock %}

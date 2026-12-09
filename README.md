@@ -1,6 +1,6 @@
 # ВКР Зубарева. Ритм
 
-Веб-приложение для онбординга сотрудников ИТ-подразделения. Серверное приложение в `server/` работает на Django и PostgreSQL. Автономный `index.html` можно открыть в браузере для показа ранее проверенного демонстрационного сценария.
+Веб-приложение для приёма сотрудников в Финансовый университет и последующего онбординга в ИТ-подразделении. Серверное приложение в `server/` работает на Django и PostgreSQL. Приём административного и преподавательского персонала, включая внешнее совместительство, доступен в разделе «Приём в ФУ». Автономный `index.html` показывает ранее проверенный ИТ-сценарий.
 
 ## Запуск с Docker Desktop
 
@@ -10,32 +10,36 @@
 docker compose --env-file .env.example up --build -d
 ```
 
-Дождитесь окончания миграций, затем откройте [Ритм](http://127.0.0.1:8000/login/). Данные сохраняются в томе PostgreSQL. Если порт 8000 занят другим приложением, измените `RITM_PORT` в отдельной копии файла `.env.example` и передайте её через `--env-file`.
+Дождитесь окончания миграций, затем откройте [Приём в ФУ](http://127.0.0.1:8000/hiring/). Данные сохраняются в томе PostgreSQL. Если порт 8000 занят другим приложением, измените `RITM_PORT` в отдельной копии файла `.env.example` и передайте её через `--env-file`.
 
 | Логин | Роль |
 |---|---|
-| `hr` | Кадровая служба |
-| `manager` | Руководитель |
+| `hr` | Управление кадрового обеспечения |
+| `manager` | Руководитель или представитель кафедры |
+| `umr` | Заместитель заведующего кафедрой по УМР |
 | `it` | ИТ-специалист |
 | `employee` | Новый сотрудник |
 | `demo-admin` | Администратор, вход через `/admin/` |
 
 Пароль этих демонстрационных аккаунтов: `StartDemo2026!`. Дополнительные новички: `employee2`, `employee3`, `employee4`. Используйте вымышленные данные.
 
-Для показа войдите как HR, создайте карточку и выберите опубликованный «Стандартный онбординг ИТ». Проверьте появление пяти задач, повторно дополните план и перенесите дату выхода. Затем войдите как исполнитель, обновите статус своей задачи и откройте отчёт от имени HR.
+Для показа приёма в ФУ войдите как `hr` и откройте четыре учебные карточки. Войдите как `employee`, чтобы запросить визит для преподавателя. Под ролью УКО подтвердите визит и отметьте пропуск.
+
+Для показа ИТ-онбординга войдите как HR, создайте карточку и выберите опубликованный «Стандартный онбординг ИТ». Проверьте появление пяти задач, повторно дополните план и перенесите дату выхода. Затем войдите как исполнитель, обновите статус своей задачи и откройте отчёт от имени HR.
 
 ```sh
-docker compose --env-file .env.example exec web python manage.py test portal
+docker compose --env-file .env.example exec web python manage.py test hiring portal
 docker compose --env-file .env.example logs web --tail 30
 docker compose --env-file .env.example stop
 ```
 
-Для установки с собственными пользователями скопируйте `.env.example` в `.env`, установите `DJANGO_DEMO_MODE=0`, укажите собственные случайные секрет и пароль БД и запускайте без параметра `--env-file .env.example`. Используйте отдельную пустую БД. Подготовьте роли через `docker compose exec web python manage.py init_roles`. Создайте администратора через `docker compose exec web python manage.py createsuperuser`. В административной панели создайте подразделение и назначьте каждому пользователю одну группу из `hr`, `manager`, `it`, `employee`.
+Для установки с собственными пользователями скопируйте `.env.example` в `.env`, установите `DJANGO_DEMO_MODE=0`, укажите собственные случайные секрет и пароль БД и запускайте без параметра `--env-file .env.example`. Используйте отдельную пустую БД. Подготовьте роли через `docker compose exec web python manage.py init_roles`. Создайте администратора через `docker compose exec web python manage.py createsuperuser`. В административной панели создайте подразделение и назначьте каждому пользователю одну группу из `hr`, `manager`, `it`, `employee`, `hiring_umr`.
 
-Для разработки без Docker можно установить зависимости из `server/requirements.txt` в виртуальное окружение и выполнить в `server/` команды `python manage.py migrate`, `python manage.py init_roles`, `python manage.py createsuperuser`, `python manage.py collectstatic --noinput` и `python manage.py runserver`. Без параметров PostgreSQL используется SQLite. Для демоданных запустите `python manage.py seed_demo` при `DJANGO_DEMO_MODE=1`.
+Для разработки без Docker можно установить зависимости из `server/requirements.txt` в виртуальное окружение и выполнить в `server/` команды `python manage.py migrate`, `python manage.py init_roles`, `python manage.py createsuperuser`, `python manage.py collectstatic --noinput` и `python manage.py runserver`. Без параметров PostgreSQL используется SQLite. Для демоданных запустите последовательно `python manage.py seed_demo` и `python manage.py seed_hiring` при `DJANGO_DEMO_MODE=1`. Для учебных напоминаний выполните `python manage.py remind_hiring`.
 
 ## Документация
 
+- [Маршрут приёма в Финансовый университет и роли](docs/hiring-fu.md)
 - [Проект и руководство](docs/project.md)
 - [Схема PostgreSQL, только DDL](docs/schema-postgresql.sql)
 - [ER-модель](docs/models/er.svg), [компоненты](docs/models/architecture.svg), [формирование плана](docs/models/sequence.svg)
