@@ -141,3 +141,23 @@ fieldset.file-slot { padding: 1rem; }
 @media (max-width: 550px) { .upload-form { grid-template-columns: 1fr; } }
 .filter-form { margin-top: 1rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) max-content; gap: .75rem; align-items: end; }
 @media (max-width: 650px) { .filter-form { grid-template-columns: 1fr; } }
+.demo-banner { margin-bottom: 1.15rem; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; padding: .8rem 1rem; border: 1px solid #c5d6ec; border-radius: 12px; background: #eaf2fe; }
+.demo-banner a { font-weight: 750; }
+.demo-banner span { color: var(--muted); }
+.demo-banner form { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: .5rem; }
+.demo-banner select { width: auto; }
+.demo-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; }
+.demo-grid .intro h2 { font-size: clamp(1.7rem, 3.8vw, 2.45rem); }
+.demo-grid .intro p { max-width: 46ch; }
+.demo-steps ol { margin: 1rem 0 0; padding-inline-start: 1.35rem; }
+.demo-steps li { padding: .35rem 0 .45rem .25rem; line-height: 1.55; }
+.demo-sample { display: grid; gap: .45rem; border-top: 1px solid var(--line); padding-top: .75rem; }
+.demo-sample span, .demo-sample small { color: var(--muted); }
+.demo-roles, .demo-reset { margin-top: 1rem; }
+.demo-role-preview { columns: 2; padding-inline-start: 1.15rem; line-height: 1.6; }
+.demo-role-preview li { break-inside: avoid; margin-bottom: .28rem; }
+.role-list { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: .95rem; }
+@media (max-width: 750px) {
+  .demo-grid { grid-template-columns: 1fr; }
+  .demo-banner form { margin-inline-start: 0; }
+}

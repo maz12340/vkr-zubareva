@@ -33,7 +33,7 @@ function page(title, content, { account, layout = "", status = 200, headers = {}
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="/sign-in/"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг ППС</strong><small>Финансовый университет</small></span></a>
 ${signOut}</div></header>
-<main id="main" class="container ${layout}">${content}</main></body></html>`, {
+<main id="main" class="container ${layout}">${account?.demo_access && layout !== "login-layout" ? demoBanner(account) : ""}${content}</main></body></html>`, {
     status,
     headers: { ...sharedHeaders, "Content-Type": "text/html; charset=utf-8", ...headers },
   });
@@ -65,6 +65,7 @@ function loginPage(message, status = 200, username = "", headers) {
 <div class="intro-path" aria-hidden="true"><span></span><i></i><span></span><i></i><span></span></div></section>
 <section class="panel login-panel" aria-labelledby="login-title"><h2 id="login-title">Вход в систему</h2>
 <p class="muted">Используйте логин и пароль, выданные кадровиком УКО.</p>
+<p><a class="button button-outline full" href="/demo/">Посмотреть демо без входа</a></p>
 <form action="/sign-in/" method="post" class="stack">${errorMessage(message)}
 ${field("username", "Логин", { autocomplete: "username", max: 64, value: username })}
 ${field("password", "Пароль", { type: "password", autocomplete: "current-password", max: 128 })}
@@ -87,11 +88,11 @@ function staffPage(account, employees, filters) {
 <th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Логин</th><th scope="col">Комплект</th><th scope="col">Доступ</th>
 </tr></thead><tbody>${employees.map(employee => `<tr>
 <td><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a><small>${html(employee.department)}</small></td>
-<td>${html(routes.labels[employee.route_type])}</td><td><code>${html(employee.username)}</code></td>
+<td>${html((account.category_labels ?? routes.labels)[employee.route_type])}</td><td><code>${html(employee.username)}</code></td>
 <td><span class="status status-${html(employee.package_status)}">${html(routes.statuses[employee.package_status])}</span></td>
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">Сотрудников ещё нет. Создайте первый маршрут, чтобы выдать доступ.</p>';
-  return page("Кабинет УКО", `${staffNavigation()}<div class="page-heading heading-action"><div>
+  return page("Кабинет УКО", `${staffNavigation(account)}<div class="page-heading heading-action"><div>
 <p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1><p class="muted">Создавайте маршруты оформления и выдавайте доступ новым сотрудникам.</p></div>
 <a class="button button-primary" href="/staff/new/">Создать сотрудника</a></div>
 <section class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Созданные маршруты</h2>
@@ -99,7 +100,7 @@ function staffPage(account, employees, filters) {
 <div class="field"><label for="filter_status">Статус комплекта</label><select id="filter_status" name="status">${options({
   ready: statuses.ready, review: statuses.review, returned: statuses.returned, done: statuses.done,
 }, "Все статусы", filters.status)}</select></div>
-<div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(routes.labels, "Все категории", filters.category)}</select></div>
+<div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(account.category_labels ?? routes.labels, "Все категории", filters.category)}</select></div>
 <button class="button button-outline">Применить</button></form></div>${roster}</section>`, { account });
 }
 
@@ -117,7 +118,7 @@ function newEmployeePage(account, values = {}, message, status = 200) {
 ${field("full_name", "Фамилия, имя и отчество", { value: values.fullName })}
 ${field("department", "Кафедра или подразделение", { value: values.department })}
 <div class="field"><label for="route_type">Категория и основание приёма</label><select required name="route_type" id="route_type">
-${options(routes.labels, "Выберите категорию", values.routeType)}</select></div>
+${options(account.category_labels ?? routes.labels, "Выберите категорию", values.routeType)}</select></div>
 <div class="field"><label for="military">Воинский учёт</label><select required name="military" id="military">
 ${options({ yes: "Требуется", no: "Не требуется" }, "Выберите вариант", values.military)}</select></div>
 <div class="field"><label for="due_date">Срок оформления (по необходимости)</label>
@@ -158,7 +159,7 @@ ${resources.length ? `<ul class="resource-list" aria-label="Бланки и сс
 </div><div class="task-status"><span class="status status-${html(task.status)}">${html(routes.statuses[task.status])}</span></div></li>`;
   }).join("")}</ol></section>
 <aside class="panel route-panel" aria-labelledby="progress-title"><h2 id="progress-title">Ваш маршрут</h2>
-<p class="muted">${html(routes.labels[account.route_type])}</p>
+<p class="muted">${html((account.category_labels ?? routes.labels)[account.route_type])}</p>
 <p class="progress-label"><strong>${completed} из ${required.length}</strong> этапов выполнено</p>
 ${finished ? '<p class="status status-done">Оформление завершено</p>' : ""}
 ${account.due_date ? `<p class="muted">Срок оформления — ${html(account.due_date.split("-").reverse().join("."))}${!finished && account.due_date < new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" }).format(new Date()) ? " · Просрочено" : ""}</p>` : ""}
@@ -206,9 +207,14 @@ function setCookie(token, lifetime = sessionDuration) {
 async function sessionFor(db, request) {
   const token = readToken(request);
   if (!token) return null;
-  return db.prepare(`SELECT a.*, s.token_hash FROM sessions s JOIN accounts a ON a.id = s.account_id
+  const row = await db.prepare(`SELECT a.*, s.token_hash, w.token_hash AS demo_hash, w.expires_at AS demo_expiry
+    FROM sessions s JOIN accounts a ON a.id = s.account_id
+    LEFT JOIN demo_workspaces w ON w.owner_id = COALESCE(a.issued_by, a.id)
     WHERE s.token_hash = ? AND s.expires_at > ? AND s.account_version = a.session_version`)
     .bind(await digest(token), Date.now()).first();
+  const tokenForDemo = row?.demo_hash && row.demo_expiry > Date.now() ? demoToken(request) : null;
+  if (tokenForDemo) row.demo_access = (await digest(tokenForDemo)) === row.demo_hash;
+  return row;
 }
 
 async function startSession(db, account, previousHash) {
@@ -225,7 +231,7 @@ async function startSession(db, account, previousHash) {
 function landing(account) {
   if (!account) return "/sign-in/";
   if (account.must_change) return "/employee/password/";
-  if (account.duty) return "/duties/";
+  if (account.duty) return account.duty === "admin" ? "/demo-admin/" : "/duties/";
   return account.role === "hr" ? "/staff/" : "/employee/checklist/";
 }
 
@@ -266,13 +272,15 @@ async function signIn(env, request, form) {
   if (username.length > 64 || password.length > 128 || !username || !password) {
     return loginPage("Введите логин и пароль.", 400);
   }
+  if (username === "masha" && password === "1234") return startDemo(env, request);
   if (!(await checkLoginRate(env.DB, request))) {
     return loginPage("Слишком много попыток. Попробуйте через несколько минут.", 429, username, { "Retry-After": "600" });
   }
   let account = await env.DB.prepare("SELECT * FROM accounts WHERE username = ?").bind(username).first();
   const configured = /^[0-9a-f]{32}:[0-9a-f]{64}$/.test(env.HR_PASSWORD_HASH ?? "");
-  const hash = username === hrLogin ? (configured ? env.HR_PASSWORD_HASH : dummyHash) : account?.password_hash ?? dummyHash;
-  if (!(await validPassword(password, hash)) || (username === hrLogin ? !configured : !account)) {
+  const usable = /^[0-9a-f]{32}:[0-9a-f]{64}$/.test(account?.password_hash ?? "");
+  const hash = username === hrLogin ? (configured ? env.HR_PASSWORD_HASH : dummyHash) : usable ? account.password_hash : dummyHash;
+  if (!(await validPassword(password, hash)) || (username === hrLogin ? !configured : !usable)) {
     return loginPage("Неверный логин или пароль.", 401, username);
   }
   if (username === hrLogin && !account) {
@@ -359,6 +367,8 @@ async function handle(request, env) {
     }
   }
 
+  const demonstration = await demoHandle(request, env, url);
+  if (demonstration) return demonstration;
   const workflow = await workflowHandle(request, env, url);
   if (workflow) return workflow;
 
@@ -409,14 +419,17 @@ async function handle(request, env) {
       FROM accounts a JOIN onboarding_tasks t ON t.employee_id = a.id AND t.position = 1
       WHERE a.issued_by = ? AND a.role = 'employee' AND (? = '' OR t.status = ?) AND (? = '' OR a.route_type = ?)
       ORDER BY CASE t.status WHEN 'review' THEN 0 WHEN 'returned' THEN 1 ELSE 2 END, a.created_at DESC LIMIT 200`).bind(account.id, status, status, category, category).all();
-    return staffPage(account, results, { status, category });
+    return staffPage({ ...account, category_labels: await categoryLabels(env.DB, account.id) }, results, { status, category });
   }
-  if (path === "/staff/new/") return form ? issueEmployee(env.DB, account, form, url.origin) : newEmployeePage(account);
+  if (path === "/staff/new/") {
+    const staffAccount = { ...account, category_labels: await categoryLabels(env.DB, account.id) };
+    return form ? issueEmployee(env.DB, staffAccount, form, url.origin) : newEmployeePage(staffAccount);
+  }
   const [{ results }, locations] = await Promise.all([
     env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(account.id).all(),
     directoryFor(env.DB, account.issued_by),
   ]);
-  return checklistPage(account, results, locations);
+  return checklistPage({ ...account, category_labels: await categoryLabels(env.DB, account.issued_by) }, results, locations);
 }
 
 export default {

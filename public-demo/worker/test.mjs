@@ -50,15 +50,18 @@ const FILES = {
 const env = { DB, FILES, HR_PASSWORD_HASH: `${salt.toString("hex")}:${hash.toString("hex")}` };
 
 class Browser {
-  cookie = "";
+  cookies = new Map();
   constructor(ip) { this.ip = ip; }
   async request(path, method = "GET", data, requestOrigin = origin) {
-    const headers = { Cookie: this.cookie, "CF-Connecting-IP": this.ip };
+    const headers = { Cookie: [...this.cookies].map(([key, value]) => `${key}=${value}`).join("; "), "CF-Connecting-IP": this.ip };
     if (method === "POST") headers.Origin = requestOrigin;
     const body = data instanceof FormData ? data : data ? new URLSearchParams(data) : undefined;
     const response = await worker.fetch(new Request(origin + path, { method, headers, body }), env);
-    const cookie = response.headers.get("set-cookie");
-    if (cookie) this.cookie = cookie.split(";")[0];
+    for (const cookie of response.headers.getSetCookie()) {
+      const pair = cookie.split(";")[0];
+      const index = pair.indexOf("=");
+      this.cookies.set(pair.slice(0, index), pair.slice(index + 1));
+    }
     return { status: response.status, to: response.headers.get("Location"), text: await response.text(), headers: response.headers };
   }
 }
@@ -186,3 +189,61 @@ assert.match(exported.headers.get("Content-Type"), /text\/csv/);
 assert.match((await hr.request(route)).text, /Сформирована выгрузка для 1С/);
 assert.match((await employee.request("/employee/history/")).text, /Замените заявление/);
 console.log("Uploads, scoped download, revision history, return and resubmit, all duty gates and CSV passed.");
+
+const visitor = new Browser("192.0.2.31");
+const secondDemo = new Browser("192.0.2.32");
+assert.match((await visitor.request("/demo/")).text, /Начать без входа/);
+assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "wrong" })).status, 401);
+assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
+assert.match((await visitor.request("/demo/")).text, /Учебные маршруты/);
+assert.equal((await secondDemo.request("/demo/start/", "POST", {})).to, "/demo/");
+const getRole = async (browser, role, target) => {
+  assert.equal((await browser.request("/demo/role/", "POST", { role })).to, target);
+};
+await getRole(visitor, "employee", "/employee/checklist/");
+const employeePage = await visitor.request("/employee/checklist/");
+assert.match(employeePage.text, /Анна Волкова/);
+assert.match(employeePage.text, /Переключить роль/);
+const demoTask = /href="(\/workflow\/[a-f0-9-]+\/1\/)"/.exec(employeePage.text)[1];
+assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).to, demoTask);
+let demoDocuments = await visitor.request(demoTask);
+assert.match(demoDocuments.text, /Учебный-файл/);
+const demoFile = htmlFile.exec(demoDocuments.text)[1];
+await getRole(secondDemo, "hr", "/staff/");
+assert.equal((await secondDemo.request(demoFile)).status, 404);
+await getRole(visitor, "admin", "/demo-admin/");
+assert.match((await visitor.request("/demo-admin/")).text, /Администрирование/);
+assert.equal((await visitor.request("/staff/categories/")).status, 200);
+assert.equal((await visitor.request("/staff/")).status, 403);
+assert.equal((await visitor.request(demoFile)).status, 404);
+await getRole(visitor, "employee", "/employee/checklist/");
+assert.equal((await visitor.request(demoTask + "submit/", "POST", { revision: revision(demoDocuments.text) })).to, demoTask);
+await getRole(visitor, "hr", "/staff/");
+let packagePage = await visitor.request(demoTask);
+assert.equal((await visitor.request(demoTask + "return/", "POST", { revision: revision(packagePage.text), slot: 0, comment: "Обновите учебное заявление." })).to, demoTask);
+await getRole(visitor, "employee", "/employee/checklist/");
+assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).to, demoTask);
+demoDocuments = await visitor.request(demoTask);
+assert.match(demoDocuments.text, /Исправленный-учебный-файл/);
+assert.equal((await visitor.request(demoTask + "submit/", "POST", { revision: revision(demoDocuments.text) })).to, demoTask);
+await getRole(visitor, "hr", "/staff/");
+packagePage = await visitor.request(demoTask);
+assert.equal((await visitor.request(demoTask + "approve/", "POST", { revision: revision(packagePage.text) })).to, demoTask);
+const demoPrefix = demoTask.slice(0, -2);
+for (const [role, position] of [
+  ["hr", 8], ["hr", 9], ["it", 10], ["medical", 3], ["civil", 7], ["safety", 4],
+  ["fire", 5], ["info", 6], ["military", 2], ["guard", 11], ["payroll", 12],
+]) {
+  await getRole(visitor, role, role === "hr" ? "/staff/" : "/duties/");
+  const path = demoPrefix + position + "/";
+  const task = await visitor.request(path);
+  assert.equal((await visitor.request(path + "complete/", "POST", { revision: revision(task.text) })).to, path);
+}
+await getRole(visitor, "employee", "/employee/checklist/");
+assert.match((await visitor.request("/employee/checklist/")).text, /Оформление завершено/);
+await getRole(visitor, "researcher", "/employee/checklist/");
+const researcherPage = await visitor.request("/employee/checklist/");
+assert.match(researcherPage.text, /Павел Морозов/);
+assert.match(researcherPage.text, /Не требуется/);
+assert.match(researcherPage.text, /К выполнению/);
+console.log("Demo credentials, no-login launch, isolated visitors, role switch and the complete 12-stage demo passed.");
