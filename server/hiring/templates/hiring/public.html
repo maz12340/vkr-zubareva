@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Ритм · Приём в ФУ{% endblock %}</title>
+{% include 'portal/style.html' %}{% include 'hiring/style.html' %}
+<style>.hire-public{width:min(920px,94%);margin:30px auto}.hire-paper{max-width:740px;margin:0 auto}
+.form-line{min-height:1.75rem;border-bottom:1px solid #536576;display:block;margin-bottom:8px}
+.form-choice{margin-bottom:14px;display:grid;gap:6px}.form-choice label{display:flex;align-items:center;gap:8px}
+.paper-addressee{max-width:390px;margin-left:auto}
+@media print{body{background:white!important}.hire-public{width:100%;margin:0}.hire-public nav,.no-print{display:none!important}.hire-paper{border:0;padding:0!important}}
+</style>
+</head><body>
+<main class="hire-shell hire-public">
+  <nav class="hire-toolbar" aria-label="Приём на работу">
+    <a class="btn hire-secondary" href="{% url 'hiring:index' %}">{% if user.is_authenticated %}Кабинет{% else %}Войти{% endif %}</a>
+    <a class="btn hire-secondary" href="{% url 'hiring:contacts' %}">Адреса и часы приёма</a>
+    <a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланк заявления</a>
+  </nav>
+  {% block public_content %}{% endblock %}
+</main>
+</body></html>

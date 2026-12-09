@@ -1,0 +1,14 @@
+{% extends 'hiring/public.html' %}
+{% block title %}Адреса и часы приёма · Ритм{% endblock %}
+{% block public_content %}
+<header class="hire-head"><div><span class="hire-kicker">Финансовый университет</span><h1>Адреса и часы приёма</h1></div></header>
+<div class="hire-grid">
+  {% for office in offices %}
+  <section class="hire-panel">
+    <h2>{{ office.title }}</h2>
+    {% include 'hiring/office_details.html' with office=office %}
+  </section>
+  {% endfor %}
+</div>
+<p class="hire-source"><a href="{{ source_url }}" target="_blank" rel="noopener noreferrer">Документы для приёма на сайте Финансового университета</a></p>
+{% endblock %}

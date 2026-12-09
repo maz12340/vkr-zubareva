@@ -1,0 +1,22 @@
+{% extends 'hiring/public.html' %}
+{% block title %}Контрольный лист инструктажей · Ритм{% endblock %}
+{% block public_content %}
+<header class="hire-head no-print">
+  <div><h1>Печать контрольного листа</h1><p>Распечатайте два экземпляра и предъявите их на очных инструктажах.</p></div>
+  <button type="button" class="btn hire-primary" onclick="window.print()">Печать / PDF</button>
+</header>
+<section class="hire-panel hire-paper">
+  <h2>Контрольный лист вводных инструктажей</h2>
+  <p>Фамилия, имя, отчество {{ case.name }}</p>
+  <p>Должность и подразделение {{ case.position }} · {{ case.department }}</p>
+  <p>Дата выдачи {% if case.access_from %}{{ case.access_from|date:"d.m.Y" }}{% else %}«___» ______________ 20___ г.{% endif %}</p>
+  <table>
+    <thead><tr><th>Вид инструктажа</th><th>Дата</th><th>Ответственный и подпись</th></tr></thead>
+    <tbody>{% for office in briefings %}
+    <tr><td>{{ office.title }}</td><td>____________</td><td>______________________</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  <p>Подпись сотрудника _____________________</p>
+</section>
+<p class="hire-source no-print">Рабочий бланк. Перед очным визитом сверяйте форму и комплект экземпляров с УКО.</p>
+{% endblock %}

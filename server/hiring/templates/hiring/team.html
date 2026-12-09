@@ -1,0 +1,21 @@
+{% extends 'hiring/base.html' %}
+{% block hiring %}
+<a href="{% url 'hiring:index' %}" class="hire-breadcrumb">Приём на работу</a>
+<header class="hire-head">
+  <div><span class="hire-kicker">{{ role_label }}</span><h1>{{ case.name }}</h1><p>{{ case.position }} · {{ case.department }}</p></div>
+</header>
+<section class="hire-panel">
+  <h2>{{ stage.title }}</h2>
+  <p>{{ stage.instructions }}</p>
+  {% if office %}{% include 'hiring/office_details.html' with office=office %}{% endif %}
+  <div class="hire-actions">
+    {% if stage.completed %}
+      <span class="hire-chip done">{{ stage.get_status_display }} {{ stage.completed|date:"d.m.Y H:i" }}</span>
+    {% else %}
+      <span class="hire-chip">{{ stage.get_status_display }}</span>
+      <span class="hire-sub">До {{ stage.due|date:"d.m.Y" }}</span>
+      <a class="btn hire-primary" href="{% url 'hiring:stage' case.pk stage.pk %}">Отметить выполнение</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

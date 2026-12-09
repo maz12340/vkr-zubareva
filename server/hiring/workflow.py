@@ -1,17 +1,16 @@
 from datetime import timedelta
 
-from django.db.models import Q
+from django.contrib.auth import get_user_model
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from portal.models import Role
 
 from .models import Audit, Document, HiringCase, Notice, Stage, Visit
-
-ACADEMIC = "hiring_umr"
-FU_DOCUMENTS = "https://www.fa.ru/employee/applying/npr/"
+from .process import ACADEMIC, DEPENDENCIES, ROUTE, TEAM_LABELS
 
 # Relative deadlines are initial planning values. UCO can adjust each stage.
-ROUTE = [
+LEGACY_ROUTE = [
     ("application", "Заявление о приёме", Role.MANAGER, -21,
      "Подразделение принимает заявление и подтверждает согласование с ответственными. Для ППС заявление оформляет кафедра."),
     ("handoff", "Передача заявления в УКО", Role.MANAGER, -18,
@@ -42,7 +41,7 @@ ROUTE = [
 
 
 def role_of(user):
-    roles = list(user.groups.filter(name__in=[Role.HR, Role.MANAGER, Role.EMPLOYEE, ACADEMIC])
+    roles = list(user.groups.filter(name__in=[Role.HR, Role.MANAGER, Role.EMPLOYEE, ACADEMIC, *TEAM_LABELS])
                  .values_list("name", flat=True)[:2])
     return roles[0] if len(roles) == 1 else ""
 
@@ -51,8 +50,32 @@ def visible_cases(user, role):
     query = HiringCase.objects.select_related("employee", "coordinator", "representative", "academic_lead", "department")
     if role == Role.HR:
         return query
-    field = {Role.EMPLOYEE: "employee", Role.MANAGER: "representative", ACADEMIC: "academic_lead"}.get(role)
-    return query.filter(**{field: user}) if field else query.none()
+    if role == Role.EMPLOYEE:
+        return query.filter(employee=user).filter(Q(process_version=1) | Q(access_from__isnull=False))
+    field = {Role.MANAGER: "representative", ACADEMIC: "academic_lead"}.get(role)
+    if field:
+        return query.filter(**{field: user})
+    if role in TEAM_LABELS:
+        code = next(code for code, _, owner, _, _ in ROUTE if owner == role)
+        outstanding = Stage.objects.filter(case=OuterRef("pk"), code__in=DEPENDENCIES.get(code, ())).exclude(
+            status=Stage.Status.DONE)
+        return query.filter(stages__code=code).exclude(decision=HiringCase.Decision.DECLINED).filter(~Exists(outstanding))
+    return query.none()
+
+
+def available_stages(case, stages=None):
+    rows = list(case.stages.all() if stages is None else stages)
+    if case.declined:
+        return []
+    unfinished = {stage.code for stage in rows if stage.status != Stage.Status.DONE}
+    if case.process_version == 1:
+        return [next((stage for stage in rows if stage.code in unfinished), None)] if unfinished else []
+    return [stage for stage in rows if stage.code in unfinished and not unfinished.intersection(
+        DEPENDENCIES.get(stage.code, ()))]
+
+
+def stage_available(stage):
+    return any(item.pk == stage.pk for item in available_stages(stage.case))
 
 
 def record(case, actor, action):
@@ -60,11 +83,17 @@ def record(case, actor, action):
 
 
 def notify(case, recipient, key, text):
-    Notice.objects.get_or_create(case=case, recipient=recipient, key=key, defaults={"text": text})
+    if recipient and (recipient.pk != case.employee_id or case.opened):
+        Notice.objects.get_or_create(case=case, recipient=recipient, key=key, defaults={"text": text})
 
 
-def stage_owner(case, code):
-    return {Role.HR: case.coordinator, Role.MANAGER: case.representative, ACADEMIC: case.academic_lead}[code]
+def stage_recipients(case, role):
+    person = {Role.HR: case.coordinator, Role.MANAGER: case.representative, ACADEMIC: case.academic_lead}.get(role)
+    if person:
+        return [person]
+    if role in TEAM_LABELS:
+        return get_user_model().objects.filter(groups__name=role, is_active=True)
+    return []
 
 
 def generate(case):
@@ -74,12 +103,13 @@ def generate(case):
     psy = case.psychiatric == HiringCase.Coverage.STANDARD
     enabled = {"extract": faculty, "meeting": faculty, "military": case.military,
                "directions": med or psy, "medical": med or psy}
-    earliest = max(min(timezone.localdate(), case.start), case.competition or case.created.date())
+    route = LEGACY_ROUTE if case.process_version == 1 else ROUTE
+    earliest = max(min(timezone.localdate(), case.start), case.competition or timezone.localdate(case.created))
     earliest = min(earliest, case.start)
     stages = [
         Stage(case=case, code=code, title=title, owner=owner, position=index,
               due=max(earliest, case.start + timedelta(days=offset)), instructions=instructions)
-        for index, (code, title, owner, offset, instructions) in enumerate(ROUTE, 1)
+        for index, (code, title, owner, offset, instructions) in enumerate(route, 1)
         if enabled.get(code, True)
     ]
     Stage.objects.bulk_create(stages)
@@ -109,7 +139,7 @@ def generate(case):
         packet.append(("military_record", "Документы воинского учёта"))
     if case.has_awards:
         packet.append(("awards", "Копии удостоверений к государственным, правительственным и ведомственным наградам"))
-    if faculty:
+    if faculty or case.staff == HiringCase.Staff.SCIENTIFIC:
         packet.append(("research", "Список научных трудов"))
     if case.criminal_record == HiringCase.Coverage.STANDARD:
         packet.append(("criminal", "Справка о наличии или отсутствии судимости"))
@@ -132,7 +162,8 @@ def generate(case):
             document("directions", "psychiatric_direction", "Направление на психиатрическое освидетельствование", Role.HR),
             document("medical", "psychiatric_result", "Справка о прохождении психиатрического освидетельствования"),
         ])
-    documents.append(document("briefing", "briefing_sheet", "Контрольный лист инструктажей, 2 экземпляра"))
+    sheet_step = "briefing" if case.process_version == 1 else "decision"
+    documents.append(document(sheet_step, "briefing_sheet", "Контрольный лист инструктажей, 2 экземпляра"))
     documents.append(document("contract", "signed_contract", "Подписанный трудовой договор", Role.HR, False))
     Document.objects.bulk_create(documents)
 
@@ -147,22 +178,28 @@ def next_business_day(day):
 def remind(user=None):
     today = timezone.localdate()
     deadline = next_business_day(today)
-    stages = Stage.objects.exclude(status=Stage.Status.DONE).filter(due__lte=deadline).select_related(
-        "case__employee", "case__coordinator", "case__representative", "case__academic_lead")
+    query = HiringCase.objects.exclude(decision=HiringCase.Decision.DECLINED)
     if user:
-        stages = stages.filter(Q(case__employee=user) | Q(case__coordinator=user) |
-                               Q(case__representative=user) | Q(case__academic_lead=user))
-    for stage in stages:
-        recipients = {stage.case.employee, stage_owner(stage.case, stage.owner)}
-        if user:
-            recipients &= {user}
-        for recipient in recipients:
-            phase = "overdue" if stage.due < today else "due"
-            message = "Истёк срок" if phase == "overdue" else "Приближается срок"
-            notify(stage.case, recipient, f"stage:{stage.pk}:{stage.due}:{phase}",
-                   f"{message} {stage.due:%d.%m.%Y}. {stage.title}")
+        query = query.filter(pk__in=visible_cases(user, role_of(user)).values("pk"))
+    query = query.filter(stages__due__lte=deadline).select_related(
+        "employee", "coordinator", "representative", "academic_lead").prefetch_related("stages").distinct()
+    for case in query:
+        for stage in available_stages(case):
+            if stage.due > deadline:
+                continue
+            recipients = set(stage_recipients(case, stage.owner))
+            if case.opened:
+                recipients.add(case.employee)
+            if user:
+                recipients &= {user}
+            for recipient in recipients:
+                phase = "overdue" if stage.due < today else "due"
+                message = "Истёк срок" if phase == "overdue" else "Приближается срок"
+                notify(case, recipient, f"stage:{stage.pk}:{stage.due}:{phase}",
+                       f"{message} {stage.due:%d.%m.%Y}. {stage.title}")
 
-    visits = Visit.objects.filter(status=Visit.Status.CONFIRMED, time__date__range=(today, deadline)).select_related(
+    visits = Visit.objects.filter(status=Visit.Status.CONFIRMED, time__date__range=(today, deadline)).exclude(
+        case__decision=HiringCase.Decision.DECLINED).select_related(
         "case__employee", "case__coordinator")
     if user:
         visits = visits.filter(Q(case__employee=user) | Q(case__coordinator=user))
@@ -174,7 +211,8 @@ def remind(user=None):
                    f"Визит в УКО {local:%d.%m.%Y %H:%M}. {visit.get_pass_status_display()}.")
 
     cases = HiringCase.objects.filter(staff=HiringCase.Staff.FACULTY,
-        department__hiring_meetings__time__date__range=(today, deadline)).select_related("employee").prefetch_related(
+        department__hiring_meetings__time__date__range=(today, deadline)).exclude(
+            decision=HiringCase.Decision.DECLINED).select_related("employee").prefetch_related(
             "department__hiring_meetings").distinct()
     if user:
         cases = cases.filter(employee=user)

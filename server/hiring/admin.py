@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Audit, HiringCase, Meeting, Stage, Visit
+from .models import Audit, HiringCase, Meeting, OfficeContact, Stage, Visit
 
 
 @admin.register(HiringCase)
@@ -29,3 +29,8 @@ class ProcessAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(OfficeContact)
+class OfficeContactAdmin(admin.ModelAdmin):
+    list_display = ["office", "address", "telephone"]

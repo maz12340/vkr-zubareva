@@ -4,11 +4,14 @@ from django.utils import timezone
 
 from portal.models import Department
 
+from .process import CONTACTS, month_deadline
+
 
 class HiringCase(models.Model):
     class Staff(models.TextChoices):
         ADMIN = "admin", "Административный персонал"
         FACULTY = "faculty", "Профессорско-преподавательский состав"
+        SCIENTIFIC = "scientific", "Научный сотрудник"
 
     class Employment(models.TextChoices):
         PRIMARY = "primary", "Основное место работы"
@@ -17,6 +20,16 @@ class HiringCase(models.Model):
     class Coverage(models.TextChoices):
         STANDARD = "standard", "По перечню ФУ"
         NOT_REQUIRED = "not_required", "По должности не требуется"
+
+    class Decision(models.TextChoices):
+        PENDING = "pending", "На оформлении"
+        PROCEED = "proceed", "Оформление согласовано"
+        DECLINED = "declined", "Оформление прекращено"
+
+    class Refusal(models.TextChoices):
+        MEDICAL = "medical", "Медицинские противопоказания"
+        DOCUMENTS = "documents", "Основание по результатам проверки документов"
+        OTHER = "other", "Иное основание, оформленное УКО"
 
     employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="hiring_cases")
     coordinator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="coordinated_hires")
@@ -39,6 +52,23 @@ class HiringCase(models.Model):
     psychiatric = models.CharField(max_length=16, choices=Coverage.choices, default=Coverage.STANDARD)
     criminal_record = models.CharField(max_length=16, choices=Coverage.choices, default=Coverage.STANDARD)
     created = models.DateTimeField(auto_now_add=True)
+    process_version = models.PositiveSmallIntegerField(default=2, editable=False)
+    access_from = models.DateTimeField(null=True, blank=True)
+    decision = models.CharField(max_length=10, choices=Decision.choices, default=Decision.PENDING)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    refusal_reason = models.CharField(max_length=10, choices=Refusal.choices, blank=True)
+
+    @property
+    def opened(self):
+        return self.process_version == 1 or self.access_from is not None
+
+    @property
+    def declined(self):
+        return self.decision == self.Decision.DECLINED
+
+    @property
+    def contract_deadline(self):
+        return month_deadline(self.competition) if self.staff == self.Staff.FACULTY and self.competition else None
 
     @property
     def name(self):
@@ -52,7 +82,7 @@ class HiringCase(models.Model):
             models.CheckConstraint(
                 condition=(
                     models.Q(staff="faculty", competition__isnull=False, academic_lead__isnull=False) |
-                    models.Q(staff="admin", competition__isnull=True, academic_lead__isnull=True)
+                    models.Q(staff__in=["admin", "scientific"], competition__isnull=True, academic_lead__isnull=True)
                 ), name="hiring_staff_route",
             ),
             models.CheckConstraint(
@@ -73,7 +103,7 @@ class Stage(models.Model):
     title = models.CharField(max_length=140)
     instructions = models.TextField()
     position = models.PositiveSmallIntegerField()
-    owner = models.CharField(max_length=12)
+    owner = models.CharField(max_length=24)
     due = models.DateField()
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     completed = models.DateTimeField(null=True, blank=True)
@@ -196,3 +226,15 @@ class Audit(models.Model):
 
     class Meta:
         ordering = ["-created"]
+
+
+class OfficeContact(models.Model):
+    office = models.CharField(max_length=16, unique=True, choices=[
+        (code, entry["title"]) for code, entry in CONTACTS.items()
+    ])
+    address = models.CharField("Адрес и кабинет", max_length=180, blank=True)
+    telephone = models.CharField("Телефон", max_length=30, blank=True)
+    hours = models.TextField("Часы приёма", max_length=380, blank=True)
+
+    def __str__(self):
+        return self.get_office_display()

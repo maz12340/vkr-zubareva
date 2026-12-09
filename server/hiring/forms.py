@@ -8,7 +8,7 @@ from portal.models import Role
 
 from .models import Document, HiringCase, Meeting, Stage, Visit
 from .uploads import MAX_DOCUMENT_SIZE
-from .workflow import ACADEMIC
+from .process import ACADEMIC, month_deadline
 
 DATE = {"type": "date"}
 DATE_TIME = {"type": "datetime-local"}
@@ -58,8 +58,10 @@ class HiringForm(forms.ModelForm):
         if data.get("staff") == HiringCase.Staff.FACULTY:
             if not competition:
                 self.add_error("competition", "Укажите дату прохождения конкурса для ППС.")
-            elif competition > timezone.localdate() or (start and competition > start):
+            elif competition.year > 2100 or competition > timezone.localdate() or (start and competition > start):
                 self.add_error("competition", "Дата конкурса не должна быть в будущем или после даты выхода.")
+            if start and competition and competition.year <= 2100 and start > month_deadline(competition):
+                self.add_error("start", "Плановая дата приёма ППС должна быть в пределах календарного месяца после конкурса.")
             if not data.get("academic_lead"):
                 self.add_error("academic_lead", "Назначьте ответственного по УМР.")
         else:
@@ -155,3 +157,8 @@ class QuestionForm(forms.Form):
 
 class AnswerForm(forms.Form):
     answer = forms.CharField(label="Ответ", max_length=1500, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class RefusalForm(forms.Form):
+    reason = forms.ChoiceField(label="Категория основания", choices=HiringCase.Refusal.choices)
+    confirmed = forms.BooleanField(label="Решение принято и оформлено УКО")

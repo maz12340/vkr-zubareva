@@ -5,10 +5,21 @@
   <span class="hire-kicker">{{ case.get_staff_display }} · {{ case.get_employment_display }}</span>
   <h1>{{ case.name }}</h1>
   <p>{{ case.position }} · {{ case.department }} · Выход {{ case.start|date:"d.m.Y" }}</p>
-  {% if case.competition %}<p>Конкурс пройден {{ case.competition|date:"d.m.Y" }}</p>{% endif %}
+  {% if case.competition %}<p>Конкурс завершён {{ case.competition|date:"d.m.Y" }} · Договор до {{ case.contract_deadline|date:"d.m.Y" }}</p>{% endif %}
+  {% if briefing_due %}<p>Четыре очных инструктажа до {{ briefing_due|date:"d.m.Y" }} включительно.</p>{% endif %}
+  {% if role == 'hr' and not case.opened and not case.declined %}<p>Доступ кандидата откроется после выдачи контрольного листа.</p>{% endif %}
 </div>
-<div class="hire-links"><a class="btn hire-secondary" href="{% url 'hiring:notices' %}">Уведомления</a></div>
+<div class="hire-links">
+  <a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланк заявления</a>
+  {% if case.process_version == 2 and not case.declined %}
+  {% if role == 'hr' or role == 'employee' %}<a class="btn hire-secondary" href="{% url 'hiring:briefing_form' case.pk %}">Контрольный лист</a>{% endif %}
+  {% endif %}
+  <a class="btn hire-secondary" href="{% url 'hiring:contacts' %}">Адреса и часы приёма</a>
+  {% if can_decline %}<a class="btn hire-secondary" href="{% url 'hiring:decline' case.pk %}">Прекратить оформление</a>{% endif %}
+</div>
 </header>
+{% if case.declined %}<p class="notice error" role="status">Оформление прекращено.
+{% if role == 'hr' %}{{ case.get_refusal_reason_display }}.{% endif %}</p>{% endif %}
 <div class="hire-grid">
   <section class="hire-panel">
     <h2>Маршрут оформления</h2>
@@ -20,15 +31,17 @@
       <div>
         <h3>{{ stage.title }}</h3>
         <p>{{ stage.instructions }}</p>
+        {% if stage.office %}{% include 'hiring/office_details.html' with office=stage.office %}{% endif %}
         <div class="hire-actions">
-          {% if stage.overdue %}<span class="hire-chip late">Просрочен</span>{% else %}<span class="hire-chip {{ stage.status }}">{{ stage.get_status_display }}</span>{% endif %}
+          {% if stage.available and stage.overdue %}<span class="hire-chip late">Просрочен</span>{% else %}<span class="hire-chip {{ stage.status }}">{{ stage.get_status_display }}</span>{% endif %}
           {% if stage.completed %}<span class="hire-sub">{{ stage.completed|date:"d.m.Y H:i" }}</span>{% else %}<span class="hire-sub">До {{ stage.due|date:"d.m.Y" }}</span>{% endif %}
-          {% if stage.owner == role and stage.status != 'done' %}<a href="{% url 'hiring:stage' case.pk stage.pk %}">Обновить этап</a>{% endif %}
+          {% if stage.owner == role and stage.available %}<a href="{% url 'hiring:stage' case.pk stage.pk %}">Обновить этап</a>{% endif %}
         </div>
         <p class="hire-meta">
         {% if stage.owner == 'hr' %}УКО · {{ case.coordinator.get_full_name|default:case.coordinator.username }}
         {% elif stage.owner == 'manager' %}Подразделение · {{ case.representative.get_full_name|default:case.representative.username }}
-        {% else %}УМР · {{ case.academic_lead.get_full_name|default:case.academic_lead.username }}{% endif %}
+        {% elif stage.owner == academic_role %}УМР · {{ case.academic_lead.get_full_name|default:case.academic_lead.username }}
+        {% else %}{{ stage.owner_label }}{% endif %}
         </p>
       </div>
     </article>
@@ -38,6 +51,7 @@
     {% if role == 'hr' or role == 'employee' %}
     <section class="hire-panel">
       <h2>Визит в УКО</h2>
+      {% include 'hiring/office_details.html' with office=uko %}
       {% if case.visit_from %}<p class="hire-meta">Запись доступна на даты с {{ case.visit_from|date:"d.m.Y" }}.</p>{% endif %}
       {% for visit in visits %}
       <div class="hire-card-item">

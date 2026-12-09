@@ -1,25 +1,25 @@
-digraph hiring_route {
-  graph [rankdir=TB, bgcolor="#ffffff", pad=0.2, nodesep=0.4, ranksep=0.35, label="Маршрут приёма в Финансовый университет", labelloc=t, fontname="DejaVu Sans", fontsize=18, fontcolor="#153f4e"];
-  node [shape=box, style="rounded,filled", fillcolor="#edf5f6", color="#7496a0", fontsize=11, fontname="DejaVu Sans", margin="0.15,0.1"];
-  edge [color="#496b78", fontname="DejaVu Sans", fontsize=9, arrowsize=.65];
-  new [label="УКО формирует маршрут"];
-  app [label="Заявление и передача в УКО\nПодразделение или кафедра"];
-  faculty [label="Категория?", shape=diamond, style=filled];
-  extract [label="Выписка Учёного совета\nППС после конкурса"];
-  packet [label="Проверка комплекта документов\nОсновное место или совместительство"];
-  visit [label="Визит в УКО\nПри необходимости заявка на пропуск"];
-  military [label="Второй отдел\nПри обязательности воинского учёта"];
-  med [label="Направления, медосмотр и освидетельствование\nПо требованиям к должности"];
-  brief [label="Инструктажи по охране труда\nи пожарной безопасности"];
-  finish [label="Трудовой договор, ознакомление с приказом,\nкампусная карта и учётная запись"];
-  meeting [label="Вводное онлайн-собрание\nДля ППС"];
-  end [label="Оформление завершено", fillcolor="#d9ece4"];
-  new -> app -> faculty;
-  faculty -> extract [label="ППС"];
-  faculty -> packet [label="административный"];
-  extract -> packet;
-  packet -> visit -> military -> med -> brief -> finish;
-  finish -> meeting [label="ППС"];
-  finish -> end [label="административный"];
-  meeting -> end;
+digraph hiring {
+  graph [rankdir=TB, bgcolor="#ffffff", pad=0.25, nodesep=0.35, ranksep=0.36, label="Приём на работу в Финансовый университет", labelloc=t, fontname="DejaVu Sans", fontsize=18, fontcolor="#153f4e"];
+  node [shape=box, style="rounded,filled", fillcolor="#edf5f6", color="#7496a0", fontsize=11, fontname="DejaVu Sans", margin="0.15,0.12"];
+  edge [color="#496b78", fontname="DejaVu Sans", fontsize=9, arrowsize=.66];
+  start [label="Кандидат подаёт заявление\nПодразделение передаёт его в УКО"];
+  packet [label="Документы по категории и виду трудоустройства\nДля ППС выписка и дата окончания конкурса"];
+  blank [label="УКО выдаёт контрольный лист\nРитм открывает доступ и устанавливает срок в семь дней"];
+  trainings [label="Очные инструктажи\nОхрана труда, пожарная и информационная\nбезопасность, гражданская оборона"];
+  visit [label="Визит в УКО и предварительный\nмедосмотр по требованиям должности"];
+  decision [label="УКО согласует\nприём?", shape=diamond, style=filled];
+  refused [label="Оформление прекращено\nУКО сохраняет решение"];
+  signed [label="Договор и ознакомление с приказом\nУКО вносит сведения в 1С и передаёт в отделы"];
+  military [label="Второй отдел подтверждает\nявку в применимых случаях"];
+  id [label="ИТ-поддержка оформляет учётную запись"];
+  card [label="Управление режима и охраны выдаёт кампусную карту"];
+  pay [label="Бухгалтерия принимает заявление о выплате зарплаты"];
+  finish [label="Маршрут завершён", fillcolor="#d9ece4"];
+  start -> packet -> blank;
+  blank -> trainings -> decision;
+  blank -> visit -> decision;
+  {rank=same; trainings; visit;}
+  decision -> refused [label="Прекратить"];
+  decision -> signed [label="Согласовать"];
+  signed -> military -> id -> card -> pay -> finish;
 }

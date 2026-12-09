@@ -4,7 +4,6 @@ from datetime import timedelta
 
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
-from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, Q
@@ -17,23 +16,25 @@ from django.views.decorators.http import require_http_methods, require_POST
 from portal.models import Role
 
 from .forms import (
-    AnswerForm, DocumentReview, HiringForm, MeetingForm, QuestionForm, StageForm, UploadForm, VisitRequestForm,
+    AnswerForm, DocumentReview, HiringForm, MeetingForm, QuestionForm, RefusalForm, StageForm, UploadForm, VisitRequestForm,
     VisitReviewForm,
 )
-from .models import Document, HiringCase, Meeting, Notice, Participation, Question, Stage, Visit
-from .workflow import ACADEMIC, FU_DOCUMENTS, generate, notify, record, remind, role_of, stage_owner, visible_cases
+from .models import Document, HiringCase, Meeting, Notice, OfficeContact, Participation, Question, Stage, Visit
+from .process import ACADEMIC, BRIEFING_CODES, CONTACTS, FU_DOCUMENTS, MILITARY, TEAM_LABELS, briefing_deadline
+from .workflow import available_stages, generate, notify, record, remind, role_of, stage_available, stage_recipients, visible_cases
 
 ROLE_LABELS = {
     Role.HR: "Управление кадрового обеспечения",
     Role.MANAGER: "Подразделение / кафедра",
     Role.EMPLOYEE: "Новый сотрудник",
     ACADEMIC: "Заместитель заведующего кафедрой по УМР",
+    **TEAM_LABELS,
 }
 METHODS = ["GET", "POST"]
 
 
 def page(request, template, **data):
-    role = role_of(request.user)
+    role = role_of(request.user) if request.user.is_authenticated else ""
     return render(request, f"hiring/{template}.html",
                   {"role": role, "role_label": ROLE_LABELS.get(role, ""), "source_url": FU_DOCUMENTS, **data})
 
@@ -47,17 +48,57 @@ def case_for(request, pk, *, lock=False):
     accessible = visible_cases(request.user, role)
     if lock:
         accessible = HiringCase.objects.select_for_update().filter(pk__in=accessible.values("pk"))
-    return get_object_or_404(accessible, pk=pk), role
+    case = get_object_or_404(accessible, pk=pk)
+    if lock and case.declined:
+        raise Http404
+    return case, role
 
 
 def save_condition(request, form):
     return request.method == "POST" and form.is_valid()
 
 
-def counters(case):
+def counters(case, role=None):
     stages = list(case.stages.all())
+    active = available_stages(case, stages)
+    if role in TEAM_LABELS:
+        stages = [stage for stage in stages if stage.owner == role]
+        active = [stage for stage in active if stage.owner == role]
     done = sum(stage.status == Stage.Status.DONE for stage in stages)
-    return done, len(stages), next((stage for stage in stages if stage.status != Stage.Status.DONE), None)
+    return done, len(stages), active[0] if active else None
+
+
+def directory():
+    entries = {code: data.copy() for code, data in CONTACTS.items()}
+    for office in OfficeContact.objects.all():
+        entry = entries[office.office]
+        if office.address:
+            entry["location"] = office.address
+        if office.telephone:
+            entry["phone"] = office.telephone
+            entry["tel"] = "".join(char for char in office.telephone if char.isdigit() or char == "+")
+        if office.hours:
+            entry["custom_hours"] = office.hours
+    return entries
+
+
+def contacts(request):
+    return page(request, "contacts", offices=directory().values())
+
+
+def application_form(request):
+    return page(request, "application")
+
+
+@login_required
+def briefing_form(request, pk):
+    case, role = case_for(request, pk)
+    if role not in (Role.EMPLOYEE, Role.HR) or case.declined or case.process_version == 1:
+        raise Http404
+    offices = directory()
+    return page(request, "briefing_form", case=case, briefings=[
+        office for code, office in offices.items() if code in BRIEFING_CODES
+    ])
 
 
 @login_required
@@ -74,12 +115,12 @@ def index(request):
     staff = request.GET.get("staff", "")
     if staff in HiringCase.Staff.values:
         cases = cases.filter(staff=staff)
-    all_rows = [(case, *counters(case)) for case in cases]
+    all_rows = [(case, *counters(case, role)) for case in cases]
     state = request.GET.get("state", "")
     rows = [row for row in all_rows if row[-1] and row[-1].code in {"documents", "visit"}] if state == "ready" else all_rows
     stats = (
         (len(all_rows), "Карточки"),
-        (sum(current is None for _, _, _, current in all_rows), "Оформление завершено"),
+        (sum(not case.declined and current is None for case, _, _, current in all_rows), "Оформление завершено"),
         (sum(bool(current and current.overdue) for _, _, _, current in all_rows), "Текущий этап просрочен"),
         (sum(bool(current and current.code in {"documents", "visit"}) for _, _, _, current in all_rows), "Готовы к оформлению в УКО"),
     )
@@ -110,7 +151,7 @@ def accessible_documents(case, role):
     query = case.documents.defer("encrypted_file")
     if role == Role.MANAGER:
         return query.filter(owner=Role.MANAGER)
-    if role == ACADEMIC:
+    if role not in (Role.HR, Role.EMPLOYEE):
         return query.none()
     return query
 
@@ -135,12 +176,22 @@ def cipher(request):
 @login_required
 def detail(request, pk):
     case, role = case_for(request, pk)
+    if role in TEAM_LABELS:
+        stage = get_object_or_404(case.stages, owner=role)
+        return page(request, "team", case=case, stage=stage, office=directory().get(stage.code))
     done, total, current = counters(case)
+    stages = list(case.stages.all())
+    available = {stage.pk for stage in available_stages(case, stages)}
+    offices = directory()
+    for stage in stages:
+        stage.available = stage.pk in available
+        stage.owner_label = ROLE_LABELS.get(stage.owner, "")
+        stage.office = offices.get(stage.code)
     files_enabled = cipher(request) is not None
-    documents = [(d, files_enabled and can_upload(d, role), can_review(d, role))
+    documents = [(d, files_enabled and not case.declined and can_upload(d, role), not case.declined and can_review(d, role))
                  for d in accessible_documents(case, role)]
     meetings = []
-    if case.staff == HiringCase.Staff.FACULTY:
+    if case.staff == HiringCase.Staff.FACULTY and not case.declined:
         query = Meeting.objects.filter(department=case.department).order_by("time")
         participation = case.participations.values_list("meeting_id", flat=True)
         for meeting in query.prefetch_related(Prefetch("questions", queryset=case.questions.all(), to_attr="case_questions")):
@@ -150,7 +201,11 @@ def detail(request, pk):
     events = case.audit.select_related("actor")[:25] if role == Role.HR else []
     return page(request, "detail", case=case, done=done, total=total, current=current, documents=documents,
                 files_enabled=files_enabled, visits=visits, eligible_visit=eligible_visit,
-                meetings=meetings, events=events, stages=case.stages.all(), academic_role=ACADEMIC)
+                meetings=meetings, events=events, stages=stages, academic_role=ACADEMIC,
+                can_decline=role == Role.HR and not case.declined and not any(
+                    stage.code == "contract" and stage.status == Stage.Status.DONE for stage in stages),
+                briefing_due=briefing_deadline(timezone.localdate(case.access_from)) if case.access_from else None,
+                uko=offices["uko"])
 
 
 @login_required
@@ -159,15 +214,23 @@ def detail(request, pk):
 def update_stage(request, pk, stage_id):
     case, role = case_for(request, pk, lock=request.method == "POST")
     stage = get_object_or_404(case.stages, pk=stage_id, owner=role)
-    if stage.status == Stage.Status.DONE:
+    if case.declined or stage.status == Stage.Status.DONE:
         return redirect("hiring:case", pk=pk)
     form = StageForm(request.POST if request.method == "POST" else None,
                      initial={"status": stage.status, "due": stage.due})
+    training_due = (briefing_deadline(timezone.localdate(case.access_from))
+                    if case.access_from and stage.code in BRIEFING_CODES else None)
+    if role in TEAM_LABELS or training_due:
+        form.fields["due"].disabled = True
+    if role == MILITARY:
+        form.fields["status"].choices = [(Stage.Status.DONE, "Явка подтверждена")]
+        form.initial["status"] = Stage.Status.DONE
     if save_condition(request, form):
         status, due = form.cleaned_data["status"], form.cleaned_data["due"]
-        if status != Stage.Status.OPEN and case.stages.filter(position__lt=stage.position).exclude(
-                status=Stage.Status.DONE).exists():
+        if status != Stage.Status.OPEN and not stage_available(stage):
             form.add_error("status", "Сначала завершите предыдущие этапы.")
+        if stage.code == "contract" and case.contract_deadline and due > case.contract_deadline:
+            form.add_error("due", "Контрольный срок договора ППС ограничен календарным месяцем после конкурса.")
         if status == Stage.Status.DONE:
             if stage.documents.filter(required=True).exclude(status=Document.Status.ACCEPTED).exists():
                 form.add_error("status", "Есть обязательные документы, которые ещё не проверены или не выданы.")
@@ -182,15 +245,46 @@ def update_stage(request, pk, stage_id):
             stage.save(update_fields=["status", "due", "completed"])
             actual = f" Завершён {timezone.localtime(stage.completed):%d.%m.%Y %H:%M}." if stage.completed else ""
             record(case, request.user, f"{stage.title}. {stage.get_status_display()}. Срок {stage.due:%d.%m.%Y}.{actual}")
+            if status == Stage.Status.DONE and stage.code == "release":
+                case.access_from = stage.completed
+                case.save(update_fields=["access_from"])
+                case.stages.filter(code__in=BRIEFING_CODES).update(due=briefing_deadline(timezone.localdate(stage.completed)))
+                notify(case, case.employee, "access-open", "Доступ открыт. На прохождение четырёх инструктажей отведено семь дней.")
+            elif status == Stage.Status.DONE and stage.code == "decision":
+                case.decision, case.decided_at = HiringCase.Decision.PROCEED, stage.completed
+                case.save(update_fields=["decision", "decided_at"])
+            if (status == Stage.Status.DONE and stage.code == "contract" and case.contract_deadline
+                    and timezone.localdate(stage.completed) > case.contract_deadline):
+                record(case, request.user, "Фактическая дата договора ППС позже контрольного срока.")
             if status == Stage.Status.DONE or due != old_due:
                 notify(case, case.employee, f"stage:{stage.pk}:{status}:{due}", f"{stage.title}. {stage.get_status_display()}.")
             if status == Stage.Status.DONE:
-                following = case.stages.filter(position__gt=stage.position).first()
-                if following:
-                    notify(case, stage_owner(case, following.owner), f"available:{following.pk}",
-                           f"Доступен этап «{following.title}».")
+                for following in available_stages(case):
+                    for recipient in stage_recipients(case, following.owner):
+                        notify(case, recipient, f"available:{following.pk}", f"Доступен этап «{following.title}».")
             return redirect("hiring:case", pk=pk)
     return form_page(request, stage.title, form, case, description=stage.instructions)
+
+
+@login_required
+@require_http_methods(METHODS)
+@transaction.atomic
+def decline(request, pk):
+    case, role = case_for(request, pk, lock=request.method == "POST")
+    if role != Role.HR or case.declined or case.stages.filter(code="contract", status=Stage.Status.DONE).exists():
+        raise Http404
+    form = RefusalForm(request.POST if request.method == "POST" else None)
+    if save_condition(request, form):
+        case.decision = HiringCase.Decision.DECLINED
+        case.refusal_reason = form.cleaned_data["reason"]
+        case.decided_at = timezone.now()
+        case.save(update_fields=["decision", "refusal_reason", "decided_at"])
+        case.visits.filter(status__in=[Visit.Status.REQUESTED, Visit.Status.CONFIRMED]).update(status=Visit.Status.CANCELLED)
+        record(case, request.user, f"УКО прекратило оформление. {case.get_refusal_reason_display()}.")
+        notify(case, case.employee, "declined", "Оформление прекращено. За разъяснениями обратитесь в УКО.")
+        return redirect("hiring:case", pk=pk)
+    return form_page(request, "Прекращение оформления", form, case, description=(
+        "Фиксируется категория оформленного основания. Диагнозы и медицинские подробности сюда не вносятся."))
 
 
 @login_required
@@ -253,7 +347,8 @@ def download(request, pk, doc_id):
 
 
 def can_request_visit(case):
-    return (not case.stages.filter(code__in=["handoff", "extract"]).exclude(status=Stage.Status.DONE).exists()
+    return (case.opened and not case.declined
+            and not case.stages.filter(code__in=["handoff", "extract"]).exclude(status=Stage.Status.DONE).exists()
             and not case.visits.exclude(status=Visit.Status.CANCELLED).exists())
 
 
@@ -435,6 +530,13 @@ def safe_csv(value):
     return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else text
 
 
+
+def report_status(case, current):
+    if case.declined:
+        return "Оформление прекращено"
+    return current.title if current else "Завершено"
+
+
 @login_required
 def report(request):
     role = role_of(request.user)
@@ -449,14 +551,14 @@ def report(request):
         writer.writerow(["Подразделение", "Категория", "Трудоустройство", "Текущий этап", "Выполнено", "Всего"])
         for case, done, total, current in rows:
             writer.writerow(map(safe_csv, [case.department, case.get_staff_display(), case.get_employment_display(),
-                                           current.title if current else "Завершено", done, total]))
+                                           report_status(case, current), done, total]))
         return result
     times = []
     for case, _, _, current in rows:
         signed = next((stage for stage in case.stages.all() if stage.code == "contract"), None)
         if signed and signed.completed:
             times.append((signed.completed - case.created).total_seconds() / 3600)
-    by_stage = Counter(current.title if current else "Завершено" for _, _, _, current in rows)
+    by_stage = Counter(report_status(case, current) for case, _, _, current in rows)
     by_department = Counter(case.department.name for case, _, _, current in rows if current)
     return page(request, "report", rows=rows, by_stage=by_stage.most_common(),
                 by_department=by_department.most_common(), average=round(sum(times) / len(times), 1) if times else None)

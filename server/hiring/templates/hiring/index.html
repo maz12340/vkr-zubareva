@@ -4,7 +4,7 @@
   <div class="hire-head">
     <div><span class="hire-kicker">Финансовый университет</span>
       <h1>{% if role == 'employee' %}Мой приём на работу{% else %}Приём на работу{% endif %}</h1>
-      <p>Документы, визиты и оформление административного персонала и ППС.</p>
+      <p>Заявления и оформление административного, преподавательского и научного персонала.</p>
     </div>
     {% if role == 'hr' %}<a class="btn hire-primary" href="{% url 'hiring:new' %}">Создать карточку</a>{% endif %}
   </div>
@@ -28,6 +28,8 @@
   </form>
   {% endif %}
   {% if role == 'hr' %}<a class="btn hire-secondary" href="{% url 'hiring:schedule' %}">Расписание УКО</a>{% endif %}
+  <a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланк заявления</a>
+  <a class="btn hire-secondary" href="{% url 'hiring:contacts' %}">Адреса и часы приёма</a>
   <a class="btn hire-secondary" href="{% url 'hiring:notices' %}">Уведомления</a>
   {% if role == 'hr' or role == 'manager' %}<a class="btn hire-secondary" href="{% url 'hiring:report' %}">Отчёт</a>{% endif %}
 </div>
@@ -40,7 +42,7 @@
       <td><a href="{% url 'hiring:case' case.pk %}"><strong>{{ case.name }}</strong></a><small>{{ case.position }} · {{ case.department }}</small></td>
       <td>{{ case.get_staff_display }}<br><span class="hire-sub">{{ case.get_employment_display }}</span></td>
       <td>{{ case.start|date:"d.m.Y" }}</td>
-      <td>{% if current %}{{ current.title }}{% if current.overdue %}<br><span class="hire-chip late">Просрочен</span>{% endif %}{% else %}<span class="hire-chip done">Завершено</span>{% endif %}</td>
+      <td>{% if case.declined %}<span class="hire-chip late">Оформление прекращено</span>{% elif current %}{{ current.title }}{% if current.overdue %}<br><span class="hire-chip late">Просрочен</span>{% endif %}{% else %}<span class="hire-chip done">Завершено</span>{% endif %}</td>
       <td><progress class="hire-progress" value="{{ done }}" max="{{ total }}" aria-label="Завершённые этапы"></progress><span class="hire-sub">{{ done }} из {{ total }}</span></td>
     </tr>
   {% endfor %}

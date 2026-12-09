@@ -1,0 +1,8 @@
+<p>{{ office.location }}</p>
+{% if office.custom_hours %}
+<p>{{ office.custom_hours|linebreaksbr }}</p>
+{% else %}
+{% for day,hours in office.hours %}<p>{{ day }} · {{ hours }}</p>{% endfor %}
+{% endif %}
+{% if office.phone %}<p>Телефон <a href="tel:{{ office.tel }}">{{ office.phone }}</a></p>{% endif %}
+{% if office.source %}<p class="hire-sub">{{ office.source }}</p>{% endif %}

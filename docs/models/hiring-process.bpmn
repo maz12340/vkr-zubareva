@@ -1,0 +1,579 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Ritm" targetNamespace="https://ritm.example/bpmn/hiring-process">
+  <bpmn:collaboration id="Collaboration_Ritm">
+    <bpmn:participant id="Participant_Ritm" name="Приём на работу в ФУ · целевой процесс" processRef="Process_Ritm"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Ritm" name="Приём на работу в ФУ · целевой процесс" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Ritm">
+      <bpmn:lane id="Lane_0" name="Кандидат /|сотрудник">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Apply</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>MedRule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Med</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>MedJoin</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Подразделение /|кафедра">
+        <bpmn:flowNodeRef>Send</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="УКО">
+        <bpmn:flowNodeRef>Check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Release</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Office</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>MedicalCheck</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Continue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Contract</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>OneC</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="ИС «Ритм»">
+        <bpmn:flowNodeRef>OpenAccess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Fork</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Stop</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndStop</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>MilitaryRule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>MilitaryJoin</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Охрана труда">
+        <bpmn:flowNodeRef>Labor</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_5" name="Пожарная|безопасность">
+        <bpmn:flowNodeRef>Fire</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_6" name="Информационная|безопасность">
+        <bpmn:flowNodeRef>Info</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_7" name="Гражданская|оборона">
+        <bpmn:flowNodeRef>Civil</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_8" name="Второй отдел">
+        <bpmn:flowNodeRef>Military</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_9" name="ИТ-поддержка">
+        <bpmn:flowNodeRef>Account</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_10" name="Управление режима|и охраны">
+        <bpmn:flowNodeRef>Campus</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_11" name="Бухгалтерия">
+        <bpmn:flowNodeRef>Payroll</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Начало">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:manualTask id="Apply" name="Заполнить заявление">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:userTask id="Send" name="Согласовать заявление и передать в УКО">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Check" name="Сверить документы, для ППС получить выписку">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Release" name="Выдать контрольный лист">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="OpenAccess" name="Открыть доступ, установить 7 дней">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Fork" name="">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="Office" name="Провести визит в УКО">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Labor" name="Отметить охрану труда">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Fire" name="Отметить пожарную безопасность">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Info" name="Отметить ИБ">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Civil" name="Отметить гражданскую оборону">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="MedRule" name="Медосмотр?">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:manualTask id="Med" name="Пройти медосмотр по направлению">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:userTask id="MedicalCheck" name="Проверить заключение">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="MedJoin" name="">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="Join" name="">
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="Decision" name="Проверить отметки, принять решение УКО">
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Continue" name="Продолжить?">
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+      <bpmn:outgoing>Flow_27</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Stop" name="Закрыть маршрут и отменить визиты">
+      <bpmn:incoming>Flow_25</bpmn:incoming>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndStop" name="Прекращено">
+      <bpmn:incoming>Flow_26</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Contract" name="Отметить договор и ознакомление">
+      <bpmn:incoming>Flow_27</bpmn:incoming>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="OneC" name="Учёт в 1С и передача данных в отделы">
+      <bpmn:incoming>Flow_28</bpmn:incoming>
+      <bpmn:outgoing>Flow_29</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="MilitaryRule" name="Воинский учёт?">
+      <bpmn:incoming>Flow_29</bpmn:incoming>
+      <bpmn:outgoing>Flow_30</bpmn:outgoing>
+      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Military" name="Подтвердить явку">
+      <bpmn:incoming>Flow_30</bpmn:incoming>
+      <bpmn:outgoing>Flow_32</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="MilitaryJoin" name="">
+      <bpmn:incoming>Flow_31</bpmn:incoming>
+      <bpmn:incoming>Flow_32</bpmn:incoming>
+      <bpmn:outgoing>Flow_33</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Account" name="Оформить учётную запись">
+      <bpmn:incoming>Flow_33</bpmn:incoming>
+      <bpmn:outgoing>Flow_34</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Campus" name="Оформить кампусную карту">
+      <bpmn:incoming>Flow_34</bpmn:incoming>
+      <bpmn:outgoing>Flow_35</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Payroll" name="Принять заявление о выплате зарплаты">
+      <bpmn:incoming>Flow_35</bpmn:incoming>
+      <bpmn:outgoing>Flow_36</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End" name="Оформление завершено">
+      <bpmn:incoming>Flow_36</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start" targetRef="Apply"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Apply" targetRef="Send"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Send" targetRef="Check"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Check" targetRef="Release"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Release" targetRef="OpenAccess"/>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="OpenAccess" targetRef="Fork"/>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Fork" targetRef="Office"/>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Fork" targetRef="Labor"/>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Fork" targetRef="Fire"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Fork" targetRef="Info"/>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Fork" targetRef="Civil"/>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Fork" targetRef="MedRule"/>
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="MedRule" targetRef="Med" name="Да"/>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="MedRule" targetRef="MedJoin" name="Нет"/>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Med" targetRef="MedicalCheck"/>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="MedicalCheck" targetRef="MedJoin"/>
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="MedJoin" targetRef="Join"/>
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Office" targetRef="Join"/>
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Labor" targetRef="Join"/>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Fire" targetRef="Join"/>
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Info" targetRef="Join"/>
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Civil" targetRef="Join"/>
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Join" targetRef="Decision"/>
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Decision" targetRef="Continue"/>
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Continue" targetRef="Stop" name="Прекратить"/>
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Stop" targetRef="EndStop"/>
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Continue" targetRef="Contract" name="Согласовано"/>
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Contract" targetRef="OneC"/>
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="OneC" targetRef="MilitaryRule"/>
+    <bpmn:sequenceFlow id="Flow_30" sourceRef="MilitaryRule" targetRef="Military" name="Да"/>
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="MilitaryRule" targetRef="MilitaryJoin" name="Нет"/>
+    <bpmn:sequenceFlow id="Flow_32" sourceRef="Military" targetRef="MilitaryJoin"/>
+    <bpmn:sequenceFlow id="Flow_33" sourceRef="MilitaryJoin" targetRef="Account"/>
+    <bpmn:sequenceFlow id="Flow_34" sourceRef="Account" targetRef="Campus"/>
+    <bpmn:sequenceFlow id="Flow_35" sourceRef="Campus" targetRef="Payroll"/>
+    <bpmn:sequenceFlow id="Flow_36" sourceRef="Payroll" targetRef="End"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Ritm">
+    <bpmndi:BPMNPlane id="Plane_Ritm" bpmnElement="Collaboration_Ritm">
+      <bpmndi:BPMNShape id="Shape_Participant_Ritm" bpmnElement="Participant_Ritm" isHorizontal="true">
+        <dc:Bounds x="22" y="70" width="5066" height="1224"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_0" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="53" y="70" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_1" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="53" y="172" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_2" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="53" y="274" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_3" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="53" y="376" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_4" bpmnElement="Lane_4" isHorizontal="true">
+        <dc:Bounds x="53" y="478" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_5" bpmnElement="Lane_5" isHorizontal="true">
+        <dc:Bounds x="53" y="580" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_6" bpmnElement="Lane_6" isHorizontal="true">
+        <dc:Bounds x="53" y="682" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_7" bpmnElement="Lane_7" isHorizontal="true">
+        <dc:Bounds x="53" y="784" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_8" bpmnElement="Lane_8" isHorizontal="true">
+        <dc:Bounds x="53" y="886" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_9" bpmnElement="Lane_9" isHorizontal="true">
+        <dc:Bounds x="53" y="988" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_10" bpmnElement="Lane_10" isHorizontal="true">
+        <dc:Bounds x="53" y="1090" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_11" bpmnElement="Lane_11" isHorizontal="true">
+        <dc:Bounds x="53" y="1192" width="5035" height="102"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start" bpmnElement="Start">
+        <dc:Bounds x="195" y="101" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Apply" bpmnElement="Apply">
+        <dc:Bounds x="344" y="95" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Send" bpmnElement="Send">
+        <dc:Bounds x="569" y="197" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Check" bpmnElement="Check">
+        <dc:Bounds x="794" y="299" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Release" bpmnElement="Release">
+        <dc:Bounds x="1019" y="299" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_OpenAccess" bpmnElement="OpenAccess">
+        <dc:Bounds x="1244" y="401" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Fork" bpmnElement="Fork">
+        <dc:Bounds x="1545" y="407" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Office" bpmnElement="Office">
+        <dc:Bounds x="1694" y="299" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Labor" bpmnElement="Labor">
+        <dc:Bounds x="1694" y="503" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Fire" bpmnElement="Fire">
+        <dc:Bounds x="1694" y="605" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Info" bpmnElement="Info">
+        <dc:Bounds x="1694" y="707" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Civil" bpmnElement="Civil">
+        <dc:Bounds x="1694" y="809" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_MedRule" bpmnElement="MedRule">
+        <dc:Bounds x="1770" y="101" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Med" bpmnElement="Med">
+        <dc:Bounds x="1919" y="95" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_MedicalCheck" bpmnElement="MedicalCheck">
+        <dc:Bounds x="1919" y="299" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_MedJoin" bpmnElement="MedJoin">
+        <dc:Bounds x="2220" y="101" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Join" bpmnElement="Join">
+        <dc:Bounds x="2445" y="407" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Decision" bpmnElement="Decision">
+        <dc:Bounds x="2594" y="299" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Continue" bpmnElement="Continue">
+        <dc:Bounds x="2895" y="305" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Stop" bpmnElement="Stop">
+        <dc:Bounds x="3044" y="401" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndStop" bpmnElement="EndStop">
+        <dc:Bounds x="3345" y="407" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Contract" bpmnElement="Contract">
+        <dc:Bounds x="3044" y="299" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_OneC" bpmnElement="OneC">
+        <dc:Bounds x="3269" y="299" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_MilitaryRule" bpmnElement="MilitaryRule">
+        <dc:Bounds x="3570" y="407" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Military" bpmnElement="Military">
+        <dc:Bounds x="3719" y="911" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_MilitaryJoin" bpmnElement="MilitaryJoin">
+        <dc:Bounds x="4020" y="407" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Account" bpmnElement="Account">
+        <dc:Bounds x="4169" y="1013" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Campus" bpmnElement="Campus">
+        <dc:Bounds x="4394" y="1115" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Payroll" bpmnElement="Payroll">
+        <dc:Bounds x="4619" y="1217" width="192" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End" bpmnElement="End">
+        <dc:Bounds x="4920" y="1223" width="40" height="40"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_1" bpmnElement="Flow_1">
+        <di:waypoint x="235" y="121"/>
+        <di:waypoint x="344" y="121"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_2" bpmnElement="Flow_2">
+        <di:waypoint x="536" y="121"/>
+        <di:waypoint x="552" y="121"/>
+        <di:waypoint x="552" y="223"/>
+        <di:waypoint x="569" y="223"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_3" bpmnElement="Flow_3">
+        <di:waypoint x="761" y="223"/>
+        <di:waypoint x="777" y="223"/>
+        <di:waypoint x="777" y="325"/>
+        <di:waypoint x="794" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_4" bpmnElement="Flow_4">
+        <di:waypoint x="986" y="325"/>
+        <di:waypoint x="1019" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_5" bpmnElement="Flow_5">
+        <di:waypoint x="1211" y="325"/>
+        <di:waypoint x="1227" y="325"/>
+        <di:waypoint x="1227" y="427"/>
+        <di:waypoint x="1244" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_6" bpmnElement="Flow_6">
+        <di:waypoint x="1436" y="427"/>
+        <di:waypoint x="1545" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_7" bpmnElement="Flow_7">
+        <di:waypoint x="1585" y="427"/>
+        <di:waypoint x="1639" y="427"/>
+        <di:waypoint x="1639" y="325"/>
+        <di:waypoint x="1694" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_8" bpmnElement="Flow_8">
+        <di:waypoint x="1585" y="427"/>
+        <di:waypoint x="1639" y="427"/>
+        <di:waypoint x="1639" y="529"/>
+        <di:waypoint x="1694" y="529"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_9" bpmnElement="Flow_9">
+        <di:waypoint x="1585" y="427"/>
+        <di:waypoint x="1639" y="427"/>
+        <di:waypoint x="1639" y="631"/>
+        <di:waypoint x="1694" y="631"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_10" bpmnElement="Flow_10">
+        <di:waypoint x="1585" y="427"/>
+        <di:waypoint x="1639" y="427"/>
+        <di:waypoint x="1639" y="733"/>
+        <di:waypoint x="1694" y="733"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_11" bpmnElement="Flow_11">
+        <di:waypoint x="1585" y="427"/>
+        <di:waypoint x="1639" y="427"/>
+        <di:waypoint x="1639" y="835"/>
+        <di:waypoint x="1694" y="835"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_12" bpmnElement="Flow_12">
+        <di:waypoint x="1585" y="427"/>
+        <di:waypoint x="1677" y="427"/>
+        <di:waypoint x="1677" y="121"/>
+        <di:waypoint x="1770" y="121"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_13" bpmnElement="Flow_13">
+        <di:waypoint x="1810" y="121"/>
+        <di:waypoint x="1919" y="121"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1812" y="99" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_14" bpmnElement="Flow_14">
+        <di:waypoint x="1790" y="101"/>
+        <di:waypoint x="1790" y="89"/>
+        <di:waypoint x="2240" y="89"/>
+        <di:waypoint x="2240" y="101"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1792" y="79" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_15" bpmnElement="Flow_15">
+        <di:waypoint x="2015" y="147"/>
+        <di:waypoint x="2015" y="299"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_16" bpmnElement="Flow_16">
+        <di:waypoint x="2111" y="325"/>
+        <di:waypoint x="2165" y="325"/>
+        <di:waypoint x="2165" y="121"/>
+        <di:waypoint x="2220" y="121"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_17" bpmnElement="Flow_17">
+        <di:waypoint x="2260" y="121"/>
+        <di:waypoint x="2352" y="121"/>
+        <di:waypoint x="2352" y="427"/>
+        <di:waypoint x="2445" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_18" bpmnElement="Flow_18">
+        <di:waypoint x="1886" y="325"/>
+        <di:waypoint x="2165" y="325"/>
+        <di:waypoint x="2165" y="427"/>
+        <di:waypoint x="2445" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_19" bpmnElement="Flow_19">
+        <di:waypoint x="1886" y="529"/>
+        <di:waypoint x="2165" y="529"/>
+        <di:waypoint x="2165" y="427"/>
+        <di:waypoint x="2445" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_20" bpmnElement="Flow_20">
+        <di:waypoint x="1886" y="631"/>
+        <di:waypoint x="2165" y="631"/>
+        <di:waypoint x="2165" y="427"/>
+        <di:waypoint x="2445" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_21" bpmnElement="Flow_21">
+        <di:waypoint x="1886" y="733"/>
+        <di:waypoint x="2165" y="733"/>
+        <di:waypoint x="2165" y="427"/>
+        <di:waypoint x="2445" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_22" bpmnElement="Flow_22">
+        <di:waypoint x="1886" y="835"/>
+        <di:waypoint x="2165" y="835"/>
+        <di:waypoint x="2165" y="427"/>
+        <di:waypoint x="2445" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_23" bpmnElement="Flow_23">
+        <di:waypoint x="2485" y="427"/>
+        <di:waypoint x="2539" y="427"/>
+        <di:waypoint x="2539" y="325"/>
+        <di:waypoint x="2594" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_24" bpmnElement="Flow_24">
+        <di:waypoint x="2786" y="325"/>
+        <di:waypoint x="2895" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_25" bpmnElement="Flow_25">
+        <di:waypoint x="2935" y="325"/>
+        <di:waypoint x="2989" y="325"/>
+        <di:waypoint x="2989" y="427"/>
+        <di:waypoint x="3044" y="427"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2937" y="303" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_26" bpmnElement="Flow_26">
+        <di:waypoint x="3236" y="427"/>
+        <di:waypoint x="3345" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_27" bpmnElement="Flow_27">
+        <di:waypoint x="2935" y="325"/>
+        <di:waypoint x="3044" y="325"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2937" y="303" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_28" bpmnElement="Flow_28">
+        <di:waypoint x="3236" y="325"/>
+        <di:waypoint x="3269" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_29" bpmnElement="Flow_29">
+        <di:waypoint x="3461" y="325"/>
+        <di:waypoint x="3515" y="325"/>
+        <di:waypoint x="3515" y="427"/>
+        <di:waypoint x="3570" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_30" bpmnElement="Flow_30">
+        <di:waypoint x="3610" y="427"/>
+        <di:waypoint x="3664" y="427"/>
+        <di:waypoint x="3664" y="937"/>
+        <di:waypoint x="3719" y="937"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3612" y="405" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_31" bpmnElement="Flow_31">
+        <di:waypoint x="3590" y="407"/>
+        <di:waypoint x="3590" y="395"/>
+        <di:waypoint x="4040" y="395"/>
+        <di:waypoint x="4040" y="407"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3592" y="385" width="95" height="18"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_32" bpmnElement="Flow_32">
+        <di:waypoint x="3911" y="937"/>
+        <di:waypoint x="3965" y="937"/>
+        <di:waypoint x="3965" y="427"/>
+        <di:waypoint x="4020" y="427"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_33" bpmnElement="Flow_33">
+        <di:waypoint x="4060" y="427"/>
+        <di:waypoint x="4114" y="427"/>
+        <di:waypoint x="4114" y="1039"/>
+        <di:waypoint x="4169" y="1039"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_34" bpmnElement="Flow_34">
+        <di:waypoint x="4361" y="1039"/>
+        <di:waypoint x="4377" y="1039"/>
+        <di:waypoint x="4377" y="1141"/>
+        <di:waypoint x="4394" y="1141"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_35" bpmnElement="Flow_35">
+        <di:waypoint x="4586" y="1141"/>
+        <di:waypoint x="4602" y="1141"/>
+        <di:waypoint x="4602" y="1243"/>
+        <di:waypoint x="4619" y="1243"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_36" bpmnElement="Flow_36">
+        <di:waypoint x="4811" y="1243"/>
+        <di:waypoint x="4920" y="1243"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

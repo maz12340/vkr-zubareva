@@ -4,6 +4,7 @@ from cryptography.fernet import Fernet
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -11,14 +12,15 @@ from django.utils import timezone
 from portal.models import Department, Role
 
 from .models import Audit, Document, HiringCase, Notice, Participation, Stage, Visit
-from .workflow import ACADEMIC, next_business_day, remind
+from .process import ACADEMIC, BRIEFINGS, BRIEFING_CODES, FIRE, MILITARY, TEAM_LABELS, month_deadline
+from .workflow import next_business_day, remind
 
 
 class HiringTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.users = {}
-        for role in [*Role.values, ACADEMIC]:
+        for role in dict.fromkeys([*Role.values, ACADEMIC, *TEAM_LABELS]):
             user = get_user_model().objects.create_user(role)
             user.groups.add(Group.objects.get_or_create(name=role)[0])
             cls.users[role] = user
@@ -38,7 +40,7 @@ class HiringTests(TestCase):
             "position": "Инженер" if staff == "admin" else "Преподаватель",
             "staff": staff,
             "employment": employment,
-            "start": self.today + timedelta(days=28),
+            "start": self.today + timedelta(days=20),
             "visit_from": self.today + timedelta(days=2),
             "representative": self.users[Role.MANAGER].pk,
             "competition": self.today - timedelta(days=5),
@@ -65,7 +67,14 @@ class HiringTests(TestCase):
         return self.client.post(reverse("hiring:document", args=[case.pk, doc.pk, "review"]),
                                 {"status": Document.Status.ACCEPTED})
 
-    def test_builds_four_routes(self):
+    def release(self, case):
+        prior = case.stages.filter(code__in=["application", "handoff", "extract", "documents"])
+        prior.update(status=Stage.Status.DONE, completed=timezone.now())
+        case.documents.filter(stage__in=prior).update(status=Document.Status.ACCEPTED)
+        self.assertEqual(self.mark_stage(case, "release", Role.HR).status_code, 302)
+        case.refresh_from_db()
+
+    def test_builds_six_routes(self):
         for staff in HiringCase.Staff.values:
             for employment in HiringCase.Employment.values:
                 with self.subTest(staff=staff, employment=employment):
@@ -79,7 +88,8 @@ class HiringTests(TestCase):
                     self.assertEqual("work_record_first" in docs, primary)
                     self.assertEqual("insurance" in docs, not primary)
                     self.assertEqual("work_record_external" in docs, not primary)
-                    self.assertEqual("research" in docs, pps)
+                    self.assertEqual("research" in docs, pps or staff == "scientific")
+                    self.assertTrue(BRIEFING_CODES.issubset(stages))
                     self.assertTrue({"signed_application", "photo", "consent", "medical_result", "psychiatric_result",
                                      "briefing_sheet", "criminal"} <= docs)
                     self.assertEqual(self.client.get(reverse("hiring:case", args=[case.pk])).status_code, 200)
@@ -111,7 +121,8 @@ class HiringTests(TestCase):
         path = reverse("hiring:request_visit", args=[case.pk])
         self.login(Role.EMPLOYEE)
         self.assertEqual(self.client.get(path).status_code, 404)
-        case.stages.filter(code__in=["application", "handoff", "extract"]).update(status=Stage.Status.DONE)
+        self.release(case)
+        self.login(Role.EMPLOYEE)
         when = timezone.localtime() + timedelta(days=4)
         self.assertEqual(self.client.post(path, {"time": when.isoformat(), "needs_pass": "on"}).status_code, 302)
         visit = case.visits.get()
@@ -127,26 +138,33 @@ class HiringTests(TestCase):
         self.assertTrue(case.notices.filter(recipient=self.users[Role.EMPLOYEE], key__startswith="visit:").exists())
 
     def test_administrative_route_reaches_employment(self):
-        case = self.create_case("admin", military=False)
+        case = self.create_case("admin", military=True)
         self.review(case, "signed_application", Role.MANAGER)
         self.assertEqual(self.mark_stage(case, "application", Role.MANAGER).status_code, 302)
         self.assertEqual(self.mark_stage(case, "handoff", Role.MANAGER).status_code, 302)
         for doc in case.documents.filter(stage__code="documents"):
             self.assertEqual(self.review(case, doc.code, Role.HR).status_code, 302)
         self.assertEqual(self.mark_stage(case, "documents", Role.HR).status_code, 302)
+        self.assertEqual(self.mark_stage(case, "release", Role.HR).status_code, 302)
         self.assertContains(self.mark_stage(case, "visit", Role.HR), "Отметьте состоявшийся визит.")
         Visit.objects.create(case=case, time=timezone.now(), status=Visit.Status.DONE)
         self.assertEqual(self.client.get(reverse("hiring:schedule")).status_code, 200)
-        for stage in case.stages.filter(code__in=["visit", "directions", "medical", "briefing", "contract", "order", "access"]):
+        self.assertEqual(self.mark_stage(case, "fire", FIRE).status_code, 302)
+        self.assertContains(self.mark_stage(case, "contract", Role.HR), "Сначала завершите предыдущие этапы.")
+        for stage in case.stages.exclude(code__in=["application", "handoff", "documents", "release", "fire"]):
             for doc in stage.documents.filter(required=True):
                 self.assertEqual(self.review(case, doc.code, Role.HR).status_code, 302)
-            self.assertEqual(self.mark_stage(case, stage.code, Role.HR).status_code, 302)
+            self.assertEqual(self.mark_stage(case, stage.code, stage.owner).status_code, 302)
         self.assertFalse(case.stages.exclude(status=Stage.Status.DONE).exists())
+        self.login(Role.HR)
         self.assertContains(self.client.get(reverse("hiring:report")), "Завершено")
 
     def test_encrypted_documents_and_download_scope(self):
         case = self.create_case()
+        self.release(case)
         doc = case.documents.get(code="passport")
+        doc.status = Document.Status.RETURNED
+        doc.save(update_fields=["status"])
         upload = reverse("hiring:document", args=[case.pk, doc.pk, "upload"])
         download = reverse("hiring:file", args=[case.pk, doc.pk])
         sample = b"%PDF-1.6\nsynthetic test document"
@@ -170,6 +188,7 @@ class HiringTests(TestCase):
 
     def test_meeting_invitation_registration_and_feedback(self):
         case = self.create_case()
+        self.release(case)
         when = timezone.localtime() + timedelta(days=2)
         self.login(ACADEMIC)
         self.assertEqual(self.client.post(reverse("hiring:meeting_new", args=[case.pk]), {
@@ -194,7 +213,8 @@ class HiringTests(TestCase):
 
     def test_reminders_are_idempotent_and_reports_render(self):
         case = self.create_case()
-        stage = case.stages.first()
+        self.release(case)
+        stage = case.stages.get(code="visit")
         stage.due = next_business_day(self.today)
         stage.save(update_fields=["due"])
         remind()
@@ -206,4 +226,71 @@ class HiringTests(TestCase):
         path = reverse("hiring:report")
         self.assertContains(self.client.get(path), "Количество сотрудников по этапам")
         self.assertContains(self.client.get(path + "?format=csv"), "Трудоустройство")
-        self.assertEqual(Audit.objects.count(), 1)
+        self.assertEqual(Audit.objects.count(), 2)
+
+
+    def test_access_week_contact_and_team_permissions(self):
+        case = self.create_case()
+        path = reverse("hiring:case", args=[case.pk])
+        self.login(Role.EMPLOYEE)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        sheet = reverse("hiring:briefing_form", args=[case.pk])
+        self.assertEqual(self.client.get(sheet).status_code, 404)
+        self.assertContains(self.client.get(reverse("hiring:application")), "Научный сотрудник")
+        self.login(FIRE)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.release(case)
+        due = timezone.localdate(case.access_from) + timedelta(days=7)
+        self.assertEqual(case.stages.filter(code__in=BRIEFING_CODES, due=due).count(), 4)
+        self.login(Role.EMPLOYEE)
+        self.assertContains(self.client.get(sheet), "Вводный инструктаж по гражданской обороне")
+        self.login(FIRE)
+        self.assertEqual(self.client.get(sheet).status_code, 404)
+        self.assertContains(self.client.get(path), "кабинет 136")
+        self.assertNotContains(self.client.get(path), "Паспорт")
+        self.assertEqual(self.mark_stage(case, "medical", FIRE).status_code, 404)
+        self.assertEqual(self.mark_stage(case, "military", MILITARY).status_code, 404)
+        response = self.client.get(reverse("hiring:contacts"))
+        self.assertContains(response, "+7 (499) 943-93-52")
+        self.assertContains(response, "10:00–12:00, 15:00–16:00")
+
+    def test_refusal_prevents_signature_and_staff_access(self):
+        case = self.create_case()
+        self.release(case)
+        path = reverse("hiring:decline", args=[case.pk])
+        self.login(FIRE)
+        self.assertEqual(self.client.post(path, {"reason": "medical", "confirmed": "on"}).status_code, 404)
+        self.login(Role.HR)
+        self.assertEqual(self.client.post(path, {"reason": "medical", "confirmed": "on"}).status_code, 302)
+        case.refresh_from_db()
+        self.assertTrue(case.declined)
+        self.assertEqual(self.mark_stage(case, "contract", Role.HR).status_code, 404)
+        self.assertEqual(self.mark_stage(case, "fire", FIRE).status_code, 404)
+        self.login(Role.EMPLOYEE)
+        response = self.client.get(reverse("hiring:case", args=[case.pk]))
+        self.assertContains(response, "Оформление прекращено")
+        self.assertNotContains(response, "Медицинские противопоказания")
+
+    def test_pps_deadline_and_completed_contract_prevent_refusal(self):
+        from datetime import date
+
+        self.assertEqual(month_deadline(date(2026, 1, 31)), date(2026, 2, 28))
+        self.assertEqual(month_deadline(date(2027, 12, 31)), date(2028, 1, 31))
+        case = self.create_case()
+        form_path = reverse("hiring:stage", args=[case.pk, case.stages.get(code="contract").pk])
+        response = self.client.post(form_path, {"status": "open", "due": case.contract_deadline + timedelta(days=1)})
+        self.assertContains(response, "Контрольный срок договора ППС ограничен")
+        case.stages.filter(code="contract").update(status=Stage.Status.DONE, completed=timezone.now())
+        self.assertEqual(self.client.get(reverse("hiring:decline", args=[case.pk])).status_code, 404)
+
+
+    @override_settings(DEMO_MODE=True)
+    def test_seed_starts_demo_with_all_staff_categories(self):
+        call_command("seed_demo", verbosity=0)
+        call_command("seed_hiring", verbosity=0)
+        call_command("seed_hiring", verbosity=0)
+        cases = HiringCase.objects.filter(process_version=2)
+        self.assertEqual(cases.count(), 5)
+        self.assertEqual(set(cases.values_list("staff", flat=True)), set(HiringCase.Staff.values))
+        self.assertEqual(cases.filter(access_from__isnull=False).count(), 2)
+        self.assertTrue(get_user_model().objects.filter(username="fire", groups__name=FIRE).exists())

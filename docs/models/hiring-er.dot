@@ -4,8 +4,8 @@ digraph hiring {
   edge [color="#496b78", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65];
   user [label="Django · пользователи"];
   department [label="Подразделение"];
-  hire [label="Карточка приёма\nКатегория, вид найма, дата выхода", fillcolor="#d9ecf0"];
-  stage [label="Этап\nПорядок, срок, статус"];
+  hire [label="Карточка приёма\nКатегория, вид найма, дата выхода, решение УКО", fillcolor="#d9ecf0"];
+  stage [label="Этап\nРоль, срок, статус"];
   doc [label="Документ\nВид, проверка, шифротекст"];
   visit [label="Визит\nВремя, статус, пропуск"];
   meeting [label="Собрание\nВремя, ссылка, материалы"];
@@ -13,6 +13,7 @@ digraph hiring {
   question [label="Вопрос и ответ"];
   notice [label="Уведомление"];
   audit [label="Запись в журнале"];
+  offices [label="Справочник кабинетов\nАдрес, телефон, часы"];
   user -> hire [label="сотрудник, УКО,\nкафедра, УМР"];
   department -> hire;
   department -> meeting;
