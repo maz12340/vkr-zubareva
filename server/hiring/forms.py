@@ -17,13 +17,13 @@ DATE_TIME = {"type": "datetime-local"}
 class HiringForm(forms.ModelForm):
     class Meta:
         model = HiringCase
-        fields = ["employee", "department", "position", "staff", "employment", "start", "visit_from", "representative",
+        fields = ["employee", "department", "position", "staff", "employment", "competition", "start", "visit_from", "representative",
                   "academic_lead", "first_job", "military", "renamed", "has_tax_certificate",
                   "has_awards", "medical", "psychiatric", "criminal_record"]
         labels = {
             "employee": "Сотрудник", "department": "Подразделение или кафедра", "position": "Должность",
             "staff": "Категория персонала", "employment": "Вид трудоустройства", "start": "Дата начала работы",
-            "visit_from": "Визит в УКО возможен с", "representative": "Ответственный от подразделения или кафедры",
+            "competition": "Дата завершения конкурса ППС", "visit_from": "Визит в УКО возможен с", "representative": "Ответственный от подразделения или кафедры",
             "academic_lead": "Ответственный по УМР",
             "first_job": "Первое трудоустройство", "military": "Требуется воинский учёт",
             "renamed": "В документах указана другая фамилия", "has_tax_certificate": "Есть свидетельство ИНН",
@@ -32,12 +32,14 @@ class HiringForm(forms.ModelForm):
             "criminal_record": "Справка о наличии или отсутствии судимости",
         }
         help_texts = {
+            "competition": "Только для ППС. Договор оформляется в течение календарного месяца после конкурса.",
             "academic_lead": "Для ППС укажите заместителя заведующего кафедрой по УМР.",
             "military": "Используется в данном перечне для основного места работы.",
             "medical": "Применимость медицинских документов и справки о судимости УКО уточняет по должности.",
         }
         widgets = {
             "start": forms.DateInput(attrs=DATE),
+            "competition": forms.DateInput(attrs=DATE),
             "visit_from": forms.DateInput(attrs=DATE),
         }
 
@@ -53,10 +55,16 @@ class HiringForm(forms.ModelForm):
         if start and not date(1900, 1, 1) <= start <= date(2100, 12, 31):
             self.add_error("start", "Допустимы даты с 1900 по 2100 год.")
         if data.get("staff") == HiringCase.Staff.FACULTY:
+            competition = data.get("competition")
+            if not competition and "competition" not in self.errors:
+                self.add_error("competition", "Укажите дату завершения конкурса.")
+            elif competition and (not date(1900, 1, 1) <= competition <= timezone.localdate()
+                                  or (start and competition > start)):
+                self.add_error("competition", "Конкурс должен уже завершиться и предшествовать дате выхода.")
             if not data.get("academic_lead"):
                 self.add_error("academic_lead", "Назначьте ответственного по УМР.")
         else:
-            data["academic_lead"] = None
+            data["academic_lead"] = data["competition"] = None
         if data.get("employment") == HiringCase.Employment.EXTERNAL:
             data["first_job"] = data["military"] = False
         if start and data.get("visit_from") and data["visit_from"] > start:

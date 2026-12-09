@@ -9,6 +9,7 @@ urlpatterns = [
     path("new/", views.new, name="new"),
     path("contacts/", views.contacts, name="contacts"),
     path("forms/application/", views.application_form, name="application"),
+    path("forms/<slug:code>/download/", views.blank_file, name="blank_file"),
     path("notices/", views.notices, name="notices"),
     path("report/", views.report, name="report"),
     path("schedule/", views.schedule, name="schedule"),

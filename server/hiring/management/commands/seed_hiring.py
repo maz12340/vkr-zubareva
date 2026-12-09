@@ -51,25 +51,27 @@ class Command(BaseCommand):
             ("employee3", "Преподаватель", teaching, external, faculty, 24),
             ("employee4", "Администратор подразделения", administrative, external, admin, 30),
             ("employee5", "Научный сотрудник", HiringCase.Staff.SCIENTIFIC, primary, faculty, 21),
+            ("employee2", "Преподаватель колледжа", HiringCase.Staff.TEACHER, primary, admin, 25),
         ]
         for login, position, staff, employment, department, days in rows:
             start = today + timedelta(days=days)
             case, added = HiringCase.objects.get_or_create(employee=users.get(username=login), staff=staff,
-                employment=employment, process_version=2, defaults={
+                employment=employment, process_version=3, defaults={
                     "coordinator": coordinator, "representative": representative, "position": position,
                     "department": department, "start": start, "visit_from": today,
                     "academic_lead": lead if staff == teaching else None,
+                    "competition": today - timedelta(days=3) if staff == teaching else None,
                     "military": login == "employee", "first_job": login == "employee2",
                     "has_tax_certificate": login != "employee2",
                 })
             if added:
                 generate(case)
                 record(case, coordinator, "Создана учебная карточка.")
-                if login in ("employee", "employee2"):
+                if login == "employee" or (login == "employee2" and staff == administrative):
                     issued = timezone.now()
                     case.access_from = issued
                     case.save(update_fields=["access_from"])
-                    ready = ["application", "handoff", "documents", "release"]
+                    ready = ["application", "handoff", "extract", "documents", "release"]
                     if login == "employee2":
                         ready += ["visit", "directions", *BRIEFING_CODES, "medical", "decision", "contract", "order", "handoff_1c"]
                         case.decision, case.decided_at = HiringCase.Decision.PROCEED, issued

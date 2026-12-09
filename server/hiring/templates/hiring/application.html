@@ -1,29 +1,29 @@
 {% extends 'hiring/public.html' %}
-{% block title %}Заявление о приёме на работу · Ритм{% endblock %}
+{% block title %}Бланки для приёма на работу · Ритм{% endblock %}
 {% block public_content %}
-<header class="hire-head no-print">
-  <div><h1>Бланк заявления о приёме</h1><p>Распечатайте, заполните и передайте в подразделение или УКО.</p></div>
-  <button type="button" class="btn hire-primary" onclick="window.print()">Печать / PDF</button>
+<header class="hire-head">
+  <div><h1>Бланки для приёма на работу</h1><p>Скачайте заявление для своей категории и документы из перечня УКО.</p></div>
 </header>
-<section class="hire-panel hire-paper">
-  <div class="paper-addressee"><p>Ректору Финансового университета<br>при Правительстве Российской Федерации</p>
-  <p>от <span class="form-line"></span><small>Фамилия, имя, отчество заявителя</small></p></div>
-  <h2 style="text-align:center;margin-top:24px">Заявление о приёме на работу</h2>
-  <p>Прошу принять меня на работу с «___» ______________ 20___ г.</p>
-  <p>Должность <span class="form-line"></span></p>
-  <p>Подразделение или кафедра <span class="form-line"></span></p>
-  <p>Категория персонала</p>
-  <div class="form-choice">
-    <label><input type="checkbox"> Административно-управленческий персонал</label>
-    <label><input type="checkbox"> Профессорско-преподавательский состав</label>
-    <label><input type="checkbox"> Научный сотрудник</label>
-  </div>
-  <p>Вид трудоустройства</p>
-  <div class="form-choice">
-    <label><input type="checkbox"> Основное место работы</label>
-    <label><input type="checkbox"> Внешнее совместительство</label>
-  </div>
-  <p>Дата «___» ______________ 20___ г. &nbsp;&nbsp;&nbsp; Подпись __________________</p>
+<section class="hire-panel">
+  <h2>Заявления о приёме</h2>
+  {% for code,form in applications %}
+      <article class="hire-card-item">
+        <h3>{{ form.0 }}</h3>
+        {% if code == selected %}<span class="hire-chip done">Ваша категория</span>{% endif %}
+        <p>{{ form.2 }}</p>
+        <a class="btn hire-secondary" href="{% url 'hiring:blank_file' code %}">Скачать DOCX</a>
+      </article>
+  {% endfor %}
 </section>
-<p class="hire-source no-print">Рабочий бланк. Актуальную форму для подачи уточняйте в УКО.</p>
+<section class="hire-panel">
+  <h2>Другие документы</h2>
+  {% for code,form in supporting_forms %}
+      <article class="hire-card-item">
+        <h3>{{ form.0 }}</h3>
+        {% if form.2 %}<p>{{ form.2 }}</p>{% endif %}
+        <a class="btn hire-secondary" href="{% url 'hiring:blank_file' code %}">Скачать {% if code == 'briefing_sheet' %}PDF{% else %}DOCX{% endif %}</a>
+      </article>
+  {% endfor %}
+</section>
+<p class="hire-source"><a href="{{ guide_url }}" target="_blank" rel="noopener noreferrer">Порядок трудоустройства на сайте Финуниверситета</a></p>
 {% endblock %}

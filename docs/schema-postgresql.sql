@@ -368,7 +368,10 @@ CREATE TABLE public.hiring_hiringcase (
     refusal_reason character varying(10) NOT NULL,
     CONSTRAINT hiring_external_route CHECK ((((employment)::text = 'primary'::text) OR ((NOT first_job) AND (NOT military)))),
     CONSTRAINT hiring_hiringcase_process_version_check CHECK ((process_version >= 0)),
-    CONSTRAINT hiring_staff_route CHECK ((((academic_lead_id IS NOT NULL) AND ((staff)::text = 'faculty'::text)) OR ((academic_lead_id IS NULL) AND (competition IS NULL) AND ((staff)::text = ANY ((ARRAY['admin'::character varying, 'scientific'::character varying])::text[])))))
+    CONSTRAINT hiring_staff_route CHECK (
+        (staff = 'faculty' AND academic_lead_id IS NOT NULL AND (process_version < 3 OR competition IS NOT NULL))
+        OR (staff IN ('admin', 'scientific', 'teacher') AND academic_lead_id IS NULL AND competition IS NULL)
+    )
 );
 
 

@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, Q
-from django.http import Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -19,8 +19,9 @@ from .forms import (
     AnswerForm, DocumentReview, HiringForm, MeetingForm, QuestionForm, RefusalForm, StageForm, UploadForm, VisitRequestForm,
     VisitReviewForm,
 )
+from .blank_forms import BLANK_DIR, FORMS
 from .models import Document, HiringCase, Meeting, Notice, OfficeContact, Participation, Question, Stage, Visit
-from .process import ACADEMIC, BRIEFING_CODES, CONTACTS, FACULTY_EXCLUDED_STAGES, FU_DOCUMENTS, MILITARY, TEAM_LABELS, briefing_deadline
+from .process import ACADEMIC, BRIEFING_CODES, CONTACTS, FACULTY_EXCLUDED_STAGES, FU_DOCUMENTS, FU_GUIDE, MILITARY, TEAM_LABELS, briefing_deadline
 from .workflow import (
     available_stages, generate, notify, record, remind, role_of, route_stages, stage_available, stage_recipients,
     visible_cases,
@@ -86,11 +87,25 @@ def directory():
 
 
 def contacts(request):
-    return page(request, "contacts", offices=directory().values())
+    return page(request, "contacts", offices=directory().values(), guide_url=FU_GUIDE)
 
 
 def application_form(request):
-    return page(request, "application")
+    selected = request.GET.get("staff")
+    if selected not in HiringCase.Staff.values:
+        selected = None
+    applications = {code: FORMS[code] for code in HiringCase.Staff.values}
+    supporting_forms = {code: form for code, form in FORMS.items() if code not in applications}
+    return page(request, "application", applications=applications.items(),
+                supporting_forms=supporting_forms.items(), selected=selected, guide_url=FU_GUIDE)
+
+
+def blank_file(request, code):
+    if code not in FORMS:
+        raise Http404
+    _, filename, _ = FORMS[code]
+    path = BLANK_DIR / filename
+    return FileResponse(path.open("rb"), as_attachment=True, filename=filename)
 
 
 @login_required
@@ -149,7 +164,7 @@ def new(request):
                 notify(case, recipient, "created", "Назначен маршрут приёма на работу.")
         return redirect("hiring:case", pk=case.pk)
     return form_page(request, "Новая карточка оформления", form, description=(
-        "Выберите категорию и вид трудоустройства. Для ППС карточка открывается на принятого преподавателя."))
+        "Выберите категорию и вид трудоустройства. Для ППС укажите дату завершения конкурса."))
 
 
 def accessible_documents(case, role):
@@ -195,7 +210,9 @@ def detail(request, pk):
         stage.owner_label = ROLE_LABELS.get(stage.owner, "")
         stage.office = offices.get(stage.code)
     files_enabled = cipher(request) is not None
-    documents = [(d, files_enabled and not case.declined and can_upload(d, role), not case.declined and can_review(d, role))
+    documents = [(d, files_enabled and not case.declined and can_upload(d, role),
+                  not case.declined and can_review(d, role), case.staff if d.code == "signed_application"
+                  else d.code if d.code in FORMS else "")
                  for d in accessible_documents(case, role)]
     meetings = []
     if case.staff == HiringCase.Staff.FACULTY and not case.declined:
@@ -206,8 +223,14 @@ def detail(request, pk):
     visits = case.visits.order_by("-time") if role in (Role.HR, Role.EMPLOYEE) else []
     eligible_visit = role == Role.EMPLOYEE and can_request_visit(case)
     events = case.audit.select_related("actor")[:25] if role == Role.HR else []
-    return page(request, "detail", case=case, done=done, total=total, current=current, documents=documents,
-                files_enabled=files_enabled, visits=visits, eligible_visit=eligible_visit,
+    personal_actions = [stage for stage in stages if stage.available and stage.code in
+                        {"visit", "medical", "military", "campus", "payroll", "meeting", *BRIEFING_CODES}]
+    contract = next((stage for stage in stages if stage.code == "contract"), None)
+    contract_late = (case.contract_deadline and not case.declined and contract and
+                     (timezone.localdate(contract.completed) if contract.completed else timezone.localdate())
+                     > case.contract_deadline)
+    return page(request, "detail", case=case, contract_late=contract_late, done=done, total=total, current=current, documents=documents,
+                files_enabled=files_enabled, visits=visits, eligible_visit=eligible_visit, personal_actions=personal_actions,
                 meetings=meetings, events=events, stages=stages, academic_role=ACADEMIC,
                 can_decline=role == Role.HR and not case.faculty_onboarding and not case.declined and not any(
                     stage.code == "contract" and stage.status == Stage.Status.DONE for stage in stages),
@@ -229,7 +252,7 @@ def update_stage(request, pk, stage_id):
                      initial={"status": stage.status, "due": stage.due})
     training_due = (briefing_deadline(timezone.localdate(case.access_from))
                     if case.access_from and stage.code in BRIEFING_CODES else None)
-    if role in TEAM_LABELS or training_due:
+    if role in TEAM_LABELS or training_due or (case.contract_deadline and stage.code == "contract"):
         form.fields["due"].disabled = True
     if role == MILITARY:
         form.fields["status"].choices = [(Stage.Status.DONE, "Явка подтверждена")]
@@ -239,6 +262,9 @@ def update_stage(request, pk, stage_id):
         if status != Stage.Status.OPEN and not stage_available(stage):
             form.add_error("status", "Сначала завершите предыдущие этапы.")
         if status == Stage.Status.DONE:
+            completed = form.cleaned_data["completed"] or timezone.now()
+            if stage.code == "contract" and case.contract_deadline and timezone.localdate(completed) < case.competition:
+                form.add_error("completed", "Дата подписания не может предшествовать дате конкурса.")
             if stage.documents.filter(required=True).exclude(status=Document.Status.ACCEPTED).exists():
                 form.add_error("status", "Есть обязательные документы, которые ещё не проверены или не выданы.")
             if stage.code == "visit" and not case.visits.filter(status=Visit.Status.DONE).exists():

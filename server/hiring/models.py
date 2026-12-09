@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from portal.models import Department
 
-from .process import CONTACTS
+from .process import CONTACTS, competition_deadline
 
 
 class HiringCase(models.Model):
@@ -12,6 +12,7 @@ class HiringCase(models.Model):
         ADMIN = "admin", "Административный персонал"
         FACULTY = "faculty", "Профессорско-преподавательский состав"
         SCIENTIFIC = "scientific", "Научный сотрудник"
+        TEACHER = "teacher", "Педагогический работник колледжа или лицея"
 
     class Employment(models.TextChoices):
         PRIMARY = "primary", "Основное место работы"
@@ -42,7 +43,7 @@ class HiringCase(models.Model):
     employment = models.CharField(max_length=10, choices=Employment.choices)
     start = models.DateField()
     visit_from = models.DateField(null=True, blank=True)
-    competition = models.DateField(null=True, blank=True, editable=False)
+    competition = models.DateField(null=True, blank=True)
     first_job = models.BooleanField(default=False)
     military = models.BooleanField(default=False)
     renamed = models.BooleanField(default=False)
@@ -52,7 +53,7 @@ class HiringCase(models.Model):
     psychiatric = models.CharField(max_length=16, choices=Coverage.choices, default=Coverage.STANDARD)
     criminal_record = models.CharField(max_length=16, choices=Coverage.choices, default=Coverage.STANDARD)
     created = models.DateTimeField(auto_now_add=True)
-    process_version = models.PositiveSmallIntegerField(default=2, editable=False)
+    process_version = models.PositiveSmallIntegerField(default=3, editable=False)
     access_from = models.DateTimeField(null=True, blank=True)
     decision = models.CharField(max_length=10, choices=Decision.choices, default=Decision.PENDING)
     decided_at = models.DateTimeField(null=True, blank=True)
@@ -68,7 +69,13 @@ class HiringCase(models.Model):
 
     @property
     def faculty_onboarding(self):
-        return self.staff == self.Staff.FACULTY
+        return self.staff == self.Staff.FACULTY and self.process_version < 3
+
+    @property
+    def contract_deadline(self):
+        if self.staff == self.Staff.FACULTY and self.process_version >= 3 and self.competition:
+            return competition_deadline(self.competition)
+        return None
 
     @property
     def name(self):
@@ -81,8 +88,9 @@ class HiringCase(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(staff="faculty", academic_lead__isnull=False) |
-                    models.Q(staff__in=["admin", "scientific"], competition__isnull=True, academic_lead__isnull=True)
+                    (models.Q(staff="faculty", academic_lead__isnull=False)
+                     & (models.Q(process_version__lt=3) | models.Q(competition__isnull=False))) |
+                    models.Q(staff__in=["admin", "scientific", "teacher"], competition__isnull=True, academic_lead__isnull=True)
                 ), name="hiring_staff_route",
             ),
             models.CheckConstraint(

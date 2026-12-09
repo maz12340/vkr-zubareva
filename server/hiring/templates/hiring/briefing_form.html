@@ -2,11 +2,15 @@
 {% block title %}Контрольный лист инструктажей · Ритм{% endblock %}
 {% block public_content %}
 <header class="hire-head no-print">
-  <div><h1>Печать контрольного листа</h1><p>Распечатайте два экземпляра и предъявите их на очных инструктажах.</p></div>
-  <button type="button" class="btn hire-primary" onclick="window.print()">Печать / PDF</button>
+  <div><h1>Печать контрольного листа</h1><p>Используйте бланки УКО для очного прохождения. В карточке сохраняются отметки всех четырёх служб.</p></div>
+  <div class="hire-links">
+      <a class="btn hire-primary" href="{% url 'hiring:blank_file' 'briefing_sheet' %}">Охрана труда и пожарная безопасность · PDF</a>
+      <a class="btn hire-secondary" href="{% url 'hiring:blank_file' 'infosec' %}">Информационная безопасность · DOCX</a>
+      <button type="button" class="btn hire-secondary" onclick="window.print()">Печать памятки</button>
+    </div>
 </header>
 <section class="hire-panel hire-paper">
-  <h2>Контрольный лист вводных инструктажей</h2>
+  <h2>Памятка по вводным инструктажам</h2>
   <p>Фамилия, имя, отчество {{ case.name }}</p>
   <p>Должность и подразделение {{ case.position }} · {{ case.department }}</p>
   <p>Дата выдачи {% if case.access_from %}{{ case.access_from|date:"d.m.Y" }}{% else %}«___» ______________ 20___ г.{% endif %}</p>
@@ -18,5 +22,5 @@
   </table>
   <p>Подпись сотрудника _____________________</p>
 </section>
-<p class="hire-source no-print">Рабочий бланк. Перед очным визитом сверяйте форму и комплект экземпляров с УКО.</p>
+<p class="hire-source no-print">Контрольный лист по охране труда и пожарной безопасности выдают в двух экземплярах. За инструктажем по гражданской обороне обращайтесь по указаниям УКО.</p>
 {% endblock %}

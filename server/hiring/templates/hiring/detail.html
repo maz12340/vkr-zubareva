@@ -6,18 +6,29 @@
   <h1>{{ case.name }}</h1>
   <p>{{ case.position }} · {{ case.department }} · Выход {{ case.start|date:"d.m.Y" }}</p>
   {% if case.faculty_onboarding %}<p>Онбординг принятого преподавателя</p>{% endif %}
+  {% if case.contract_deadline %}<p>Конкурс завершён {{ case.competition|date:"d.m.Y" }} · Договор до {{ case.contract_deadline|date:"d.m.Y" }} включительно.
+  {% if contract_late %}<span class="hire-chip late">Срок договора нарушен</span>{% endif %}</p>{% endif %}
   {% if briefing_due %}<p>Четыре очных инструктажа до {{ briefing_due|date:"d.m.Y" }} включительно.</p>{% endif %}
   {% if role == 'hr' and not case.opened and not case.declined %}<p>Доступ кандидата откроется после выдачи контрольного листа.</p>{% endif %}
 </div>
 <div class="hire-links">
-  {% if not case.faculty_onboarding %}<a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланк заявления</a>{% endif %}
-  {% if case.process_version == 2 and not case.declined %}
+  {% if not case.faculty_onboarding %}<a class="btn hire-secondary" href="{% url 'hiring:application' %}?staff={{ case.staff }}">Бланки по категории</a>{% endif %}
+  {% if case.process_version != 1 and not case.declined %}
   {% if role == 'hr' or role == 'employee' %}<a class="btn hire-secondary" href="{% url 'hiring:briefing_form' case.pk %}">Контрольный лист</a>{% endif %}
   {% endif %}
   <a class="btn hire-secondary" href="{% url 'hiring:contacts' %}">Адреса и часы приёма</a>
   {% if can_decline %}<a class="btn hire-secondary" href="{% url 'hiring:decline' case.pk %}">Прекратить оформление</a>{% endif %}
 </div>
 </header>
+{% if role == 'employee' and personal_actions %}
+<section class="hire-panel hire-next">
+  <h2>Что можно сделать сейчас</h2>
+  <ul>{% for stage in personal_actions %}
+    <li><a href="#stage-{{ stage.code }}">{{ stage.title }}</a>{% if stage.overdue %}<span class="hire-chip late">Просрочен</span>{% endif %}</li>
+  {% endfor %}</ul>
+  {% if eligible_visit %}<a class="btn hire-primary" href="{% url 'hiring:request_visit' case.pk %}">Запросить визит в УКО</a>{% endif %}
+</section>
+{% endif %}
 {% if case.declined %}<p class="notice error" role="status">Оформление прекращено.
 {% if role == 'hr' %}{{ case.get_refusal_reason_display }}.{% endif %}</p>{% endif %}
 <div class="hire-grid">
@@ -26,7 +37,7 @@
     <progress class="hire-progress" value="{{ done }}" max="{{ total }}" aria-label="Завершённые этапы"></progress>
     <p class="hire-sub">Завершено {{ done }} из {{ total }}{% if current %} · Текущий этап «{{ current.title }}»{% endif %}</p>
     {% for stage in stages %}
-    <article class="hire-stage" {% if current.pk == stage.pk %}aria-current="step"{% endif %}>
+    <article id="stage-{{ stage.code }}" class="hire-stage" {% if current.pk == stage.pk %}aria-current="step"{% endif %}>
       <span class="hire-stage-number">{{ forloop.counter }}</span>
       <div>
         <h3>{{ stage.title }}</h3>
@@ -72,12 +83,13 @@
     <section class="hire-panel">
       <h2>Документы</h2>
       {% if not files_enabled %}<p class="hire-sub">В этой сборке доступен учёт документов, предъявленных лично.</p>{% endif %}
-      {% for doc,upload,review in documents %}
+      {% for doc,upload,review,blank in documents %}
         <article class="hire-doc">
           <h3>{{ doc.title }}</h3>
           <div class="hire-actions">
             <span class="hire-chip {% if doc.status == 'accepted' %}done{% else %}{{ doc.status }}{% endif %}">{{ doc.get_status_display }}</span>
             {% if not doc.required %}<span class="hire-sub">По необходимости</span>{% endif %}
+            {% if blank %}<a href="{% url 'hiring:blank_file' blank %}">Скачать бланк</a>{% endif %}
             {% if upload %}<a href="{% url 'hiring:document' case.pk doc.pk 'upload' %}">Загрузить</a>{% endif %}
             {% if doc.uploaded and files_enabled %}<a href="{% url 'hiring:file' case.pk doc.pk %}">Скачать</a>{% endif %}
             {% if review and doc.stage.status != 'done' %}<a href="{% url 'hiring:document' case.pk doc.pk 'review' %}">Отметить проверку</a>{% endif %}

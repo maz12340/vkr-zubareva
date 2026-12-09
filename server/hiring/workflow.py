@@ -7,7 +7,7 @@ from django.utils import timezone
 from portal.models import Role
 
 from .models import Audit, Document, HiringCase, Notice, Stage, Visit
-from .process import ACADEMIC, DEPENDENCIES, FACULTY_EXCLUDED_STAGES, FACULTY_STAGES, ROUTE, TEAM_LABELS
+from .process import ACADEMIC, COMPETITION_EXTRACT, DEPENDENCIES, FACULTY_EXCLUDED_STAGES, FACULTY_STAGES, ROUTE, TEAM_LABELS
 
 # Relative deadlines are initial planning values. UCO can adjust each stage.
 LEGACY_ROUTE = [
@@ -56,7 +56,7 @@ def visible_cases(user, role):
     if role in TEAM_LABELS:
         code = next(code for code, _, owner, _, _ in ROUTE if owner == role)
         outstanding = Stage.objects.filter(case=OuterRef("pk"), code__in=DEPENDENCIES.get(code, ())).exclude(
-            status=Stage.Status.DONE).exclude(case__staff=HiringCase.Staff.FACULTY, code__in=FACULTY_EXCLUDED_STAGES)
+            status=Stage.Status.DONE).exclude(case__staff=HiringCase.Staff.FACULTY, case__process_version__lt=3, code__in=FACULTY_EXCLUDED_STAGES)
         return query.filter(stages__code=code).exclude(decision=HiringCase.Decision.DECLINED).filter(~Exists(outstanding))
     return query.none()
 
@@ -75,6 +75,8 @@ def route_stages(case):
 def dependencies(case, code):
     if case.faculty_onboarding and code == "order":
         return ["decision"]
+    if case.contract_deadline and code == "release":
+        return ["documents", "extract"]
     return DEPENDENCIES.get(code, ())
 
 
@@ -116,9 +118,11 @@ def generate(case):
     external = case.employment == HiringCase.Employment.EXTERNAL
     med = case.medical == HiringCase.Coverage.STANDARD
     psy = case.psychiatric == HiringCase.Coverage.STANDARD
-    enabled = {"meeting": faculty, "military": case.military,
+    enabled = {"meeting": case.staff == HiringCase.Staff.FACULTY, "military": case.military,
                "directions": med or psy, "medical": med or psy}
     route = LEGACY_ROUTE if case.process_version == 1 else ROUTE
+    if case.contract_deadline:
+        route = [*route[:2], COMPETITION_EXTRACT, *route[2:]]
     earliest = min(timezone.localdate(case.created), case.start)
     stages = []
     for index, (code, title, owner, offset, instructions) in enumerate(route, 1):
@@ -126,8 +130,11 @@ def generate(case):
             continue
         if faculty and code in FACULTY_STAGES:
             title, instructions = FACULTY_STAGES[code]
+        target = min(case.start, case.contract_deadline) if case.contract_deadline and offset < 0 else case.start
+        due = case.contract_deadline if case.contract_deadline and code == "contract" else max(
+            earliest, target + timedelta(days=offset))
         stages.append(Stage(case=case, code=code, title=title, owner=owner, position=index,
-                            due=max(earliest, case.start + timedelta(days=offset)), instructions=instructions))
+                            due=due, instructions=instructions))
     Stage.objects.bulk_create(stages)
     stages = {stage.code: stage for stage in case.stages.all()}
 
@@ -155,8 +162,13 @@ def generate(case):
         packet.append(("military_record", "Документы воинского учёта"))
     if case.has_awards:
         packet.append(("awards", "Копии удостоверений к государственным, правительственным и ведомственным наградам"))
-    if faculty or case.staff == HiringCase.Staff.SCIENTIFIC:
+    if case.staff in (HiringCase.Staff.FACULTY, HiringCase.Staff.SCIENTIFIC) or (
+            case.process_version >= 3 and not external):
         packet.append(("research", "Список научных трудов"))
+    elif case.staff == HiringCase.Staff.TEACHER:
+        packet.append(("research", "Список научных трудов при наличии"))
+    if case.staff == HiringCase.Staff.TEACHER:
+        packet.append(("medical_book", "Личная медицинская книжка"))
     if case.criminal_record == HiringCase.Coverage.STANDARD:
         packet.append(("criminal", "Справка о наличии или отсутствии судимости"))
 
@@ -166,8 +178,14 @@ def generate(case):
     documents = []
     if "application" in stages:
         documents.append(document("application", "signed_application", "Согласованное заявление о приёме", Role.MANAGER))
-    documents.extend(document("documents", code, name, required=code != "work_record_first")
-                     for code, name in packet)
+    def required(code):
+        if code == "research" and case.staff == HiringCase.Staff.TEACHER:
+            return False
+        return code != "work_record_first" or case.process_version >= 3
+
+    documents.extend(document("documents", code, name, required=required(code)) for code, name in packet)
+    if "extract" in stages:
+        documents.append(document("extract", "competition_extract", "Выписка по итогам конкурса ППС", Role.HR))
     if med:
         documents.extend([
             document("directions", "medical_direction", "Направление на предварительный медосмотр", Role.HR),
@@ -179,7 +197,7 @@ def generate(case):
             document("medical", "psychiatric_result", "Справка о прохождении психиатрического освидетельствования"),
         ])
     sheet_step = "briefing" if case.process_version == 1 else "decision"
-    documents.append(document(sheet_step, "briefing_sheet", "Контрольный лист инструктажей, 2 экземпляра"))
+    documents.append(document(sheet_step, "briefing_sheet", "Контрольный лист по охране труда и пожарной безопасности, 2 экземпляра"))
     if "contract" in stages:
         documents.append(document("contract", "signed_contract", "Подписанный трудовой договор", Role.HR, False))
     Document.objects.bulk_create(documents)
@@ -201,7 +219,13 @@ def remind(user=None):
     query = query.filter(stages__due__lte=deadline).select_related(
         "employee", "coordinator", "representative", "academic_lead").prefetch_related("stages").distinct()
     for case in query:
-        for stage in available_stages(case):
+        stages = route_stages(case)
+        active = available_stages(case, stages)
+        if case.contract_deadline:
+            # Notify UCO about the contest deadline even if prerequisite stages are pending.
+            active.extend(stage for stage in stages if stage.code == "contract"
+                          and stage.status != Stage.Status.DONE and stage not in active)
+        for stage in active:
             if stage.due > deadline:
                 continue
             recipients = set(stage_recipients(case, stage.owner))

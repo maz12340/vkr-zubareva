@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import timedelta
 
 from portal.models import Role
@@ -26,13 +27,14 @@ TEAM_LOGINS = {
     MILITARY: "military", Role.IT: "it", GUARD: "guard", PAYROLL: "payroll",
 }
 
+FU_GUIDE = "https://www.fa.ru/employee/applying/guide/"
 FU_DOCUMENTS = "https://www.fa.ru/employee/applying/npr/"
 FU_FORM = "https://www.fa.ru/upload/constructor/ae8/18fdn0i7p61gaw5doq8h8uybrw9sr8gn/image.png"
 WEEKDAYS = "Понедельник–четверг"
 CONTACTS = {
     "uko": {
         "title": "Управление кадрового обеспечения",
-        "location": "Адрес приёма и кабинет указаны в подтверждении визита.",
+        "location": "Точный адрес и кабинет УКО указаны в подтверждении визита.",
         "phone": "+7 (499) 943-93-52", "tel": "+74999439352",
         "source": "Контакт из переданного ТЗ. Часы приёма уточняются при записи.",
     },
@@ -45,7 +47,8 @@ CONTACTS = {
         "title": "Вводный инструктаж по пожарной безопасности",
         "location": "Ленинградский проспект, д. 49/2, кабинет 136",
         "hours": [(WEEKDAYS, "10:00–12:00, 15:00–16:00"), ("Пятница", "10:00–12:00, 15:00–16:00")],
-        "source": "Прямой номер кабинета можно уточнить в УКО.",
+        "source": "По вопросам кабинета обращайтесь через УКО.",
+        "phone": "+7 (499) 943-93-52 (УКО)", "tel": "+74999439352",
     },
     "infosec": {
         "title": "Вводный инструктаж по информационной безопасности",
@@ -71,6 +74,12 @@ def briefing_deadline(issued):
     return issued + timedelta(days=7)
 
 
+def competition_deadline(day):
+    month = day.month % 12 + 1
+    year = day.year + (day.month == 12)
+    return day.replace(year=year, month=month, day=min(day.day, monthrange(year, month)[1]))
+
+
 FACULTY_EXCLUDED_STAGES = frozenset({"application", "handoff", "extract", "contract"})
 FACULTY_STAGES = {
     "documents": ("Передача карточки и проверка кадровых сведений",
@@ -82,6 +91,11 @@ FACULTY_STAGES = {
 }
 
 
+COMPETITION_EXTRACT = (
+    "extract", "Поступление выписки по итогам конкурса", Role.HR, -18,
+    "УКО подтверждает, что получена выписка с результатами конкурса на должность ППС.",
+)
+
 ROUTE = [
     ("application", "Заявление о приёме", Role.MANAGER, -21,
      "Кандидат заполняет заявление по своей категории. Подразделение принимает заявление и подтверждает согласование."),
@@ -90,7 +104,7 @@ ROUTE = [
     ("documents", "Полный комплект документов", Role.HR, -17,
      "УКО сверяет перечень для данного вида трудоустройства, принимает документы и фиксирует проверку."),
     ("release", "Выдача контрольного листа и открытие доступа", Role.HR, -16,
-     "УКО выдаёт лист инструктажей в двух экземплярах. После отметки сотрудник получает доступ к своей карточке."),
+     "УКО выдаёт контрольный лист по охране труда и пожарной безопасности в двух экземплярах. После отметки сотрудник получает доступ к своей карточке."),
     ("visit", "Визит в УКО", Role.HR, -14,
      "Сотрудник запрашивает время визита. УКО указывает адрес, кабинет и при необходимости организует пропуск."),
     ("directions", "Выдача направлений УКО", Role.HR, -15,

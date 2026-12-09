@@ -28,7 +28,7 @@
   </form>
   {% endif %}
   {% if role == 'hr' %}<a class="btn hire-secondary" href="{% url 'hiring:schedule' %}">Расписание УКО</a>{% endif %}
-  <a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланк заявления</a>
+  <a class="btn hire-secondary" href="{% url 'hiring:application' %}">Бланки документов</a>
   <a class="btn hire-secondary" href="{% url 'hiring:contacts' %}">Адреса и часы приёма</a>
   <a class="btn hire-secondary" href="{% url 'hiring:notices' %}">Уведомления</a>
   {% if role == 'hr' or role == 'manager' %}<a class="btn hire-secondary" href="{% url 'hiring:report' %}">Отчёт</a>{% endif %}

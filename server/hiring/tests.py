@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from cryptography.fernet import Fernet
 from django.contrib.auth import get_user_model
@@ -12,8 +12,8 @@ from django.utils import timezone
 from portal.models import Department, Role
 
 from .models import Audit, Document, HiringCase, Notice, Participation, Stage, Visit
-from .process import ACADEMIC, BRIEFINGS, BRIEFING_CODES, FIRE, MILITARY, TEAM_LABELS
-from .workflow import next_business_day, remind
+from .process import ACADEMIC, BRIEFINGS, BRIEFING_CODES, FIRE, MILITARY, TEAM_LABELS, competition_deadline
+from .workflow import generate, next_business_day, remind
 
 
 class HiringTests(TestCase):
@@ -41,6 +41,7 @@ class HiringTests(TestCase):
             "staff": staff,
             "employment": employment,
             "start": self.today + timedelta(days=20),
+            "competition": self.today - timedelta(days=2) if staff == "faculty" else "",
             "visit_from": self.today + timedelta(days=2),
             "representative": self.users[Role.MANAGER].pk,
             "academic_lead": self.users[ACADEMIC].pk,
@@ -67,13 +68,13 @@ class HiringTests(TestCase):
                                 {"status": Document.Status.ACCEPTED})
 
     def release(self, case):
-        prior = case.stages.filter(code__in=["application", "handoff", "documents"])
+        prior = case.stages.filter(code__in=["application", "handoff", "extract", "documents"])
         prior.update(status=Stage.Status.DONE, completed=timezone.now())
         case.documents.filter(stage__in=prior).update(status=Document.Status.ACCEPTED)
         self.assertEqual(self.mark_stage(case, "release", Role.HR).status_code, 302)
         case.refresh_from_db()
 
-    def test_builds_six_routes(self):
+    def test_builds_routes_for_all_categories_and_employment_types(self):
         for staff in HiringCase.Staff.values:
             for employment in HiringCase.Employment.values:
                 with self.subTest(staff=staff, employment=employment):
@@ -81,27 +82,30 @@ class HiringTests(TestCase):
                     pps = staff == "faculty"
                     case = self.create_case(staff, employment, first_job=True)
                     stages, docs = [set(query.values_list("code", flat=True)) for query in (case.stages, case.documents)]
-                    self.assertNotIn("extract", stages)
-                    self.assertEqual("application" in stages, not pps)
-                    self.assertEqual("contract" in stages, not pps)
+                    self.assertEqual("extract" in stages, pps)
+                    self.assertTrue({"application", "contract"} <= stages)
                     self.assertEqual("meeting" in stages, pps)
                     self.assertEqual("military" in stages, primary)
                     self.assertEqual("work_record_first" in docs, primary)
                     self.assertEqual("insurance" in docs, not primary)
                     self.assertEqual("work_record_external" in docs, not primary)
-                    self.assertEqual("research" in docs, pps or staff == "scientific")
+                    self.assertEqual("research" in docs, primary or staff in {"faculty", "scientific", "teacher"})
+                    self.assertEqual("medical_book" in docs, staff == "teacher")
                     self.assertTrue(BRIEFING_CODES.issubset(stages))
                     self.assertTrue({"photo", "consent", "medical_result", "psychiatric_result",
                                      "briefing_sheet", "criminal"} <= docs)
                     self.assertEqual(self.client.get(reverse("hiring:case", args=[case.pk])).status_code, 200)
 
-    def test_faculty_form_uses_only_onboarding_fields_and_route_applies_exemptions(self):
+    def test_faculty_competition_deadline_and_route_exemptions(self):
         self.login(Role.HR)
         response = self.client.get(reverse("hiring:new"))
-        self.assertNotContains(response, "id_competition")
+        self.assertContains(response, "id_competition")
         faculty = self.create_case("faculty", start=self.today + timedelta(days=90))
-        self.assertIsNone(faculty.competition)
-        self.assertEqual(faculty.stages.first().code, "documents")
+        self.assertEqual(faculty.stages.get(code="contract").due, competition_deadline(faculty.competition))
+        self.assertEqual(competition_deadline(date(2026, 1, 31)), date(2026, 2, 28))
+        self.assertEqual(competition_deadline(date(2026, 12, 31)), date(2027, 1, 31))
+        faculty.stages.filter(code__in=["application", "handoff", "documents"]).update(status=Stage.Status.DONE)
+        self.assertContains(self.mark_stage(faculty, "release", Role.HR), "Сначала завершите предыдущие этапы.")
         case = self.create_case("admin", military=False, medical=HiringCase.Coverage.NOT_REQUIRED,
                                 psychiatric=HiringCase.Coverage.NOT_REQUIRED,
                                 criminal_record=HiringCase.Coverage.NOT_REQUIRED)
@@ -240,7 +244,7 @@ class HiringTests(TestCase):
         self.assertEqual(self.client.get(path).status_code, 404)
         sheet = reverse("hiring:briefing_form", args=[case.pk])
         self.assertEqual(self.client.get(sheet).status_code, 404)
-        self.assertContains(self.client.get(reverse("hiring:application")), "Научный сотрудник")
+        self.assertContains(self.client.get(reverse("hiring:application")), "научного работника")
         self.login(FIRE)
         self.assertEqual(self.client.get(path).status_code, 404)
         self.release(case)
@@ -275,8 +279,12 @@ class HiringTests(TestCase):
         self.assertContains(response, "Оформление прекращено")
         self.assertNotContains(response, "Медицинские противопоказания")
 
-    def test_faculty_onboarded_staff_has_no_hiring_decision_or_contract_step(self):
-        case = self.create_case()
+    def test_legacy_faculty_already_hired_keeps_original_route(self):
+        case = HiringCase.objects.create(employee=self.users[Role.EMPLOYEE], coordinator=self.users[Role.HR],
+                                         representative=self.users[Role.MANAGER], academic_lead=self.users[ACADEMIC],
+                                         department=self.department, position="Преподаватель", staff="faculty",
+                                         employment="primary", start=self.today, process_version=2)
+        generate(case)
         old = case.stages.create(code="extract", title="Архивная выписка", owner=Role.HR,
                                  due=self.today, position=100)
         self.login(Role.HR)
@@ -305,8 +313,26 @@ class HiringTests(TestCase):
         call_command("seed_demo", verbosity=0)
         call_command("seed_hiring", verbosity=0)
         call_command("seed_hiring", verbosity=0)
-        cases = HiringCase.objects.filter(process_version=2)
-        self.assertEqual(cases.count(), 5)
+        cases = HiringCase.objects.filter(process_version=3)
+        self.assertEqual(cases.count(), 6)
         self.assertEqual(set(cases.values_list("staff", flat=True)), set(HiringCase.Staff.values))
         self.assertEqual(cases.filter(access_from__isnull=False).count(), 2)
         self.assertTrue(get_user_model().objects.filter(username="fire", groups__name=FIRE).exists())
+
+    def test_blank_downloads_and_clean_addressees(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+
+        from .blank_forms import FORMS
+
+        for code, (_, filename, _) in FORMS.items():
+            response = self.client.get(reverse("hiring:blank_file", args=[code]))
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(filename, response.headers["Content-Disposition"])
+            data = b"".join(response.streaming_content)
+            if code in (*HiringCase.Staff.values, "work_record_first"):
+                with ZipFile(BytesIO(data)) as archive:
+                    contents = archive.read("word/document.xml").decode()
+                self.assertIn("Ректору Финансового университета", contents)
+                self.assertNotIn("Прокофьев", contents)
+        self.assertEqual(self.client.get(reverse("hiring:blank_file", args=["unknown"])).status_code, 404)
