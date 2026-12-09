@@ -1,0 +1,40 @@
+{% extends 'intake/base.html' %}
+{% block title %}Кабинет УКО · Онбординг ППС{% endblock %}
+{% block content %}
+  <div class="page-heading heading-action">
+    <div>
+      <p class="kicker">Кабинет УКО</p>
+      <h1>Сотрудники</h1>
+      <p class="muted">Создавайте маршруты оформления и выдавайте доступ новым сотрудникам.</p>
+    </div>
+    <a class="button button-primary" href="{% url 'issue_access' %}">Создать сотрудника</a>
+  </div>
+  <section class="panel roster" aria-labelledby="roster-title">
+    <div class="panel-heading"><h2 id="roster-title">Созданные маршруты</h2></div>
+    {% if employees %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Логин</th><th scope="col">Доступ</th></tr></thead>
+          <tbody>
+            {% for employee in employees %}
+              <tr>
+                <td><strong>{{ employee.full_name }}</strong><small>{{ employee.department }}</small></td>
+                <td>{{ employee.get_route_type_display }}</td>
+                <td><code>{{ employee.user.username }}</code></td>
+                <td>
+                  {% if employee.must_change_password %}
+                    <span class="status status-waiting">Ожидает смены пароля</span>
+                  {% else %}
+                    <span class="status status-done">Пароль изменён</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty muted">Сотрудников ещё нет. Создайте первый маршрут, чтобы выдать доступ.</p>
+    {% endif %}
+  </section>
+{% endblock %}
