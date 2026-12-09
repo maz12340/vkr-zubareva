@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import worker from "../dist/server/index.js";
 
 const sqlite = new DatabaseSync(":memory:");
-for (const filename of (await readdir(new URL("../drizzle/", import.meta.url))).sort()) {
+for (const filename of (await readdir(new URL("../drizzle/", import.meta.url))).filter(name => name.endsWith(".sql")).sort()) {
   sqlite.exec(await readFile(new URL(`../drizzle/${filename}`, import.meta.url), "utf8"));
 }
 
