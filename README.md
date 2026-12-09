@@ -53,5 +53,13 @@ docker compose --env-file .env.example stop
 - [Проект и руководство](docs/project.md)
 - [Схема PostgreSQL, только DDL](docs/schema-postgresql.sql)
 - [ER-модель](docs/models/er.svg), [компоненты](docs/models/architecture.svg), [формирование плана](docs/models/sequence.svg)
-- Приём в ФУ. AS-IS [BPMN](docs/models/fu-as-is.bpmn) · [SVG](docs/models/fu-as-is.svg). TO-BE [BPMN](docs/models/fu-to-be.bpmn) · [SVG](docs/models/fu-to-be.svg).
+### BPMN приёма в Финансовый университет
+
+- **AS-IS** — [открыть схему SVG](docs/models/fu-as-is.svg) · [исходник BPMN 2.0](docs/models/fu-as-is.bpmn).
+- **TO-BE** — [открыть схему SVG](docs/models/fu-to-be.svg) · [исходник BPMN 2.0](docs/models/fu-to-be.bpmn).
+
+Файлы SVG открываются в GitHub. Чтобы редактировать модель, скачайте файл BPMN 2.0 и откройте его в редакторе BPMN.
+
+### BPMN ИТ-онбординга
+
 - ИТ-онбординг. [BPMN AS-IS](docs/models/as-is.bpmn), [BPMN TO-BE](docs/models/to-be.bpmn), [BPMN исключений](docs/models/exceptions.bpmn).

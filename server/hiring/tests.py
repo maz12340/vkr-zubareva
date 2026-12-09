@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -336,3 +337,40 @@ class HiringTests(TestCase):
                 self.assertIn("Ректору Финансового университета", contents)
                 self.assertNotIn("Прокофьев", contents)
         self.assertEqual(self.client.get(reverse("hiring:blank_file", args=["unknown"])).status_code, 404)
+
+    # These probes are ordinary data with apostrophes and LIKE metacharacters.
+    def assert_bound_input(self, value, request):
+        statements = []
+
+        def capture(execute, sql, params, many, context):
+            if params and not many and any(isinstance(param, str) and value in param for param in params):
+                statements.append(sql)
+            return execute(sql, params, many, context)
+
+        with connection.execute_wrapper(capture):
+            result = request()
+        self.assertTrue(statements, "Expected the input in a bound SQL parameter")
+        for sql in statements:
+            self.assertNotIn(value, sql)
+        return result
+
+    def test_hiring_write_and_search_use_parameters(self):
+        title = "O'Connor %_ team"
+        self.assert_bound_input(title, lambda: self.create_case("admin", position=title))
+        self.create_case("admin", position="O'Connor AB team")
+        response = self.assert_bound_input("O'Connor", lambda: self.client.get(
+            reverse("hiring:index"), {"q": title}))
+        self.assertEqual(response.status_code, 200)
+        positions = [case.position for case, *_ in response.context["rows"]]
+        self.assertEqual(positions, [title])
+
+    def test_dashboard_search_and_login_lookup_use_parameters(self):
+        self.login(Role.HR)
+        response = self.assert_bound_input("D'Angelo", lambda: self.client.get(
+            reverse("dashboard"), {"q": "D'Angelo"}))
+        self.assertEqual(response.status_code, 200)
+        self.client.logout()
+        response = self.assert_bound_input("D'Angelo", lambda: self.client.post(
+            reverse("login"), {"username": "D'Angelo", "password": "unregistered-user"}))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
