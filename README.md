@@ -53,12 +53,13 @@ docker compose --env-file .env.example stop
 - [Проект и руководство](docs/project.md)
 - [Схема PostgreSQL, только DDL](docs/schema-postgresql.sql)
 - [ER-модель](docs/models/er.svg), [компоненты](docs/models/architecture.svg), [формирование плана](docs/models/sequence.svg)
+
 ### BPMN приёма в Финансовый университет
 
-- **AS-IS** — [открыть схему SVG](docs/models/fu-as-is.svg) · [исходник BPMN 2.0](docs/models/fu-as-is.bpmn).
-- **TO-BE** — [открыть схему SVG](docs/models/fu-to-be.svg) · [исходник BPMN 2.0](docs/models/fu-to-be.bpmn).
+- **AS-IS.** Путь сотрудника с самостоятельным поиском форм и кабинетов, бумажными отметками и повторными визитами. [Схема SVG](docs/models/fu-as-is.svg) · [Модель BPMN 2.0](docs/models/fu-as-is.bpmn)
+- **TO-BE.** Путь сотрудника через единый каталог и личную карточку «Ритма» со сроками, записью в УКО и статусами. [Схема SVG](docs/models/fu-to-be.svg) · [Модель BPMN 2.0](docs/models/fu-to-be.bpmn)
 
-Файлы SVG открываются в GitHub. Чтобы редактировать модель, скачайте файл BPMN 2.0 и откройте его в редакторе BPMN.
+Файлы SVG открываются в GitHub. [Сравнение маршрутов и разделы ТЗ](docs/hiring-fu.md#путь-сотрудника-в-схемах-bpmn). Чтобы редактировать модель, скачайте файл BPMN 2.0 и откройте его в редакторе BPMN.
 
 ### BPMN ИТ-онбординга
 
