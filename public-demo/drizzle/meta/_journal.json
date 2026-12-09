@@ -36,6 +36,76 @@
       "when": 1796774400004,
       "tag": "0004_session_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796774400005,
+      "tag": "0005_account_duty",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796774400006,
+      "tag": "0006_task_revision",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796774400007,
+      "tag": "0007_file_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796774400008,
+      "tag": "0008_file_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796774400009,
+      "tag": "0009_workflow_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796774400010,
+      "tag": "0010_event_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796774400011,
+      "tag": "0011_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796774400012,
+      "tag": "0012_account_due_date",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796774400013,
+      "tag": "0013_employee_document_spec",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796774400014,
+      "tag": "0014_document_templates",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN document_spec TEXT NOT NULL DEFAULT '';

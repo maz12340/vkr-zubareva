@@ -1,0 +1,596 @@
+const maxFileSize = 5 * 1024 * 1024;
+const staffDuties = {
+  military: ["Второй отдел", 2],
+  medical: ["Медорганизация", 3],
+  safety: ["Охрана труда", 4],
+  fire: ["Пожарная безопасность", 5],
+  info: ["Информационная безопасность", 6],
+  civil: ["Гражданская оборона", 7],
+  it: ["IT-поддержка", 10],
+  guard: ["Управление режима и охраны", 11],
+  payroll: ["Бухгалтерия", 12],
+};
+const owners = Object.fromEntries(Object.values(staffDuties).map(([label, position]) => [position, label]));
+const defaultDirectory = {
+  3: {
+    address: "Москва, ул. Зюзинская, 3",
+    hours: "Понедельник — пятница, 10:00–17:30",
+    contact: "+7 926 546-08-75 · ООО «ЛЕКАРЬ-2006», клиника «Индивита»",
+    instructions: "Уточните порядок приёма в клинике и пройдите предварительный медосмотр.",
+  },
+};
+const statuses = routes.statuses;
+const canEdit = status => ["ready", "returned"].includes(status);
+const finalStatus = status => ["done", "skipped"].includes(status);
+const hasUploads = position => [1, 2, 4, 5, 6, 7, 8, 9].includes(position);
+const staffOnly = user => user.role === "hr" && !user.duty;
+const ownerLabel = position => owners[position] ?? "Управление кадрового обеспечения";
+const officialInstructions = "https://www.fa.ru/employee/applying/npr/";
+
+function defaultSpec(category) {
+  const links = routes.tasks[category][0].resources;
+  const academic = ["faculty", "research", "teacher"].includes(category);
+  return [
+    { label: academic ? links[0].label : "Заявление о приёме на работу", url: academic ? links[0].url : officialInstructions, required: true },
+    { label: "Полный комплект документов по перечню УКО", url: officialInstructions, required: true },
+    ...links.slice(academic ? 1 : 0, -1).map(resource => ({ ...resource, required: !resource.label.includes("если требуется") })),
+  ];
+}
+
+function documentSpec(employee, position) {
+  if (position === 1) return employee.document_spec ? JSON.parse(employee.document_spec) : defaultSpec(employee.route_type);
+  return hasUploads(position) ? [{ label: "Подтверждающий файл", required: false }] : [];
+}
+
+function validDay(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const parsed = new Date(day + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
+}
+
+function promptDate(ms) {
+  return new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Moscow" }).format(ms);
+}
+
+async function directoryFor(db, owner) {
+  const { results } = await db.prepare("SELECT position, address, hours, contact, instructions FROM directory WHERE owner_id = ?")
+    .bind(owner).all();
+  return { ...defaultDirectory, ...Object.fromEntries(results.map(item => [item.position, item])) };
+}
+
+function locationInfo(position, location) {
+  return `<div class="location-info"><strong>${html(ownerLabel(position))}</strong>
+${location?.address ? `<p>${html(location.address)}</p>` : ""}
+${location?.hours ? `<p>${html(location.hours)}</p>` : ""}
+${location?.contact ? `<p>${html(location.contact)}</p>` : ""}
+${location?.instructions ? `<p>${html(location.instructions)}</p>` : ""}
+${location?.address ? "" : `<p class="muted"><a href="${officialInstructions}">Адреса и контакты на сайте университета</a></p>`}</div>`;
+}
+
+async function taskFor(db, id, position) {
+  return db.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? AND position = ?").bind(id, position).first();
+}
+
+async function employeeFor(db, user, id) {
+  if (user.role === "employee") return user.id === id ? user : null;
+  const supervisor = user.duty ? user.issued_by : user.id;
+  return db.prepare("SELECT * FROM accounts WHERE id = ? AND role = 'employee' AND issued_by = ?").bind(id, supervisor).first();
+}
+
+function taskAllowed(user, position) {
+  return !user.duty || staffDuties[user.duty]?.[1] === position;
+}
+
+function taskUrl(employee, position) {
+  return `/workflow/${employee.id}/${position}/`;
+}
+
+async function filesFor(db, employeeId, position) {
+  const { results } = await db.prepare(`SELECT * FROM file_versions WHERE employee_id = ? AND position = ?
+    ORDER BY id DESC`).bind(employeeId, position).all();
+  return results;
+}
+
+async function eventsFor(db, employeeId, position) {
+  const query = `SELECT e.*, a.full_name, a.role, a.duty, t.title
+      FROM workflow_events e JOIN accounts a ON a.id = e.actor_id
+      JOIN onboarding_tasks t ON t.employee_id = e.employee_id AND t.position = e.position
+      WHERE e.employee_id = ?`;
+  const statement = position ? db.prepare(query + " AND e.position = ? ORDER BY e.id DESC LIMIT 100").bind(employeeId, position)
+    : db.prepare(query + " ORDER BY e.id DESC LIMIT 200").bind(employeeId);
+  return (await statement.all()).results;
+}
+
+const actions = {
+  submit: "Отправлено на проверку", return: "Возвращено", approve: "Согласовано",
+  ready: "Этап открыт", done: "Выполнено", export: "Сформирована выгрузка для 1С",
+};
+
+function eventList(events, includeTask = false) {
+  if (!events.length) return '<p class="muted">Действий пока нет.</p>';
+  return `<ul class="events">${events.map(event => `<li><strong>${html(actions[event.action])}${includeTask ? ` · ${html(event.title)}` : ""}</strong>
+<small>${html(promptDate(event.occurred_at))} · ${html(event.full_name || "Кадровик УКО")}</small>
+${event.note ? `<p class="message-text">${html(event.note)}</p>` : ""}</li>`).join("")}</ul>`;
+}
+
+function buttonForm(url, label, revision, additional = "", secondary = false) {
+  return `<form action="${html(url)}" method="post" class="stack">
+${revision === undefined ? "" : `<input type="hidden" name="revision" value="${revision}">`}
+${additional}<div><button class="button button-${secondary ? "outline" : "primary"}">${html(label)}</button></div></form>`;
+}
+
+function textarea(name, label, value = "", limit = 1500) {
+  return `<div class="field"><label for="${name}">${label}</label><textarea rows="3" maxlength="${limit}" name="${name}" id="${name}">${html(value)}</textarea></div>`;
+}
+
+function taskLinks(task) {
+  const occupationalAndFire = {
+    label: "Контрольный лист инструктажей по охране труда и пожарной безопасности",
+    url: "https://www.fa.ru/upload/constructor/15d/cshak4f7vlurf0y9h5bpldb0uy9evh9h/Kontrolnyy-list-instruktazhey-po-okhrane-truda-i-pozharnoy-bezopasnosti.pdf",
+  };
+  const links = JSON.parse(task.resources);
+  if ([4, 5].includes(task.position)) links.push(occupationalAndFire);
+  if (task.position === 6) links.push({
+    label: "Контрольный лист инструктажа по информационной безопасности",
+    url: "https://www.fa.ru/upload/constructor/e0e/8nl37ht09bg9hugtkro90o85wzvdmoze/Blank-kontrolnyy-list-instruktazha-po-informatsionnoy-bezopasnosti.pdf",
+  });
+  return links.length ? `<ul class="resource-list">${links.map(link =>
+    `<li><a href="${html(link.url)}">${html(link.label)}</a></li>`).join("")}</ul>` : "";
+}
+
+function taskPage(user, employee, task, files, events, location, message, status = 200) {
+  const spec = documentSpec(employee, task.position);
+  const url = taskUrl(employee, task.position);
+  const correction = task.status === "returned" ? events.find(event => event.action === "return") : null;
+  const requiredRepairs = new Map(JSON.parse(correction?.corrections ?? "[]").map(item => [item.slot, item.version]));
+  const isEmployee = user.role === "employee";
+  const canUpload = isEmployee && canEdit(task.status);
+  const documents = spec.map((item, index) => {
+    const slot = String(index);
+    const versions = files.filter(file => file.slot === slot);
+    const latest = versions[0];
+    const correctionRequired = requiredRepairs.has(slot) && (latest?.id ?? null) === requiredRepairs.get(slot);
+    return `<section class="file-slot"><h3>${html(item.label)}</h3>
+<p class="muted">${item.required ? "Обязательно" : "По необходимости"}${item.url ? ` · <a href="${html(item.url)}">Бланк или инструкция</a>` : ""}</p>
+${correctionRequired ? '<p class="errorlist">Нужна новая версия файла.</p>' : ""}
+${latest ? `<p class="file-name"><a href="/workflow-file/${latest.id}/">${html(latest.original_name)}</a></p>
+${versions.length > 1 ? `<details><summary>Предыдущие версии</summary><ul>${versions.slice(1).map(file => `<li><a href="/workflow-file/${file.id}/">${html(file.original_name)}</a> · ${html(promptDate(file.uploaded_at))}</li>`).join("")}</ul></details>` : ""}` : '<p class="muted">Файл ещё не загружен.</p>'}
+${canUpload ? `<form method="post" enctype="multipart/form-data" action="${url}upload/" class="upload-form">
+<input type="hidden" name="slot" value="${slot}"><label class="sr-only" for="upload-${slot}">Файл для позиции ${html(item.label)}</label>
+<input id="upload-${slot}" name="file" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required>
+<button class="button button-outline">${latest ? "Заменить файл" : "Загрузить"}</button></form>` : ""}</section>`;
+  }).join("");
+  const missing = spec.some((item, index) => item.required && !files.some(file => file.slot === String(index)));
+  const unrepaired = [...requiredRepairs].some(([slot, version]) => (files.find(file => file.slot === slot)?.id ?? null) === version);
+  const submit = task.position === 1 && canUpload && !missing && !unrepaired
+    ? buttonForm(url + "submit/", "Отправить комплект на проверку", task.revision)
+    : task.position === 1 && canUpload ? '<p class="muted">Отправка станет доступна, когда загружены обязательные файлы и исправлены отмеченные позиции.</p>' : "";
+  const review = staffOnly(user) && task.position === 1 && task.status === "review"
+    ? `<section class="panel form-panel stack"><h2>Проверка комплекта</h2>
+${buttonForm(url + "approve/", "Согласовать комплект", task.revision)}
+${buttonForm(url + "return/", "Вернуть на исправление", task.revision,
+      `<fieldset><legend>Позиции для исправления</legend>${spec.map((item, index) => `<label class="check-option"><input type="checkbox" name="slot" value="${index}">${html(item.label)}</label>`).join("")}</fieldset>
+      ${textarea("comment", "Комментарий для сотрудника").replace("<textarea", "<textarea required")}`, true)}</section>` : "";
+  const confirm = task.position > 1 && task.status === "ready" && !isEmployee
+    && (user.duty || [8, 9].includes(task.position))
+    ? `<section class="panel form-panel">${buttonForm(url + "complete/", "Подтвердить выполнение", task.revision,
+      '<div class="field"><label for="completed_on">Дата выполнения (по необходимости)</label><input id="completed_on" name="completed_on" type="date"></div>')}</section>` : "";
+  const backlink = isEmployee ? "/employee/checklist/" : user.duty ? "/duties/" : `/staff/route/${employee.id}/`;
+  return page(task.title, `<a class="back" href="${backlink}">${isEmployee ? "К чек-листу" : user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>
+<div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
+<p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p></div>
+${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
+<div class="stack"><section class="panel form-panel"><h2>Инструкция</h2><p>${html(task.description)}</p>
+${locationInfo(task.position, location)}
+${task.position > 1 ? taskLinks(task) : ""}</section>
+${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${documents}${submit}</section>` : ""}
+${review}${confirm}<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section></div>`, { account: user, status });
+}
+
+const taskReadySql = `employee_id = ? AND status = 'waiting'
+ AND EXISTS (SELECT 1 FROM onboarding_tasks d WHERE d.employee_id = onboarding_tasks.employee_id AND d.position = 1 AND d.status = 'done')
+ AND (
+   position BETWEEN 2 AND 9
+   OR (position BETWEEN 10 AND 12
+     AND NOT EXISTS (SELECT 1 FROM onboarding_tasks d WHERE d.employee_id = onboarding_tasks.employee_id AND d.position IN (8, 9) AND d.status <> 'done')
+     AND (position = 10 OR NOT EXISTS (SELECT 1 FROM onboarding_tasks d WHERE d.employee_id = onboarding_tasks.employee_id
+                           AND d.position BETWEEN 2 AND 7 AND d.status NOT IN ('done', 'skipped'))))
+ )`;
+
+function openTasks(db, actor, employee) {
+  return [
+    db.prepare(`INSERT INTO workflow_events(employee_id, position, actor_id, action, occurred_at)
+      SELECT employee_id, position, ?, 'ready', ? FROM onboarding_tasks WHERE ${taskReadySql}`).bind(actor.id, Date.now(), employee.id),
+    db.prepare(`UPDATE onboarding_tasks SET status = 'ready', revision = revision + 1 WHERE ${taskReadySql}`).bind(employee.id),
+  ];
+}
+
+async function changeTask(db, actor, employee, task, action, status, comment = "", corrections = []) {
+  const match = "employee_id = ? AND position = ? AND revision = ? AND status = ?";
+  const args = [employee.id, task.position, task.revision, task.status];
+  const result = await db.batch([
+    db.prepare(`INSERT INTO workflow_events(employee_id, position, actor_id, action, note, corrections, occurred_at)
+      SELECT employee_id, position, ?, ?, ?, ?, ? FROM onboarding_tasks WHERE ${match}`)
+      .bind(actor.id, action, comment, JSON.stringify(corrections), Date.now(), ...args),
+    db.prepare(`UPDATE onboarding_tasks SET status = ?, revision = revision + 1 WHERE ${match}`).bind(status, ...args),
+    ...openTasks(db, actor, employee),
+  ]);
+  return result[1].meta.changes === 1;
+}
+
+async function readUpload(request) {
+  const type = request.headers.get("Content-Type") ?? "";
+  if (!type.toLowerCase().startsWith("multipart/form-data;") || !request.body) return null;
+  const reader = request.body.getReader();
+  const limit = maxFileSize + 32768;
+  const chunks = [];
+  let length = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  try {
+    return await new Response(new Blob(chunks), { headers: { "Content-Type": type } }).formData();
+  } catch {
+    return null;
+  }
+}
+
+async function fileType(file) {
+  const extension = file.name.toLowerCase().split(".").pop();
+  const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const signatures = {
+    pdf: ["application/pdf", [37, 80, 68, 70, 45]],
+    png: ["image/png", [137, 80, 78, 71, 13, 10, 26, 10]],
+    jpg: ["image/jpeg", [255, 216, 255]],
+    jpeg: ["image/jpeg", [255, 216, 255]],
+    doc: ["application/msword", [208, 207, 17, 224, 161, 177, 26, 225]],
+    docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", [80, 75, 3, 4]],
+  };
+  if (!Object.hasOwn(signatures, extension)) return null;
+  const [type, signature] = signatures[extension];
+  return signature.every((value, index) => bytes[index] === value) ? type : null;
+}
+
+async function upload(env, employee, task, request) {
+  const spec = documentSpec(employee, task.position);
+  const form = await readUpload(request);
+  const file = form?.get("file");
+  const slot = form?.get("slot");
+  if (typeof slot !== "string" || !/^(0|[1-9]\d?)$/.test(slot) || !spec[Number(slot)] ||
+      !file || typeof file === "string" || !file.size || file.size > maxFileSize) {
+    return "Выберите файл для нужной позиции. Максимальный размер — 5 МБ.";
+  }
+  const type = await fileType(file);
+  if (!type) return "Поддерживаются PDF, DOC, DOCX, PNG и JPEG с корректным форматом файла.";
+  const key = crypto.randomUUID();
+  await env.FILES.put(key, await file.arrayBuffer());
+  const title = Array.from(file.name.replace(/[\x00-\x1f\x7f/\\]/g, "_")).slice(0, 160).join("");
+  const result = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO file_versions(employee_id, position, slot, object_key, original_name, content_type, size, uploaded_at)
+      SELECT employee_id, position, ?, ?, ?, ?, ?, ? FROM onboarding_tasks
+      WHERE employee_id = ? AND position = ? AND status IN ('ready', 'returned')`)
+      .bind(slot, key, title, type, file.size, Date.now(), employee.id, task.position),
+    env.DB.prepare(`UPDATE onboarding_tasks SET revision = revision + 1 WHERE employee_id = ? AND position = ?
+      AND EXISTS (SELECT 1 FROM file_versions WHERE object_key = ?)`).bind(employee.id, task.position, key),
+  ]);
+  if (result[0].meta.changes === 1) return null;
+  await env.FILES.delete(key);
+  return "Статус этапа изменился. Обновите страницу.";
+}
+
+async function loadFile(request, env, account, id) {
+  const found = await env.DB.prepare("SELECT * FROM file_versions WHERE id = ?").bind(id).first();
+  if (!found || !taskAllowed(account, found.position) || !(await employeeFor(env.DB, account, found.employee_id))) {
+    return problem("Файл недоступен", "Проверьте ссылку и права доступа.", 404, account);
+  }
+  if (account.duty) {
+    const task = await taskFor(env.DB, found.employee_id, found.position);
+    if (!["ready", "done"].includes(task?.status)) return problem("Файл недоступен", "Этап ещё не открыт.", 404, account);
+  }
+  const object = await env.FILES.get(found.object_key);
+  if (!object) return problem("Файл недоступен", "Попробуйте обновить страницу.", 404, account);
+  const filename = encodeURIComponent(found.original_name).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return new Response(object.body, {
+    headers: {
+      ...sharedHeaders, "Content-Type": found.content_type, "Content-Length": String(object.size),
+      "Content-Disposition": `attachment; filename="document"; filename*=UTF-8''${filename}`,
+    },
+  });
+}
+
+async function taskEndpoint(request, env, account, employee, position, action) {
+  const task = await taskFor(env.DB, employee.id, position);
+  if (!task || (account.duty && !["ready", "done"].includes(task.status))) {
+    return problem("Этап недоступен", "Откройте список доступных задач.", 404, account);
+  }
+  const url = taskUrl(employee, position);
+  const show = async (reason, status) => {
+    const [files, events, locations] = await Promise.all([
+      filesFor(env.DB, employee.id, position), eventsFor(env.DB, employee.id, position),
+      directoryFor(env.DB, employee.issued_by),
+    ]);
+    return taskPage(account, employee, task, files, events, locations[position], reason, status);
+  };
+  if (request.method === "GET" && !action) return show();
+  if (request.method !== "POST" || !action) return problem("Действие недоступно", "Вернитесь в карточку этапа.", 405, account);
+
+  const employeeRole = account.role === "employee";
+  if (action === "upload") {
+    if (!employeeRole || !canEdit(task.status) || !hasUploads(position)) {
+      return problem("Загрузка недоступна", "Проверьте статус этапа.", 403, account);
+    }
+    const error = await upload(env, employee, task, request);
+    return error ? show(error, 400) : redirect(url);
+  }
+
+  const form = await readForm(request);
+  if (!form) return show("Не удалось прочитать данные формы.", 400);
+  if (form.get("revision") !== String(task.revision)) return show("Данные обновились. Проверьте карточку и повторите действие.", 409);
+
+  let status;
+  let comment = "";
+  let corrections = [];
+  if (action === "submit" && employeeRole && position === 1 && canEdit(task.status)) {
+    const [files, events] = await Promise.all([filesFor(env.DB, employee.id, position), eventsFor(env.DB, employee.id, position)]);
+    const latest = slot => files.find(file => file.slot === slot)?.id ?? null;
+    const returned = task.status === "returned" && events.find(event => event.action === "return");
+    if (documentSpec(employee, position).some((item, index) => item.required && !latest(String(index)))
+      || (returned && JSON.parse(returned.corrections).some(item => latest(item.slot) === item.version))) {
+      return show("Загрузите обязательные файлы и замените документы, отмеченные кадровиком.", 400);
+    }
+    status = "review";
+  } else if (position === 1 && staffOnly(account) && task.status === "review" && ["approve", "return"].includes(action)) {
+    status = action === "approve" ? "done" : "returned";
+    if (action === "return") {
+      comment = (form.get("comment") ?? "").trim();
+      const slots = [...new Set(form.getAll("slot"))];
+      const spec = documentSpec(employee, position);
+      if (!comment || comment.length > 1500 || !slots.length || slots.some(slot => !/^(0|[1-9]\d?)$/.test(slot) || !spec[Number(slot)])) {
+        return show("Выберите позиции для исправления и напишите комментарий.", 400);
+      }
+      const files = await filesFor(env.DB, employee.id, position);
+      corrections = slots.map(slot => ({ slot, version: files.find(file => file.slot === slot)?.id ?? null }));
+    }
+  } else if (action === "complete" && position > 1 && !employeeRole && task.status === "ready" &&
+    (account.duty || [8, 9].includes(position))) {
+    const day = form.get("completed_on") ?? "";
+    if (day && !validDay(day)) return show("Проверьте дату выполнения.", 400);
+    if (day) comment = "Дата выполнения — " + day.split("-").reverse().join(".");
+    status = "done";
+    action = "done";
+  } else {
+    return problem("Действие недоступно", "У вашей роли нет доступа к этому действию или изменился статус этапа.", 403, account);
+  }
+  return (await changeTask(env.DB, account, employee, task, action, status, comment, corrections))
+    ? redirect(url)
+    : problem("Карточка обновилась", "Откройте этап заново, чтобы увидеть его текущий статус.", 409, account);
+}
+
+function staffNavigation() {
+  return `<nav class="staff-nav" aria-label="Кабинет УКО">
+<a href="/staff/">Сотрудники</a><a href="/staff/duties/">Ответственные</a>
+<a href="/staff/directory/">Справочник</a><a href="/staff/templates/">Комплекты документов</a></nav>`;
+}
+
+async function staffRoute(env, account, employee) {
+  const { results: tasks } = await env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position")
+    .bind(employee.id).all();
+  const events = await eventsFor(env.DB, employee.id);
+  const completed = tasks.length > 0 && tasks.every(task => finalStatus(task.status));
+  return page("Маршрут сотрудника", `${staffNavigation()}<div class="page-heading"><p class="kicker">Кабинет УКО</p>
+<h1>${html(employee.full_name)}</h1><p class="muted">${html(employee.department)} · ${html(employee.username)}</p>
+<p><strong>${completed ? "Оформление завершено" : "Оформление продолжается"}</strong>${employee.due_date ? ` · Срок ${html(employee.due_date.split("-").reverse().join("."))}` : ""}</p></div>
+<div class="stack"><section class="panel form-panel"><h2>Этапы оформления</h2><ul class="staff-tasks">${tasks.map(task => `
+<li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></li>`).join("")}</ul></section>
+<section class="panel form-panel stack"><h2>Действия кадровика</h2>
+${tasks[0]?.status === "done" ? buttonForm(`/staff/route/${employee.id}/export/`, "Скачать демонстрационную выгрузку для 1С", undefined, "", true) : '<p class="muted">Выгрузка станет доступна после согласования комплекта.</p>'}
+<details><summary>Выдать новый временный пароль</summary><p class="muted">Текущий пароль и активные сеансы сотрудника будут сброшены.</p>
+${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}</details></section>
+<section class="panel form-panel"><h2>История маршрута</h2>${eventList(events, true)}</section></div>`, { account });
+}
+
+async function staffExport(env, account, employee) {
+  const prep = env.DB.prepare(`INSERT INTO workflow_events(employee_id, position, actor_id, action, occurred_at)
+    SELECT employee_id, position, ?, 'export', ? FROM onboarding_tasks WHERE employee_id = ? AND position = 1 AND status = 'done'`)
+    .bind(account.id, Date.now(), employee.id);
+  if ((await prep.run()).meta.changes !== 1) return problem("Выгрузка недоступна", "Сначала согласуйте комплект документов.", 409, account);
+  const csvCell = value => {
+    const text = String(value ?? "");
+    const safe = /^\s*[=+\-@\t\r]/.test(text) ? "'" + text : text;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  };
+  const rows = [
+    ["Сотрудник", "Подразделение", "Категория", "Логин", "Статус комплекта", "Тип выгрузки"],
+    [employee.full_name, employee.department, routes.labels[employee.route_type], employee.username, "Согласовано", "Демонстрационная"],
+  ].map(row => row.map(csvCell).join(";")).join("\r\n");
+  return new Response("\uFEFF" + rows + "\r\n", { headers: {
+    ...sharedHeaders, "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": 'attachment; filename="onboarding-demo-1c.csv"',
+  } });
+}
+
+async function resetEmployee(env, account, employee, origin) {
+  const password = randomHex(12);
+  await env.DB.prepare("UPDATE accounts SET password_hash = ?, must_change = 1, session_version = session_version + 1 WHERE id = ?")
+    .bind(await passwordHash(password), employee.id).run();
+  return issuedPage(account, { username: employee.username, fullName: employee.full_name, department: employee.department,
+    signInUrl: new URL("/sign-in/", origin).href }, password);
+}
+
+async function dutyPage(env, account) {
+  const [label, position] = staffDuties[account.duty];
+  const { results } = await env.DB.prepare(`SELECT t.employee_id AS id, t.position, t.title, t.status, a.full_name, a.department
+    FROM onboarding_tasks t JOIN accounts a ON t.employee_id = a.id
+    WHERE a.issued_by = ? AND t.position = ? AND t.status IN ('ready', 'done')
+    ORDER BY t.status DESC, a.created_at DESC LIMIT 200`).bind(account.issued_by, position).all();
+  return page("Задачи подразделения", `<div class="page-heading"><p class="kicker">${html(label)}</p><h1>Задачи подразделения</h1></div>
+<section class="panel form-panel"><h2>${html(label)}</h2>
+${results.length ? `<ul class="staff-tasks">${results.map(task => `<li><a href="${taskUrl(task, position)}">${html(task.full_name)}</a> · ${html(task.department)} <span class="status status-${task.status}">${html(statuses[task.status])}</span></li>`).join("")}</ul>` : '<p class="muted">Доступных задач пока нет.</p>'}</section>`, { account });
+}
+
+async function dutyManagement(request, env, account, origin) {
+  const db = env.DB;
+  let message = "";
+  if (request.method === "POST") {
+    const data = await readForm(request);
+    const duty = data?.get("duty");
+    const id = data?.get("submission_id");
+    const name = (data?.get("full_name") ?? "").trim();
+    if (!Object.hasOwn(staffDuties, duty ?? "") || !name || name.length > 150 || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id ?? "")) {
+      message = "Укажите имя и выберите подразделение.";
+    } else {
+      const username = "fu-" + id.replaceAll("-", "");
+      const password = randomHex(12);
+      const result = await db.prepare(`INSERT INTO accounts
+        (id, username, password_hash, role, duty, must_change, full_name, department, issued_by, created_at)
+        VALUES (?, ?, ?, 'hr', ?, 1, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
+        .bind(id, username, await passwordHash(password), duty, name, staffDuties[duty][0], account.id, Date.now()).run();
+      return result.meta.changes === 1 ? issuedPage(account, { username, fullName: name, department: staffDuties[duty][0],
+        signInUrl: new URL("/sign-in/", origin).href }, password) : redirect("/staff/duties/");
+    }
+  }
+  const { results } = await db.prepare("SELECT * FROM accounts WHERE issued_by = ? AND duty <> '' ORDER BY created_at DESC LIMIT 200")
+    .bind(account.id).all();
+  return page("Ответственные", `${staffNavigation()}<div class="page-heading"><h1>Ответственные подразделения</h1></div>
+<div class="stack"><section class="panel form-panel"><h2>Выдать доступ ответственному</h2>
+<form action="/staff/duties/" method="post" class="stack">${errorMessage(message)}
+<input type="hidden" name="submission_id" value="${crypto.randomUUID()}">
+${field("full_name", "Имя ответственного")}
+<div class="field"><label for="duty">Подразделение</label><select required name="duty" id="duty">
+${options(Object.fromEntries(Object.entries(staffDuties).map(([key, [title]]) => [key, title])), "Выберите подразделение")}</select></div>
+<div><button class="button button-primary">Выдать доступ</button></div></form></section>
+<section class="panel form-panel"><h2>Действующие учётные записи</h2>
+${results.length ? `<ul class="staff-tasks">${results.map(user => `<li>${html(user.full_name)} · ${html(user.department)} · <code>${html(user.username)}</code></li>`).join("")}</ul>` : '<p class="muted">Учётных записей пока нет.</p>'}</section></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
+}
+
+async function directoryPage(request, env, account, url) {
+  const tasks = routes.tasks.faculty;
+  const position = Number(url.searchParams.get("stage") ?? 3);
+  const task = tasks.find(item => item.position === position);
+  if (!task) return redirect("/staff/directory/");
+  const locations = await directoryFor(env.DB, account.id);
+  const location = locations[position] ?? {};
+  let message = "";
+  if (request.method === "POST") {
+    const form = await readForm(request);
+    if (!form) return problem("Данные недоступны", "Повторите сохранение справочника.", 400, account);
+    const values = ["address", "hours", "contact", "instructions"].map(key => (form.get(key) ?? "").trim());
+    if (values.some(item => item.length > 300)) message = "Сократите сведения до 300 символов на поле.";
+    else {
+      await env.DB.prepare(`INSERT INTO directory VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(owner_id, position) DO UPDATE SET address=excluded.address, hours=excluded.hours,
+        contact=excluded.contact, instructions=excluded.instructions`).bind(account.id, position, ...values).run();
+      return redirect(`/staff/directory/?stage=${position}&saved=1`);
+    }
+  }
+  return page("Справочник", `${staffNavigation()}<div class="page-heading"><h1>Справочник по этапам</h1>
+<p class="muted">Укажите адрес, кабинет, часы приёма и контакты по данным университета.</p></div>
+<div class="stack"><nav class="section-links" aria-label="Этапы">${tasks.map(item => `<a href="/staff/directory/?stage=${item.position}"${item.position === position ? ' aria-current="page"' : ""}>${html(item.title)}</a>`).join("")}</nav>
+<form method="post" action="/staff/directory/?stage=${position}" class="panel form-panel stack">
+<h2>${html(task.title)}</h2>${errorMessage(message)}${url.searchParams.has("saved") ? '<p class="status status-done" role="status">Изменения сохранены</p>' : ""}
+${["address", "hours", "contact"].map((key, index) => {
+    const label = ["Адрес и кабинет", "Часы приёма", "Ответственный и контакты"][index];
+    return textarea(key, label, location[key], 300);
+  }).join("")}
+${textarea("instructions", "Инструкция для сотрудника", location.instructions, 300)}
+<div><button class="button button-primary">Сохранить</button></div></form></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
+}
+
+async function savedSpec(db, owner, category) {
+  const stored = await db.prepare("SELECT spec FROM document_templates WHERE owner_id = ? AND category = ?")
+    .bind(owner, category).first();
+  return stored ? JSON.parse(stored.spec) : defaultSpec(category);
+}
+
+function safeTemplateUrl(raw) {
+  if (!raw) return true;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password &&
+      ["www.fa.ru", "fa.ru"].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+async function templatesPage(request, env, account, url) {
+  const category = url.searchParams.get("category") ?? "faculty";
+  if (!Object.hasOwn(routes.labels, category)) return redirect("/staff/templates/");
+  let rows = await savedSpec(env.DB, account.id, category);
+  let message = "";
+  if (request.method === "POST") {
+    const form = await readForm(request, 16384);
+    if (!form) return problem("Данные недоступны", "Проверьте размер шаблона и повторите сохранение.", 400, account);
+    const submitted = Array.from({ length: 10 }, (_, index) => ({
+      label: (form.get(`label_${index}`) ?? "").trim(),
+      url: (form.get(`link_${index}`) ?? "").trim(),
+      required: form.get(`required_${index}`) === "yes",
+    }));
+    rows = submitted.filter(item => item.label || item.url || item.required);
+    if (!rows.some(item => item.required) || rows.some(item => !item.label || item.label.length > 160 || item.url.length > 500 || !safeTemplateUrl(item.url))) {
+      message = "Укажите названия позиций и отметьте хотя бы одну обязательную. Для ссылок используйте HTTPS-адреса сайта Финансового университета.";
+    } else {
+      await env.DB.prepare(`INSERT INTO document_templates VALUES (?, ?, ?)
+        ON CONFLICT(owner_id, category) DO UPDATE SET spec=excluded.spec`).bind(account.id, category, JSON.stringify(rows)).run();
+      return redirect(`/staff/templates/?category=${category}&saved=1`);
+    }
+  }
+  rows = [...rows, ...Array.from({ length: Math.min(2, 10 - rows.length) }, () => ({}))];
+  return page("Комплекты документов", `${staffNavigation()}<div class="page-heading"><h1>Комплекты документов</h1>
+<p class="muted">Изменения применяются к новым маршрутам этой категории.</p></div>
+<div class="stack"><nav class="section-links" aria-label="Категории персонала">${Object.entries(routes.labels).map(([key, label]) => `<a href="/staff/templates/?category=${key}"${key === category ? ' aria-current="page"' : ""}>${html(label)}</a>`).join("")}</nav>
+<form method="post" action="/staff/templates/?category=${category}" class="panel form-panel stack">
+<h2>${html(routes.labels[category])}</h2>${errorMessage(message)}${url.searchParams.has("saved") ? '<p class="status status-done" role="status">Изменения сохранены</p>' : ""}
+${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Позиция ${index + 1}</legend>
+<div class="field"><label for="label_${index}">Название документа</label><input id="label_${index}" name="label_${index}" maxlength="160" value="${html(item.label)}"></div>
+<div class="field"><label for="link_${index}">Официальная ссылка</label><input type="url" id="link_${index}" name="link_${index}" maxlength="500" value="${html(item.url)}"></div>
+<label class="check-option"><input type="checkbox" name="required_${index}" value="yes"${item.required ? " checked" : ""}>Обязательный документ</label></fieldset>`).join("")}
+<div><button class="button button-primary">Сохранить комплект</button></div></form></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
+}
+
+async function workflowHandle(request, env, url) {
+  const path = url.pathname;
+  const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset)\/)?$/.exec(path);
+  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete)\/)?$/.exec(path);
+  const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
+  const basic = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/duties/", "/employee/history/"].includes(path);
+  if (!(routeMatch || taskMatch || fileMatch || basic)) return null;
+  if (!["GET", "POST"].includes(request.method)) return problem("Действие недоступно", "Откройте приложение, чтобы продолжить.", 405);
+  if (request.method === "POST" && request.headers.get("Origin") !== url.origin) {
+    return problem("Запрос отклонён", "Откройте страницу приложения и повторите действие.", 403);
+  }
+  const account = await sessionFor(env.DB, request);
+  if (!account) return redirect("/sign-in/");
+  if (account.must_change) return redirect("/employee/password/");
+  if (path.startsWith("/staff/") && !staffOnly(account)) return problem("Нет доступа", "Эта страница для кадровика УКО.", 403, account);
+  if (path === "/staff/duties/") return dutyManagement(request, env, account, url.origin);
+  if (path === "/staff/directory/") return directoryPage(request, env, account, url);
+  if (path === "/staff/templates/") return templatesPage(request, env, account, url);
+  if (path === "/duties/" && request.method === "GET" && account.duty) return dutyPage(env, account);
+  if (path === "/employee/history/" && request.method === "GET" && account.role === "employee") {
+    return page("История маршрута", `<a class="back" href="/employee/checklist/">К чек-листу</a><div class="page-heading"><h1>История маршрута</h1></div>
+<section class="panel form-panel">${eventList(await eventsFor(env.DB, account.id), true)}</section>`, { account });
+  }
+  if (fileMatch && request.method === "GET") return loadFile(request, env, account, Number(fileMatch[1]));
+  if (routeMatch || taskMatch) {
+    const match = routeMatch || taskMatch;
+    const employee = await employeeFor(env.DB, account, match[1]);
+    if (!employee) return problem("Маршрут недоступен", "Проверьте ссылку и права доступа.", 404, account);
+    if (routeMatch) {
+      if (!match[2] && request.method === "GET") return staffRoute(env, account, employee);
+      if (match[2] === "export" && request.method === "POST") return staffExport(env, account, employee);
+      if (match[2] === "reset" && request.method === "POST") return resetEmployee(env, account, employee, url.origin);
+    }
+    if (taskMatch && taskAllowed(account, Number(match[2]))) {
+      return taskEndpoint(request, env, account, employee, Number(match[2]), match[3]);
+    }
+  }
+  return problem("Нет доступа", "Эта страница недоступна для вашей роли.", 403, account);
+}

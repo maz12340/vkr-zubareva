@@ -82,18 +82,25 @@ ${field("confirmation", "Подтверждение нового пароля", 
 <div><button class="button button-primary">Сохранить и открыть чек-лист</button></div></form>`, { account, layout: "narrow", status });
 }
 
-function staffPage(account, employees) {
+function staffPage(account, employees, filters) {
   const roster = employees.length ? `<div class="table-wrap"><table><thead><tr>
-<th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Логин</th><th scope="col">Доступ</th>
+<th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Логин</th><th scope="col">Комплект</th><th scope="col">Доступ</th>
 </tr></thead><tbody>${employees.map(employee => `<tr>
-<td><strong>${html(employee.full_name)}</strong><small>${html(employee.department)}</small></td>
+<td><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a><small>${html(employee.department)}</small></td>
 <td>${html(routes.labels[employee.route_type])}</td><td><code>${html(employee.username)}</code></td>
+<td><span class="status status-${html(employee.package_status)}">${html(routes.statuses[employee.package_status])}</span></td>
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">Сотрудников ещё нет. Создайте первый маршрут, чтобы выдать доступ.</p>';
-  return page("Кабинет УКО", `<div class="page-heading heading-action"><div>
+  return page("Кабинет УКО", `${staffNavigation()}<div class="page-heading heading-action"><div>
 <p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1><p class="muted">Создавайте маршруты оформления и выдавайте доступ новым сотрудникам.</p></div>
 <a class="button button-primary" href="/staff/new/">Создать сотрудника</a></div>
-<section class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Созданные маршруты</h2></div>${roster}</section>`, { account });
+<section class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Созданные маршруты</h2>
+<form class="filter-form" action="/staff/" method="get">
+<div class="field"><label for="filter_status">Статус комплекта</label><select id="filter_status" name="status">${options({
+  ready: statuses.ready, review: statuses.review, returned: statuses.returned, done: statuses.done,
+}, "Все статусы", filters.status)}</select></div>
+<div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(routes.labels, "Все категории", filters.category)}</select></div>
+<button class="button button-outline">Применить</button></form></div>${roster}</section>`, { account });
 }
 
 function options(values, placeholder, selected) {
@@ -113,6 +120,8 @@ ${field("department", "Кафедра или подразделение", { valu
 ${options(routes.labels, "Выберите категорию", values.routeType)}</select></div>
 <div class="field"><label for="military">Воинский учёт</label><select required name="military" id="military">
 ${options({ yes: "Требуется", no: "Не требуется" }, "Выберите вариант", values.military)}</select></div>
+<div class="field"><label for="due_date">Срок оформления (по необходимости)</label>
+<input type="date" name="due_date" id="due_date" value="${html(values.dueDate)}"></div>
 <div class="actions"><button class="button button-primary">Создать и выдать доступ</button>
 <a class="button button-outline" href="/staff/">Отмена</a></div></form>`, { account, layout: "narrow", status });
 }
@@ -130,25 +139,29 @@ function issuedPage(account, employee, password) {
 <a class="button button-outline" href="/staff/">К списку сотрудников</a></div><p class="copy-feedback" id="copy-feedback" role="status"></p></section>`, { account, layout: "narrow" });
 }
 
-function checklistPage(account, tasks) {
+function checklistPage(account, tasks, locations) {
   const current = tasks.find(task => task.status === "ready");
   const required = tasks.filter(task => task.status !== "skipped");
   const completed = required.filter(task => task.status === "done").length;
+  const finished = required.length > 0 && completed === required.length;
   return page("Мой чек-лист", `<div class="page-heading"><p class="kicker">Кабинет сотрудника</p><h1>Мой чек-лист</h1>
-<p class="muted">${html(account.full_name)} · ${html(account.department)}</p></div>
+<p class="muted">${html(account.full_name)} · ${html(account.department)}</p>
+<p><a href="/employee/history/">История маршрута</a></p></div>
 <div class="checklist-layout"><section class="panel task-panel" aria-labelledby="task-title">
 <div class="panel-heading"><h2 id="task-title">Этапы оформления</h2></div><ol class="task-list">${tasks.map(task => {
     const resources = JSON.parse(task.resources);
     return `<li class="task-row${task === current ? " task-current" : ""}">
 <span class="task-number" aria-hidden="true">${task.position}</span>
-<div class="task-body"><h3>${html(task.title)}</h3>
-${task.status !== "skipped" ? `<p>${html(task.description)}</p>` : ""}
+<div class="task-body"><h3><a href="${taskUrl(account, task.position)}">${html(task.title)}</a></h3>
+${task.status !== "skipped" ? `<p>${html(task.description)}</p><p>${html(ownerLabel(task.position))}${locations[task.position]?.address ? " · " + html(locations[task.position].address) : ""}</p>` : ""}
 ${resources.length ? `<ul class="resource-list" aria-label="Бланки и ссылки">${resources.map(resource => `<li><a href="${html(resource.url)}">${html(resource.label)}</a></li>`).join("")}</ul>` : ""}
 </div><div class="task-status"><span class="status status-${html(task.status)}">${html(routes.statuses[task.status])}</span></div></li>`;
   }).join("")}</ol></section>
 <aside class="panel route-panel" aria-labelledby="progress-title"><h2 id="progress-title">Ваш маршрут</h2>
 <p class="muted">${html(routes.labels[account.route_type])}</p>
 <p class="progress-label"><strong>${completed} из ${required.length}</strong> этапов выполнено</p>
+${finished ? '<p class="status status-done">Оформление завершено</p>' : ""}
+${account.due_date ? `<p class="muted">Срок оформления — ${html(account.due_date.split("-").reverse().join("."))}${!finished && account.due_date < new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" }).format(new Date()) ? " · Просрочено" : ""}</p>` : ""}
 <progress value="${completed}" max="${Math.max(required.length, 1)}" aria-label="Выполненные обязательные этапы"></progress>
 ${current ? `<div class="next-step"><h3>С чего начать</h3><p>${html(current.title)}</p></div>` : ""}</aside></div>`, { account });
 }
@@ -211,11 +224,12 @@ async function startSession(db, account, previousHash) {
 
 function landing(account) {
   if (!account) return "/sign-in/";
-  if (account.role === "hr") return "/staff/";
-  return account.must_change ? "/employee/password/" : "/employee/checklist/";
+  if (account.must_change) return "/employee/password/";
+  if (account.duty) return "/duties/";
+  return account.role === "hr" ? "/staff/" : "/employee/checklist/";
 }
 
-async function readForm(request) {
+async function readForm(request, maxSize = 4096) {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/x-www-form-urlencoded")) return null;
   const reader = request.body?.getReader();
   if (!reader) return null;
@@ -226,7 +240,7 @@ async function readForm(request) {
     const { value, done } = await reader.read();
     if (done) return new URLSearchParams(body + decoder.decode());
     length += value.byteLength;
-    if (length > 4096) {
+    if (length > maxSize) {
       await reader.cancel();
       return null;
     }
@@ -278,10 +292,12 @@ async function issueEmployee(db, account, form, origin) {
     department: (form.get("department") ?? "").trim(),
     routeType: form.get("route_type") ?? "",
     military: form.get("military") ?? "",
+    dueDate: form.get("due_date") ?? "",
   };
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(values.id)
     || !values.fullName || values.fullName.length > 150 || !values.department || values.department.length > 150
-    || !Object.hasOwn(routes.labels, values.routeType) || !["yes", "no"].includes(values.military)) {
+    || !Object.hasOwn(routes.labels, values.routeType) || !["yes", "no"].includes(values.military)
+    || (values.dueDate && !validDay(values.dueDate))) {
     return newEmployeePage(account, values, "Проверьте поля и выберите параметры маршрута.", 400);
   }
   if (await db.prepare("SELECT id FROM accounts WHERE id = ?").bind(values.id).first()) return redirect("/staff/");
@@ -289,12 +305,13 @@ async function issueEmployee(db, account, form, origin) {
   const username = `fu-${values.id.replaceAll("-", "")}`;
   const password = randomHex(12);
   const tasks = routes.tasks[values.routeType];
+  const spec = await savedSpec(db, account.id, values.routeType);
   const statements = [
     db.prepare(`INSERT INTO accounts
-      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at)
-      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?)`)
-      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now()),
-    ...tasks.map(task => db.prepare("INSERT INTO onboarding_tasks VALUES (?, ?, ?, ?, ?, ?)").bind(
+      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec)
+      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec)),
+    ...tasks.map(task => db.prepare("INSERT INTO onboarding_tasks (employee_id, position, title, description, status, resources) VALUES (?, ?, ?, ?, ?, ?)").bind(
       values.id, task.position, task.title, task.description,
       task.code === "military" && values.military === "no" ? "skipped" : task.status,
       JSON.stringify(task.resources),
@@ -323,7 +340,8 @@ async function changePassword(db, account, form) {
     WHERE id = ? AND must_change = 1 AND session_version = ?`)
     .bind(await passwordHash(password), account.id, account.session_version).run();
   if (result.meta.changes !== 1) return redirect("/sign-in/", setCookie("", 0));
-  return redirect("/employee/checklist/", await startSession(db, { ...account, session_version: account.session_version + 1 }, account.token_hash));
+  const updated = { ...account, must_change: 0, session_version: account.session_version + 1 };
+  return redirect(landing(updated), await startSession(db, updated, account.token_hash));
 }
 
 async function handle(request, env) {
@@ -340,6 +358,9 @@ async function handle(request, env) {
       return new Response(contents, { headers: { "Content-Type": type, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" } });
     }
   }
+
+  const workflow = await workflowHandle(request, env, url);
+  if (workflow) return workflow;
 
   const allowed = {
     "/": "GET", "/login/": "GET", "/sign-in/": "GET POST", "/sign-out/": "POST",
@@ -372,22 +393,30 @@ async function handle(request, env) {
   }
   if (!account) return redirect("/sign-in/");
 
-  const requiredRole = path.startsWith("/staff/") ? "hr" : "employee";
-  if (account.role !== requiredRole) return problem("Нет доступа", "Эта страница недоступна для вашей роли.", 403, account);
-  if (path === "/staff/") {
-    const { results } = await env.DB.prepare(`SELECT full_name, department, route_type, username, must_change
-      FROM accounts WHERE issued_by = ? ORDER BY created_at DESC LIMIT 200`).bind(account.id).all();
-    return staffPage(account, results);
-  }
-  if (path === "/staff/new/") return form ? issueEmployee(env.DB, account, form, url.origin) : newEmployeePage(account);
   if (path === "/employee/password/") {
-    if (!account.must_change) return redirect("/employee/checklist/");
+    if (!account.must_change) return redirect(landing(account));
     return form ? changePassword(env.DB, account, form) : passwordPage(account);
   }
+  const appropriate = path.startsWith("/staff/") ? staffOnly(account) : account.role === "employee";
+  if (!appropriate) return problem("Нет доступа", "Эта страница недоступна для вашей роли.", 403, account);
   if (account.must_change) return redirect("/employee/password/");
-  const { results } = await env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position")
-    .bind(account.id).all();
-  return checklistPage(account, results);
+  if (path === "/staff/") {
+    const requestedStatus = url.searchParams.get("status");
+    const requestedCategory = url.searchParams.get("category");
+    const status = ["ready", "review", "returned", "done"].includes(requestedStatus) ? requestedStatus : "";
+    const category = Object.hasOwn(routes.labels, requestedCategory) ? requestedCategory : "";
+    const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.username, a.must_change, t.status AS package_status
+      FROM accounts a JOIN onboarding_tasks t ON t.employee_id = a.id AND t.position = 1
+      WHERE a.issued_by = ? AND a.role = 'employee' AND (? = '' OR t.status = ?) AND (? = '' OR a.route_type = ?)
+      ORDER BY CASE t.status WHEN 'review' THEN 0 WHEN 'returned' THEN 1 ELSE 2 END, a.created_at DESC LIMIT 200`).bind(account.id, status, status, category, category).all();
+    return staffPage(account, results, { status, category });
+  }
+  if (path === "/staff/new/") return form ? issueEmployee(env.DB, account, form, url.origin) : newEmployeePage(account);
+  const [{ results }, locations] = await Promise.all([
+    env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(account.id).all(),
+    directoryFor(env.DB, account.issued_by),
+  ]);
+  return checklistPage(account, results, locations);
 }
 
 export default {

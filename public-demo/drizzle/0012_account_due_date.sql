@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN due_date TEXT NOT NULL DEFAULT '';
