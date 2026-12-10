@@ -251,6 +251,11 @@ for (const path of ["/demo/role/", "/demo/start/", "/demo/restart/"]) {
 }
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).status, 403);
 const demoTask = /href="(\/workflow\/[a-f0-9-]+\/1\/)"/.exec(employeePage.text)[1];
+for (const position of [2, 4, 5, 6, 7, 11]) {
+  const page = await visitor.request(demoTask.replace(/1\/$/, `${position}/`));
+  assert.equal(page.status, 200);
+  assert.match(page.text, /href="https:\/\/www\.fa\.ru\/employee\/applying\/guide\/">Адреса и контакты/);
+}
 assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).status, 404);
 for (const slot of [0, 1, 3]) {
   assert.equal((await visitor.request(demoTask + "upload/", "POST", fileForm(slot, `demo-upload-${slot}.pdf`))).to, demoTask);
