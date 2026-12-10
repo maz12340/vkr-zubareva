@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN start_date TEXT NOT NULL DEFAULT '';

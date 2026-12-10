@@ -28,10 +28,10 @@ function page(title, content, { account, layout = "", status = 200, headers = {}
   const signOut = account ? '<form method="post" action="/sign-out/"><button class="button button-outline">Выйти</button></form>' : "";
   return new Response(`<!doctype html><html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${html(title)} · Онбординг ППС</title><link rel="stylesheet" href="/static/intake/app.css"><script defer src="/static/intake/app.js"></script>
+<title>${html(title)} · Онбординг сотрудника</title><link rel="stylesheet" href="/static/intake/app.css"><script defer src="/static/intake/app.js"></script>
 </head><body><a class="skip" href="#main">Перейти к содержимому</a>
 <header class="topbar"><div class="topbar-inner">
-<a class="brand" href="/sign-in/"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг ППС</strong><small>Финансовый университет</small></span></a>
+<a class="brand" href="${account ? html(landing(account)) : "/demo/"}"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг сотрудника</strong><small>Финансовый университет</small></span></a>
 ${signOut}</div></header>
 <main id="main" class="container ${layout}">${account?.demo_access && layout !== "login-layout" ? demoBanner(account) : ""}${content}</main></body></html>`, {
     status,
@@ -121,8 +121,9 @@ ${field("department", "Кафедра или подразделение", { valu
 ${options(account.category_labels ?? routes.labels, "Выберите категорию", values.routeType)}</select></div>
 <div class="field"><label for="military">Воинский учёт</label><select required name="military" id="military">
 ${options({ yes: "Требуется", no: "Не требуется" }, "Выберите вариант", values.military)}</select></div>
+<div class="date-fields"><div class="field"><label for="start_date">Первый рабочий день</label><input type="date" name="start_date" id="start_date" value="${html(values.startDate)}"></div>
 <div class="field"><label for="due_date">Срок оформления (по необходимости)</label>
-<input type="date" name="due_date" id="due_date" value="${html(values.dueDate)}"></div>
+<input type="date" name="due_date" id="due_date" value="${html(values.dueDate)}"></div></div>
 <div class="actions"><button class="button button-primary">Создать и выдать доступ</button>
 <a class="button button-outline" href="/staff/">Отмена</a></div></form>`, { account, layout: "narrow", status });
 }
@@ -138,33 +139,6 @@ function issuedPage(account, employee, password) {
 <div><dt>Временный пароль</dt><dd><code id="issued-password">${html(password)}</code></dd></div></dl>
 <div class="actions"><button class="button button-primary" id="copy-credentials" type="button" hidden>Скопировать данные</button>
 <a class="button button-outline" href="/staff/">К списку сотрудников</a></div><p class="copy-feedback" id="copy-feedback" role="status"></p></section>`, { account, layout: "narrow" });
-}
-
-function checklistPage(account, tasks, locations) {
-  const current = tasks.find(task => task.status === "ready");
-  const required = tasks.filter(task => task.status !== "skipped");
-  const completed = required.filter(task => task.status === "done").length;
-  const finished = required.length > 0 && completed === required.length;
-  return page("Мой чек-лист", `<div class="page-heading"><p class="kicker">Кабинет сотрудника</p><h1>Мой чек-лист</h1>
-<p class="muted">${html(account.full_name)} · ${html(account.department)}</p>
-<p><a href="/employee/history/">История маршрута</a></p></div>
-<div class="checklist-layout"><section class="panel task-panel" aria-labelledby="task-title">
-<div class="panel-heading"><h2 id="task-title">Этапы оформления</h2></div><ol class="task-list">${tasks.map(task => {
-    const resources = JSON.parse(task.resources);
-    return `<li class="task-row${task === current ? " task-current" : ""}">
-<span class="task-number" aria-hidden="true">${task.position}</span>
-<div class="task-body"><h3><a href="${taskUrl(account, task.position)}">${html(task.title)}</a></h3>
-${task.status !== "skipped" ? `<p>${html(task.description)}</p><p>${html(ownerLabel(task.position))}${locations[task.position]?.address ? " · " + html(locations[task.position].address) : ""}</p>` : ""}
-${resources.length ? `<ul class="resource-list" aria-label="Бланки и ссылки">${resources.map(resource => `<li><a href="${html(resource.url)}">${html(resource.label)}</a></li>`).join("")}</ul>` : ""}
-</div><div class="task-status"><span class="status status-${html(task.status)}">${html(routes.statuses[task.status])}</span></div></li>`;
-  }).join("")}</ol></section>
-<aside class="panel route-panel" aria-labelledby="progress-title"><h2 id="progress-title">Ваш маршрут</h2>
-<p class="muted">${html((account.category_labels ?? routes.labels)[account.route_type])}</p>
-<p class="progress-label"><strong>${completed} из ${required.length}</strong> этапов выполнено</p>
-${finished ? '<p class="status status-done">Оформление завершено</p>' : ""}
-${account.due_date ? `<p class="muted">Срок оформления — ${html(account.due_date.split("-").reverse().join("."))}${!finished && account.due_date < new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" }).format(new Date()) ? " · Просрочено" : ""}</p>` : ""}
-<progress value="${completed}" max="${Math.max(required.length, 1)}" aria-label="Выполненные обязательные этапы"></progress>
-${current ? `<div class="next-step"><h3>С чего начать</h3><p>${html(current.title)}</p></div>` : ""}</aside></div>`, { account });
 }
 
 function hex(bytes) {
@@ -301,11 +275,12 @@ async function issueEmployee(db, account, form, origin) {
     routeType: form.get("route_type") ?? "",
     military: form.get("military") ?? "",
     dueDate: form.get("due_date") ?? "",
+    startDate: form.get("start_date") ?? "",
   };
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(values.id)
     || !values.fullName || values.fullName.length > 150 || !values.department || values.department.length > 150
     || !Object.hasOwn(routes.labels, values.routeType) || !["yes", "no"].includes(values.military)
-    || (values.dueDate && !validDay(values.dueDate))) {
+    || [values.dueDate, values.startDate].some(date => date && !validDay(date))) {
     return newEmployeePage(account, values, "Проверьте поля и выберите параметры маршрута.", 400);
   }
   if (await db.prepare("SELECT id FROM accounts WHERE id = ?").bind(values.id).first()) return redirect("/staff/");
@@ -316,9 +291,9 @@ async function issueEmployee(db, account, form, origin) {
   const spec = await savedSpec(db, account.id, values.routeType);
   const statements = [
     db.prepare(`INSERT INTO accounts
-      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec)
-      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec)),
+      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec, start_date)
+      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec), values.startDate),
     ...tasks.map(task => db.prepare("INSERT INTO onboarding_tasks (employee_id, position, title, description, status, resources) VALUES (?, ?, ?, ?, ?, ?)").bind(
       values.id, task.position, task.title, task.description,
       task.code === "military" && values.military === "no" ? "skipped" : task.status,
@@ -375,7 +350,7 @@ async function handle(request, env) {
   const allowed = {
     "/": "GET", "/login/": "GET", "/sign-in/": "GET POST", "/sign-out/": "POST",
     "/staff/": "GET", "/staff/new/": "GET POST",
-    "/employee/checklist/": "GET", "/employee/password/": "GET POST",
+    "/employee/checklist/": "GET", "/employee/welcome/": "GET", "/employee/password/": "GET POST",
   };
   if (!Object.hasOwn(allowed, path)) return problem("Страница не найдена", "Откройте страницу входа, чтобы продолжить.", 404);
   if (!allowed[path].split(" ").includes(request.method)) {
@@ -429,6 +404,7 @@ async function handle(request, env) {
     env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(account.id).all(),
     directoryFor(env.DB, account.issued_by),
   ]);
+  if (path === "/employee/welcome/") return employeeWelcome(account, results, locations);
   return checklistPage({ ...account, category_labels: await categoryLabels(env.DB, account.issued_by) }, results, locations);
 }
 

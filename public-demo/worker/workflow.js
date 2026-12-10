@@ -148,7 +148,7 @@ function waitingReason(position) {
   return "Этап откроется после согласования комплекта документов кадровиком.";
 }
 
-function taskPage(user, employee, task, files, events, location, message, status = 200) {
+function taskPage(user, employee, task, files, events, location, routeTasks, message, status = 200) {
   const spec = documentSpec(employee, task.position);
   const url = taskUrl(employee, task.position);
   const correction = task.status === "returned" ? events.find(event => event.action === "return") : null;
@@ -187,8 +187,11 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
     && (user.duty || [8, 9].includes(task.position))
     ? `<section class="panel form-panel">${buttonForm(url + "complete/", "Подтвердить выполнение", task.revision,
       '<div class="field"><label for="completed_on">Дата выполнения (по необходимости)</label><input id="completed_on" name="completed_on" type="date"></div>')}</section>` : "";
+  const phases = isEmployee ? employeePhases(employee.route_type, routeTasks) : [];
+  const activePhase = phases.find(phase => phase.positions.includes(task.position))?.id;
+  const progressNav = isEmployee ? phaseNavigation(phases, activePhase, "/employee/checklist/") : "";
   const backlink = isEmployee ? "/employee/checklist/" : user.duty ? "/duties/" : `/staff/route/${employee.id}/`;
-  return page(task.title, `<a class="back" href="${backlink}">${isEmployee ? "К чек-листу" : user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>
+  return page(task.title, `${progressNav}<a class="back" href="${backlink}">${isEmployee ? "К чек-листу" : user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
 ${task.status === "waiting" ? `<p class="muted">${html(waitingReason(task.position))}</p>` : ""}</div>
@@ -347,11 +350,13 @@ async function taskEndpoint(request, env, account, employee, position, action) {
   }
   const url = taskUrl(employee, position);
   const show = async (reason, status) => {
-    const [files, events, locations] = await Promise.all([
+    const [files, events, locations, routeTasks] = await Promise.all([
       filesFor(env.DB, employee.id, position), eventsFor(env.DB, employee.id, position),
       directoryFor(env.DB, employee.issued_by),
+      account.role === "employee" ? Promise.resolve(env.DB.prepare("SELECT position, status FROM onboarding_tasks WHERE employee_id = ?")
+        .bind(employee.id).all()).then(result => result.results) : [],
     ]);
-    return taskPage(account, employee, task, files, events, locations[position], reason, status);
+    return taskPage(account, employee, task, files, events, locations[position], routeTasks, reason, status);
   };
   if (request.method === "GET" && !action) return show();
   if (request.method !== "POST" || !action) return problem("Действие недоступно", "Вернитесь в карточку этапа.", 405, account);
@@ -429,10 +434,13 @@ async function staffRoute(env, account, employee) {
   const completed = tasks.length > 0 && tasks.every(task => finalStatus(task.status));
   return page("Маршрут сотрудника", `${staffNavigation(account)}<div class="page-heading"><p class="kicker">Кабинет УКО</p>
 <h1>${html(employee.full_name)}</h1><p class="muted">${html(employee.department)} · ${html(employee.username)}</p>
-<p><strong>${completed ? "Оформление завершено" : "Оформление продолжается"}</strong>${employee.due_date ? ` · Срок ${html(employee.due_date.split("-").reverse().join("."))}` : ""}</p></div>
+<p><strong>${completed ? "Оформление завершено" : "Оформление продолжается"}</strong>${employee.start_date ? ` · Первый рабочий день ${html(businessDay(employee.start_date))}` : ""}${employee.due_date ? ` · Срок ${html(employee.due_date.split("-").reverse().join("."))}` : ""}</p></div>
 <div class="stack"><section class="panel form-panel"><h2>Этапы оформления</h2><ul class="staff-tasks">${tasks.map(task => `
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
+${buttonForm(`/staff/route/${employee.id}/schedule/`, "Сохранить даты", undefined,
+`<div class="date-fields"><div class="field"><label for="schedule-start">Первый рабочий день</label><input id="schedule-start" type="date" name="start_date" value="${html(employee.start_date)}"></div>
+<div class="field"><label for="schedule-due">Срок оформления</label><input id="schedule-due" type="date" name="due_date" value="${html(employee.due_date)}"></div></div>`, true)}
 ${tasks[0]?.status === "done" ? buttonForm(`/staff/route/${employee.id}/export/`, "Скачать демонстрационную выгрузку для 1С", undefined, "", true) : '<p class="muted">Выгрузка станет доступна после согласования комплекта.</p>'}
 <details><summary>Выдать новый временный пароль</summary><p class="muted">Текущий пароль и активные сеансы сотрудника будут сброшены.</p>
 ${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}</details></section>
@@ -602,7 +610,7 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
-  const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset)\/)?$/.exec(path);
+  const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule)\/)?$/.exec(path);
   const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|demo-fill)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
@@ -623,7 +631,7 @@ async function workflowHandle(request, env, url) {
   if (path === "/staff/templates/") return templatesPage(request, env, account, url);
   if (path === "/duties/" && request.method === "GET" && Object.hasOwn(staffDuties, account.duty)) return dutyPage(env, account);
   if (path === "/employee/history/" && request.method === "GET" && account.role === "employee") {
-    return page("История маршрута", `<a class="back" href="/employee/checklist/">К чек-листу</a><div class="page-heading"><h1>История маршрута</h1></div>
+    return page("История маршрута", `${employeeNavigation("/employee/history/")}<a class="back" href="/employee/checklist/">К чек-листу</a><div class="page-heading"><h1>История маршрута</h1></div>
 <section class="panel form-panel">${eventList(await eventsFor(env.DB, account.id), true)}</section>`, { account });
   }
   if (fileMatch && request.method === "GET") return loadFile(request, env, account, Number(fileMatch[1]));
@@ -635,6 +643,17 @@ async function workflowHandle(request, env, url) {
       if (!match[2] && request.method === "GET") return staffRoute(env, account, employee);
       if (match[2] === "export" && request.method === "POST") return staffExport(env, account, employee);
       if (match[2] === "reset" && request.method === "POST") return resetEmployee(env, account, employee, url.origin);
+      if (match[2] === "schedule" && request.method === "POST") {
+        const dates = await readForm(request);
+        const start = dates?.get("start_date") ?? "";
+        const due = dates?.get("due_date") ?? "";
+        if (!dates || [start, due].some(date => date && !validDay(date))) {
+          return problem("Проверьте даты", "Укажите даты в карточке сотрудника.", 400, account);
+        }
+        await env.DB.prepare("UPDATE accounts SET start_date = ?, due_date = ? WHERE id = ? AND issued_by = ?")
+          .bind(start, due, employee.id, account.id).run();
+        return redirect(`/staff/route/${employee.id}/`);
+      }
     }
     if (taskMatch && taskAllowed(account, Number(match[2]))) {
       return taskEndpoint(request, env, account, employee, Number(match[2]), match[3]);
