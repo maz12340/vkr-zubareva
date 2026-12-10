@@ -1243,7 +1243,7 @@ function taskPage(user, employee, task, files, events, location, routeTasks, mes
     const slot = String(index);
     const versions = files.filter(file => file.slot === slot);
     const latest = versions[0];
-    const correctionRequired = requiredRepairs.has(slot) && (latest?.id ?? null) === requiredRepairs.get(slot);
+    const correctionRequired = requiredRepairs.has(slot) && (!latest || latest.id === requiredRepairs.get(slot));
     return `<section class="file-slot"><h3>${html(item.label)}</h3>
 <p class="muted">${item.required ? "Обязательно" : "По необходимости"}${item.url ? ` · <a href="${html(item.url)}">Бланк или инструкция</a>` : ""}</p>
 ${correctionRequired ? '<p class="errorlist">Нужна новая версия файла.</p>' : ""}
@@ -1255,9 +1255,7 @@ ${canUpload ? `<form method="post" enctype="multipart/form-data" action="${url}u
 <button class="button button-outline">${latest ? "Заменить файл" : "Загрузить"}</button></form>` : ""}</section>`;
   }).join("");
   const missing = spec.some((item, index) => item.required && !files.some(file => file.slot === String(index)));
-  const unrepaired = [...requiredRepairs].some(([slot, version]) => (files.find(file => file.slot === slot)?.id ?? null) === version);
-  const demoFill = user.demo_access && task.position === 1 && canUpload && (missing || unrepaired)
-    ? buttonForm(url + "demo-fill/", correction ? "Подставить исправленные учебные файлы" : "Подставить учебные документы", undefined, "", true) : "";
+  const unrepaired = [...requiredRepairs].some(([slot, version]) => (files.find(file => file.slot === slot)?.id ?? null) === version || !files.some(file => file.slot === slot));
   const submit = task.position === 1 && canUpload && !missing && !unrepaired
     ? buttonForm(url + "submit/", "Отправить комплект на проверку", task.revision)
     : task.position === 1 && canUpload ? '<p class="muted">Отправка станет доступна, когда загружены обязательные файлы и исправлены отмеченные позиции.</p>' : "";
@@ -1283,7 +1281,7 @@ ${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Э
   : `<p>${html(task.description)}</p>${locationInfo(task.position, location)}`}
 ${task.position > 1 ? taskLinks(task) : ""}
 ${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть учебное направление</a></p>' : ""}</section>
-${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${demoFill}${documents}${submit}</section>` : ""}
+${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${documents}${submit}</section>` : ""}
 ${review}${confirm}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
   : `<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section>`}</div>${wizard?.footer ?? ""}`,
   { account: user, status, layout: wizard ? "wizard-layout" : "" });
@@ -1393,23 +1391,6 @@ async function persistFile(env, employee, task, slot, title, type, bytes) {
   return false;
 }
 
-async function fillDemoFiles(env, employee, task) {
-  const [files, events] = await Promise.all([filesFor(env.DB, employee.id, task.position), eventsFor(env.DB, employee.id, task.position)]);
-  const lastReturn = task.status === "returned" && events.find(event => event.action === "return");
-  const targeted = new Map(JSON.parse(lastReturn?.corrections ?? "[]").map(item => [item.slot, item.version]));
-  for (const [index, document] of documentSpec(employee, task.position).entries()) {
-    const slot = String(index);
-    const latest = files.find(file => file.slot === slot)?.id ?? null;
-    const needsCorrection = targeted.has(slot) && latest === targeted.get(slot);
-    if ((!latest && document.required) || needsCorrection) {
-      const prefix = needsCorrection ? "Исправленный-учебный-файл" : "Учебный-файл";
-      const stored = await persistFile(env, employee, task, slot, `${prefix}-${index + 1}.pdf`, "application/pdf", fixturePdf(index));
-      if (!stored) return false;
-    }
-  }
-  return true;
-}
-
 async function loadFile(request, env, account, id) {
   const found = await env.DB.prepare("SELECT * FROM file_versions WHERE id = ?").bind(id).first();
   const employee = found && await employeeFor(env.DB, account, found.employee_id);
@@ -1458,12 +1439,6 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     return employeeRole ? moveEmployeeStep(env.DB, account, task, request)
       : problem("Нет доступа", "Пошаговое прохождение доступно в кабинете сотрудника.", 403, account);
   }
-  if (action === "demo-fill") {
-    if (!employeeRole || !account.demo_access || position !== 1 || !canEdit(task.status)) {
-      return problem("Действие недоступно", "Учебные файлы доступны в демонстрации.", 403, account);
-    }
-    return await fillDemoFiles(env, employee, task) ? redirect(url) : show("Статус этапа изменился.", 409);
-  }
   if (action === "upload") {
     if (!employeeRole || !canEdit(task.status) || !hasUploads(position)) {
       return problem("Загрузка недоступна", "Проверьте статус этапа.", 403, account);
@@ -1484,11 +1459,17 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     const latest = slot => files.find(file => file.slot === slot)?.id ?? null;
     const returned = task.status === "returned" && events.find(event => event.action === "return");
     if (documentSpec(employee, position).some((item, index) => item.required && !latest(String(index)))
-      || (returned && JSON.parse(returned.corrections).some(item => latest(item.slot) === item.version))) {
+      || (returned && JSON.parse(returned.corrections).some(item => !latest(item.slot) || latest(item.slot) === item.version))) {
       return show("Загрузите обязательные файлы и замените документы, отмеченные кадровиком.", 400);
     }
     status = "review";
   } else if (position === 1 && staffOnly(account) && task.status === "review" && ["approve", "return"].includes(action)) {
+    if (action === "approve") {
+      const files = await filesFor(env.DB, employee.id, position);
+      if (documentSpec(employee, position).some((item, index) => item.required && !files.some(file => file.slot === String(index)))) {
+        return show("В комплекте отсутствует обязательный файл. Верните комплект на исправление.", 409);
+      }
+    }
     status = action === "approve" ? "done" : "returned";
     if (action === "return") {
       comment = (form.get("comment") ?? "").trim();
@@ -1716,7 +1697,7 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
   const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule|sex)\/)?$/.exec(path);
-  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|demo-fill|navigate)\/)?$/.exec(path);
+  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|navigate)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
   const basic = [...setup, "/demo-admin/", "/duties/", "/employee/history/", "/employee/steps/"].includes(path);
@@ -2026,7 +2007,7 @@ async function prepareDemoProfiles(env, workspace) {
       UNION ALL SELECT employee_id FROM file_versions WHERE employee_id=? LIMIT 1`).bind(id, id).first());
     if (untouched) {
       const task = await taskFor(db, id, 1);
-      if (task.status === "ready" && await fillDemoFiles(env, employee, task)) {
+      if (task.status === "ready") {
         await changeTask(db, employee, employee, await taskFor(db, id, 1), "submit", "review");
         await changeTask(db, hr, employee, await taskFor(db, id, 1), "approve", "done");
         for (const step of preset) {
@@ -2076,7 +2057,7 @@ ${buttonForm("/demo/restart/", "Открыть новый сценарий", und
 ${workspace.preset_version === 0 ? `<p class="muted">В браузере сохранён предыдущий набор. Нажмите «Открыть новый сценарий», чтобы загрузить семь актуальных маршрутов.</p><details class="demo-reset"><summary>Карточки предыдущего набора</summary>` : ""}<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div>${workspace.preset_version === 0 ? "</details>" : ""}</section>
 <div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как сотрудник получает доступ</h2>
 <p>После подтверждения кандидатуры, до официального трудоустройства, ответственный кадровик УКО создаёт карточку в пределах назначенных категорий. Система формирует маршрут и данные для входа. Кадровик передаёт ссылку, логин и временный пароль; сотрудник меняет пароль при первом входе и начинает оформление. Самостоятельная регистрация не предусмотрена.</p><h3>Как пройти сценарий</h3>
-<ol><li>Открой маршрут с 0% и выбери «Подставить учебные документы» и отправь комплект.</li>
+<ol><li>Открой маршрут с 0% и загрузи файлы по списку и отправь комплект.</li>
 <li>Выйди из кабинета сотрудника. Войди с логином masha и паролем 1234, открой кабинет УКО и согласуй комплект или верни его с комментарием.</li>
 <li>Переключайся между подразделениями и закрывай доступные задачи. В кабинете УКО отметь результаты воинского учёта и медосмотра, договор и приказ.</li></ol></section>
 <section class="panel form-panel"><h2>Действия команды</h2><p class="muted">В кабинете УКО создают карточки и проверяют комплекты всех категорий. У остальных подразделений свои задачи.</p>
@@ -2145,26 +2126,6 @@ async function demoHandle(request, env, url) {
   const requestedScreen = form.get("screen");
   const destination = target.role === "employee" && Object.hasOwn(screen, requestedScreen) ? screen[requestedScreen] : landing(target);
   return demoRedirect(destination, await startSession(env.DB, target, old ? await digest(old) : null));
-}
-
-function fixturePdf(slot) {
-  const text = `BT /F1 18 Tf 48 770 Td (Onboarding demonstration - document ${slot + 1}) Tj ET\n`;
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Length ${text.length} >>\nstream\n${text}endstream`,
-  ];
-  let pdf = "%PDF-1.4\n";
-  const xref = objects.map((object, index) => {
-    const offset = pdf.length;
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-    return String(offset).padStart(10, "0") + " 00000 n \n";
-  });
-  const start = pdf.length;
-  pdf += `xref\n0 6\n0000000000 65535 f \n${xref.join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
-  return encoder.encode(pdf);
 }
 
 const preparation = { id: "preparation", title: "До первого дня", positions: [1] };
@@ -2776,6 +2737,22 @@ function openBrowserDatabase(SQL, snapshot) {
     }
     database.run(`PRAGMA user_version = ${migrations.length}`);
     database.run("CREATE TABLE IF NOT EXISTS browser_files (key TEXT PRIMARY KEY, content BLOB NOT NULL)");
+    const cleanupApplied = database.exec("SELECT 1 FROM sqlite_master WHERE name = 'browser_removed_fixture_pdfs'");
+    if (!cleanupApplied.length) {
+      database.run(`BEGIN;
+        CREATE TEMP TABLE old_fixture_keys AS
+          SELECT f.object_key FROM file_versions f JOIN browser_files b ON b.key = f.object_key
+          WHERE f.content_type = 'application/pdf'
+            AND (f.original_name GLOB 'Учебный-файл-[0-9].pdf'
+              OR f.original_name GLOB 'Исправленный-учебный-файл-[0-9].pdf')
+            AND instr(b.content, CAST('Onboarding demonstration - document ' AS BLOB)) > 0;
+        DELETE FROM browser_files WHERE key IN (SELECT object_key FROM old_fixture_keys);
+        DELETE FROM file_versions WHERE object_key IN (SELECT object_key FROM old_fixture_keys);
+        DROP TABLE old_fixture_keys;
+        CREATE TABLE browser_removed_fixture_pdfs (applied INTEGER);
+        COMMIT;`);
+      database.saveAfterCleanup = true;
+    }
     return database;
   } catch (error) {
     database.close();
@@ -2784,7 +2761,7 @@ function openBrowserDatabase(SQL, snapshot) {
 }
 
 function browserBindings(database) {
-  let dirty = false;
+  let dirty = Boolean(database.saveAfterCleanup);
 
   function prepare(sql, params = []) {
     const query = one => {
