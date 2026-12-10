@@ -148,6 +148,41 @@
       "when": 1796774400020,
       "tag": "0020_wizard_position",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796774400021,
+      "tag": "0021_inbox_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796774400022,
+      "tag": "0022_engagement_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796774400023,
+      "tag": "0023_visit_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796774400024,
+      "tag": "0024_department_meetings",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796774400025,
+      "tag": "0025_meeting_responses",
+      "breakpoints": true
     }
   ]
 }

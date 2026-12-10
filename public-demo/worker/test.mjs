@@ -305,3 +305,45 @@ const afterSafety = (await visitor.request(researchSafety + "navigate/", "POST",
 assert.match(afterSafety, /\/8\/$/);
 assert.equal((await visitor.request(researchStart.replace(/1\/$/, "12/") + "navigate/", "POST", { direction: "next" })).to, "/employee/checklist/");
 console.log("Step-by-step navigation, saved cursor, optional stage skipping and role restrictions passed.");
+
+const analyticsView = await hr.request("/staff/analytics/");
+assert.equal(analyticsView.status, 200);
+assert.match(analyticsView.text, /Аналитика оформления/);
+assert.match(analyticsView.text, /11 из 11 обязательных этапов выполнено/);
+assert.match((await hr.request("/staff/analytics/export/")).headers.get("Content-Type"), /text\/csv/);
+assert.equal((await employee.request("/staff/analytics/")).status, 403);
+assert.match((await employee.request("/employee/resources/")).text, /Бланки и контакты/);
+assert.match((await employee.request("/employee/referral/")).text, /Учебный образец/);
+assert.match((await employee.request("/inbox/")).text, /Согласовано/);
+assert.equal((await employee.request("/inbox/", "POST", {})).to, "/inbox/");
+assert.doesNotMatch((await employee.request("/inbox/")).text, />Новое<\/span>/);
+
+assert.equal((await hr.request("/visits/publish/", "POST", { starts_at: "2030-05-01T11:00", location: "Учебный корпус, кабинет 42" })).to, "/visits/");
+const visitListing = await employee.request("/visits/");
+assert.match(visitListing.text, /Учебный корпус/);
+const slot = /name="slot" value="([^"]+)"/.exec(visitListing.text)[1];
+assert.equal((await employee.request("/visits/book/", "POST", { slot, pass: "yes" })).to, "/visits/");
+const passGuard = await createDuty("guard", 58);
+assert.equal((await hr.request("/visits/accept/", "POST", { slot })).to, "/visits/");
+assert.match((await employee.request("/inbox/")).text, /УКО подтвердило время визита/);
+assert.match((await passGuard.request("/inbox/")).text, /Новая заявка на разовый пропуск/);
+assert.equal((await passGuard.request("/visits/pass/", "POST", { slot })).to, "/visits/");
+assert.match((await employee.request("/visits/")).text, /Разовый пропуск|Пропуск в УКО оформлен/);
+assert.match((await employee.request("/inbox/")).text, /Разовый пропуск для визита оформлен/);
+
+await getRole(visitor, "department", "/department/");
+const departmentView = await visitor.request("/department/");
+assert.match(departmentView.text, /Анна Волкова/);
+assert.doesNotMatch(departmentView.text, /Павел Морозов/);
+assert.equal((await visitor.request("/department/publish/", "POST", {
+  starts_at: "2030-05-02T13:00", title: "Встреча учебной кафедры", agenda: "План работы", meeting_url: "https://example.com/meeting",
+})).to, "/department/");
+await getRole(visitor, "researcher", "/employee/checklist/");
+assert.doesNotMatch((await visitor.request("/department/")).text, /Встреча учебной кафедры/);
+await getRole(visitor, "employee", "/employee/checklist/");
+assert.match((await visitor.request("/inbox/")).text, /Назначена онлайн-встреча/);
+const meetings = await visitor.request("/department/");
+const meeting = /name="meeting" value="([^"]+)"/.exec(meetings.text)[1];
+assert.equal((await visitor.request("/department/respond/", "POST", { meeting, response: "yes" })).to, "/department/");
+assert.match((await visitor.request("/department/")).text, /Участие подтверждено/);
+console.log("Analytics, CSV, scoped notices, referral, visit and pass, department meeting and RSVP passed.");

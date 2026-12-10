@@ -11,13 +11,21 @@ const staffDuties = {
   payroll: ["Бухгалтерия", 12],
 };
 const owners = Object.fromEntries(Object.values(staffDuties).map(([label, position]) => [position, label]));
+const ukoContact = "+7 (499) 943-93-52 (УКО)";
 const defaultDirectory = {
+  1: { contact: ukoContact, instructions: "Часы, адрес и кабинет указываются при подтверждении визита." },
   3: {
     address: "Москва, ул. Зюзинская, 3",
     hours: "Понедельник — пятница, 10:00–17:30",
     contact: "+7 926 546-08-75 · ООО «ЛЕКАРЬ-2006», клиника «Индивита»",
     instructions: "Уточните порядок приёма в клинике и пройдите предварительный медосмотр.",
   },
+  4: { address: "Москва, Ленинградский проспект, д. 49/2, кабинет 1", hours: "Пн–чт 10:00–11:30 и 13:00–17:30, пт 10:00–11:30 и 13:00–16:15" },
+  5: { address: "Москва, Ленинградский проспект, д. 49/2, кабинет 136", hours: "Пн–пт 10:00–12:00 и 15:00–16:00", contact: ukoContact },
+  6: { address: "Москва, Ленинградский проспект, д. 49/2, кабинет 3, 1-й этаж", hours: "Пн–чт 10:00–11:00 и 15:00–17:00, пт 10:00–11:00 и 15:00–16:00" },
+  7: { contact: ukoContact, instructions: "Адрес, кабинет и часы сообщает УКО при выдаче контрольного листа." },
+  8: { contact: ukoContact, instructions: "Место и время оформления уточняются при записи в УКО." },
+  9: { contact: ukoContact, instructions: "Место и время оформления уточняются при записи в УКО." },
 };
 const statuses = routes.statuses;
 const canEdit = status => ["ready", "returned"].includes(status);
@@ -26,7 +34,8 @@ const hasUploads = position => [1, 2, 4, 5, 6, 7, 8, 9].includes(position);
 const staffOnly = user => user.role === "hr" && !user.duty;
 const canConfigure = user => staffOnly(user) || user.duty === "admin";
 const settingsOwner = user => user.duty ? user.issued_by : user.id;
-const allDuties = { ...staffDuties, admin: ["Администратор справочников", 0] };
+const departmentDuty = ["Кафедра", 0];
+const allDuties = { ...staffDuties, department: departmentDuty, admin: ["Администратор справочников", 0] };
 const ownerLabel = position => owners[position] ?? "Управление кадрового обеспечения";
 const officialInstructions = "https://www.fa.ru/employee/applying/npr/";
 
@@ -196,7 +205,8 @@ ${task.status === "waiting" ? `<p class="muted">${html(waitingReason(task.positi
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
 <div class="stack"><section class="panel form-panel"><h2>Инструкция</h2><p>${html(task.description)}</p>
 ${locationInfo(task.position, location)}
-${task.position > 1 ? taskLinks(task) : ""}</section>
+${task.position > 1 ? taskLinks(task) : ""}
+${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть учебное направление</a></p>' : ""}</section>
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${demoFill}${documents}${submit}</section>` : ""}
 ${review}${confirm}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
   : `<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section>`}</div>${wizard?.footer ?? ""}`,
@@ -492,22 +502,25 @@ ${results.length ? `<ul class="staff-tasks">${results.map(task => `<li><a href="
 async function dutyManagement(request, env, account, origin) {
   const db = env.DB;
   const owner = settingsOwner(account);
-  const availableRoles = staffOnly(account) ? allDuties : staffDuties;
+  const availableRoles = staffOnly(account) ? allDuties : { ...staffDuties, department: departmentDuty };
   let message = "";
   if (request.method === "POST") {
     const data = await readForm(request);
     const duty = data?.get("duty");
     const id = data?.get("submission_id");
     const name = (data?.get("full_name") ?? "").trim();
-    if (!Object.hasOwn(availableRoles, duty ?? "") || !name || name.length > 150 || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id ?? "")) {
-      message = "Укажите имя и выберите подразделение.";
+    const scope = (data?.get("department_scope") ?? "").trim();
+    const permittedDepartment = duty !== "department" || (scope && await db.prepare(
+      "SELECT id FROM accounts WHERE issued_by=? AND role='employee' AND department=? LIMIT 1").bind(owner, scope).first());
+    if (!Object.hasOwn(availableRoles, duty ?? "") || !permittedDepartment || !name || name.length > 150 || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id ?? "")) {
+      message = "Укажите имя и роль. Для роли «Кафедра» дополнительно укажите кафедру сотрудника из списка УКО.";
     } else {
       const username = "fu-" + id.replaceAll("-", "");
       const password = randomHex(12);
       const result = await db.prepare(`INSERT INTO accounts
         (id, username, password_hash, role, duty, must_change, full_name, department, issued_by, created_at)
         VALUES (?, ?, ?, 'hr', ?, 1, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
-        .bind(id, username, await passwordHash(password), duty, name, availableRoles[duty][0], owner, Date.now()).run();
+        .bind(id, username, await passwordHash(password), duty, name, duty === "department" ? scope : availableRoles[duty][0], owner, Date.now()).run();
       return result.meta.changes === 1 ? issuedPage(account, { username, fullName: name, department: availableRoles[duty][0],
         signInUrl: new URL("/sign-in/", origin).href }, password) : redirect("/staff/duties/");
     }
@@ -521,6 +534,7 @@ async function dutyManagement(request, env, account, origin) {
 ${field("full_name", "Имя ответственного")}
 <div class="field"><label for="duty">Подразделение</label><select required name="duty" id="duty">
 ${options(Object.fromEntries(Object.entries(availableRoles).map(([key, [title]]) => [key, title])), "Выберите подразделение")}</select></div>
+<div class="field"><label for="department_scope">Назначенная кафедра (для роли «Кафедра»)</label><input id="department_scope" name="department_scope" maxlength="150"></div>
 <div><button class="button button-primary">Выдать доступ</button></div></form></section>
 <section class="panel form-panel"><h2>Действующие учётные записи</h2>
 ${results.length ? `<ul class="staff-tasks">${results.map(user => `<li>${html(user.full_name)} · ${html(user.department)} · <code>${html(user.username)}</code></li>`).join("")}</ul>` : '<p class="muted">Учётных записей пока нет.</p>'}</section></div>`, { account, layout: "narrow", status: message ? 400 : 200 });

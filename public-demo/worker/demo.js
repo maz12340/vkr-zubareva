@@ -71,6 +71,7 @@ const demoRoles = {
   researcher: "Научный работник",
   office: "Административный сотрудник",
   admin: "Администратор",
+  department: "Кафедра",
   ...Object.fromEntries(Object.entries(staffDuties).map(([key, [title]]) => [key, title])),
 };
 
@@ -183,6 +184,15 @@ async function demoHandle(request, env, url) {
     const id = { hr: workspace.owner_id, employee: workspace.example_id, researcher: workspace.second_id, office: workspace.office_id }[role];
     target = await env.DB.prepare("SELECT * FROM accounts WHERE id = ?").bind(id).first();
   } else {
+    if (role === "department") {
+      const existing = await env.DB.prepare("SELECT id FROM accounts WHERE issued_by=? AND duty='department' AND department='Кафедра экономики' LIMIT 1")
+        .bind(workspace.owner_id).first();
+      if (!existing) {
+        const key = (await digest("dept:" + workspace.owner_id)).slice(0,32);
+        const id = [key.slice(0,8),key.slice(8,12),key.slice(12,16),key.slice(16,20),key.slice(20)].join("-");
+        await demoAccount(env.DB, id, ["hr", "department", "Представитель кафедры", "Кафедра экономики", "", workspace.owner_id]).run();
+      }
+    }
     target = await env.DB.prepare("SELECT * FROM accounts WHERE issued_by = ? AND duty = ? ORDER BY created_at LIMIT 1")
       .bind(workspace.owner_id, role).first();
   }

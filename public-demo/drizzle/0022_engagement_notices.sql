@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS engagement_notices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL REFERENCES accounts(id),
+  title TEXT NOT NULL, href TEXT NOT NULL, created_at INTEGER NOT NULL
+);

@@ -25,6 +25,7 @@ function html(value) {
 }
 
 function page(title, content, { account, layout = "", status = 200, headers = {} } = {}) {
+  const cabin = account && !account.must_change && title !== "Демонстрация";
   const signOut = account ? '<form method="post" action="/sign-out/"><button class="button button-outline">Выйти</button></form>' : "";
   return new Response(`<!doctype html><html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,7 +34,7 @@ function page(title, content, { account, layout = "", status = 200, headers = {}
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="${account ? html(landing(account)) : "/demo/"}"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг сотрудника</strong><small>Финансовый университет</small></span></a>
 ${signOut}</div></header>
-<main id="main" class="container ${layout}">${account?.demo_access && layout !== "login-layout" ? demoBanner(account) : ""}${content}</main></body></html>`, {
+${cabin ? `<div class="cabin-shell"><aside class="cabin-sidebar">${cabinNavigation(account)}</aside>` : ""}<main id="main" class="container ${layout}">${account?.demo_access && layout !== "login-layout" ? demoBanner(account) : ""}${content}</main>${cabin ? "</div>" : ""}</body></html>`, {
     status,
     headers: { ...sharedHeaders, "Content-Type": "text/html; charset=utf-8", ...headers },
   });
@@ -205,7 +206,7 @@ async function startSession(db, account, previousHash) {
 function landing(account) {
   if (!account) return "/sign-in/";
   if (account.must_change) return "/employee/password/";
-  if (account.duty) return account.duty === "admin" ? "/demo-admin/" : "/duties/";
+  if (account.duty) return account.duty === "admin" ? "/demo-admin/" : account.duty === "department" ? "/department/" : "/duties/";
   return account.role === "hr" ? "/staff/" : "/employee/checklist/";
 }
 
@@ -344,6 +345,8 @@ async function handle(request, env) {
 
   const demonstration = await demoHandle(request, env, url);
   if (demonstration) return demonstration;
+  const portal = await engagementHandle(request, env, url);
+  if (portal) return portal;
   const workflow = await workflowHandle(request, env, url);
   if (workflow) return workflow;
 
