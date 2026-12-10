@@ -74,6 +74,12 @@ const demoProfiles = [
   { role: "facilities", name: "Орлов Дмитрий Алексеевич", category: "facilities", title: "Административно-хозяйственный сотрудник", department: "Хозяйственная служба", sex: "M", military: true },
 ];
 
+const demoCompletedDuties = {
+  employee: ["medical"],
+  researcher: ["medical"],
+  office: ["medical", "safety", "fire", "info", "civil", 8, 9, "it"],
+};
+
 const demoRoles = {
   hr: "Кадровик УКО",
   ...Object.fromEntries(demoProfiles.map(profile => [profile.role, profile.title])),
@@ -114,7 +120,11 @@ async function demoProfileId(workspace, profile) {
 async function prepareDemoProfiles(env, workspace) {
   const db = env.DB;
   const owner = workspace.owner_id;
-  const medical = workspace.seed_progress && await db.prepare("SELECT id FROM accounts WHERE issued_by=? AND duty='medical'").bind(owner).first();
+  const dutyRows = workspace.seed_progress
+    ? (await db.prepare("SELECT id, duty FROM accounts WHERE issued_by=? AND role='hr'").bind(owner).all()).results
+    : [];
+  const actors = new Map(dutyRows.map(actor => [actor.duty, actor]));
+  const hr = { id: owner };
   const legacyNames = ["Андрей Волков", "Павел Морозов", "Ирина Белова"];
   const profiles = [];
   for (const [index, profile] of demoProfiles.entries()) {
@@ -130,15 +140,19 @@ async function prepareDemoProfiles(env, workspace) {
         .bind(legacyNames[index] ?? "", profile.name, profile.sex, id).run();
     }
     employee = await db.prepare("SELECT * FROM accounts WHERE id=?").bind(id).first();
-    const untouched = medical && !employee.wizard_position && !(await db.prepare(`SELECT employee_id FROM workflow_events WHERE employee_id=?
+    const preset = actors.size && demoCompletedDuties[profile.role];
+    const untouched = preset && !employee.wizard_position && !(await db.prepare(`SELECT employee_id FROM workflow_events WHERE employee_id=?
       UNION ALL SELECT employee_id FROM file_versions WHERE employee_id=? LIMIT 1`).bind(id, id).first());
     if (untouched) {
       const task = await taskFor(db, id, 1);
       if (task.status === "ready" && await fillDemoFiles(env, employee, task)) {
         await changeTask(db, employee, employee, await taskFor(db, id, 1), "submit", "review");
-        await changeTask(db, { id: owner }, employee, await taskFor(db, id, 1), "approve", "done");
-        const exam = await taskFor(db, id, 3);
-        if (exam.status === "ready") await changeTask(db, medical, employee, exam, "done", "done", "Учебная отметка о прохождении медосмотра");
+        await changeTask(db, hr, employee, await taskFor(db, id, 1), "approve", "done");
+        for (const step of preset) {
+          const [actor, position] = Number.isInteger(step) ? [hr, step] : [actors.get(step), staffDuties[step][1]];
+          const task = await taskFor(db, id, position);
+          if (actor && task.status === "ready") await changeTask(db, actor, employee, task, "done", "done", "Учебная отметка");
+        }
       }
     }
     profiles.push({ ...profile, id, name: employee.full_name, sex: employee.sex });
@@ -151,7 +165,7 @@ function demoStageSummary(profile, tasks) {
   const started = Boolean(done || tasks[0]?.wizard_position);
   return `<article class="panel form-panel demo-sample">
 <p class="eyebrow">${html(demoRoles[profile.role])}</p><h3>${html(profile.name)}</h3>
-<p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p>
+<div class="demo-profile-meta"><p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p></div>
 <div class="sample-progress"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Прогресс — ${profile.name}"></progress>
 ${demoRoleForm(profile.role, started ? "Продолжить маршрут" : "Начать маршрут", profile.role === "employee", started ? "steps" : "welcome")}
@@ -161,19 +175,18 @@ ${demoRoleForm(profile.role, started ? "Продолжить маршрут" : "
 function demoHome(workspace, account, taskLists = []) {
   const displayAccount = workspace && currentDemoRole(account, workspace) ? account : null;
   const active = displayAccount ? currentDemoRole(account, workspace) : "";
-  const content = `<section class="welcome-hero demo-hero"><div>
-<p class="kicker">${workspace ? "Демонстрация маршрута" : "Финансовый университет"}</p><h1>Онбординг сотрудника</h1>
+  const content = `<section class="welcome-hero demo-hero"><div class="demo-hero-main">
+<p class="kicker">Финансовый университет</p><h1>Онбординг сотрудника</h1>
 <p>Персональный план оформления: документы, согласование, подготовка к первому дню и доступы для работы.</p>
 ${workspace ? '<a class="button button-primary" href="#demo-routes">Выбрать маршрут</a>' : `<div class="actions">
 <form action="/demo/start/" method="post"><button class="button button-primary">Начать без входа</button></form>
 <a class="button button-outline" href="/sign-in/">Войти по логину</a></div>`}</div>
-<div class="welcome-date"><span>В демонстрации</span><strong>6 маршрутов</strong>
-<p>Шесть учебных сотрудников с разными категориями приёма.</p></div></section>
-${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading"><h2>Учебные маршруты</h2>
-<p class="muted">У каждого маршрута свой комплект документов, порядок этапов и прогресс.</p></div>
+<div class="welcome-date demo-hero-summary"><strong>6</strong><span>учебных маршрутов</span></div></section>
+${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Учебные маршруты</h2>
+${buttonForm("/demo/restart/", "Открыть новый сценарий", undefined, "", true)}</div>
 <div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div></section>
 <div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как пройти сценарий</h2>
-<ol><li>Чтобы показать подачу с нуля, открой чистый сценарий. В маршруте сотрудника выбери «Подставить учебные документы» и отправь комплект.</li>
+<ol><li>Открой маршрут с 0% и выбери «Подставить учебные документы» и отправь комплект.</li>
 <li>В кабинете кадровика согласуй комплект или верни его с комментарием.</li>
 <li>Переключайся между подразделениями и закрывай доступные задачи. В кабинете УКО отметь договор и приказ.</li></ol></section>
 <section class="panel form-panel"><h2>Действия команды</h2><p class="muted">В каждом кабинете видны задачи соответствующей роли.</p>
@@ -182,7 +195,7 @@ ${demoRoleForm("hr", "Открыть кабинет УКО", active === "hr")}
 <div class="role-list">${Object.entries(demoRoles).filter(([role]) => !["hr", ...demoProfiles.map(profile => profile.role)].includes(role))
   .map(([role, label]) => demoRoleForm(role, label, role === active)).join("")}</div></details></section></div>
 <details class="demo-reset"><summary>Начать демонстрацию заново</summary><p>Откроется новый учебный сценарий.</p>
-${buttonForm("/demo/restart/", "Открыть новый сценарий")}${buttonForm("/demo/empty/", "Начать с нуля")}</details>` : `<div class="demo-profile-grid entry-profiles">
+${buttonForm("/demo/empty/", "Начать с нуля")}</details>` : `<div class="demo-profile-grid entry-profiles">
 ${demoProfiles.map(profile => `<section class="panel form-panel"><h2>${html(demoRoles[profile.role])}</h2>
 <p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><ul class="entry-stages">${phaseDefinitions(profile.category).map(phase => `<li>${html(phase.title)}</li>`).join("")}</ul></section>`).join("")}</div>`}`;
   return page("Демонстрация", content, { account: displayAccount });

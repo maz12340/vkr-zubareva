@@ -197,7 +197,7 @@ assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", pa
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
 const seededDemo = (await visitor.request("/demo/")).text;
 assert.equal((seededDemo.match(/class="sample-progress"/g) ?? []).length, 6);
-assert.equal((seededDemo.match(/<strong>(17|18)%<\/strong>/g) ?? []).length, 6);
+assert.deepEqual([...seededDemo.matchAll(/<strong>(\d+)%<\/strong>/g)].map(match => Number(match[1])), [17, 18, 82, 0, 0, 0]);
 assert.equal((seededDemo.match(/Пол: Женский/g) ?? []).length, 3);
 assert.equal((seededDemo.match(/Пол: Мужской/g) ?? []).length, 3);
 assert.equal((await visitor.request("/demo/empty/", "POST", {})).to, "/demo/");
