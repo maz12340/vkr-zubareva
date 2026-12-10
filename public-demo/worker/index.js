@@ -85,6 +85,8 @@ ${field("confirmation", "Подтверждение нового пароля", 
 }
 
 function staffPage(account, employees, filters) {
+  const allowedCategories = Object.values(hrRouteLabels(account));
+  const scopeTitle = account.demo_access ? (account.id === account.demo_facilities_owner ? "УКО · административно-хозяйственный персонал" : "УКО · основной кадровый кабинет") : "Кабинет УКО";
   const roster = employees.length ? `<div class="table-wrap"><table><thead><tr>
 <th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Логин</th><th scope="col">Комплект</th><th scope="col">Доступ</th>
 </tr></thead><tbody>${employees.map(employee => `<tr>
@@ -94,7 +96,7 @@ function staffPage(account, employees, filters) {
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">Сотрудников ещё нет. Создайте первый маршрут, чтобы выдать доступ.</p>';
   return page("Кабинет УКО", `${staffNavigation(account)}<div class="page-heading heading-action"><div>
-<p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1><p class="muted">Здесь видны маршруты, закреплённые за вами. После подтверждения приёма создайте маршрут и передайте сотруднику данные для входа.</p></div>
+<p class="kicker">${html(scopeTitle)}</p><h1>Мои сотрудники</h1><p class="muted">Только маршруты, закреплённые за вами. После подтверждения кандидатуры создайте маршрут и передайте сотруднику данные для входа.</p><div class="hr-scope"><strong>Доступные категории</strong><div class="hr-scope-tags">${allowedCategories.map(label => `<span>${html(label)}</span>`).join("")}</div></div></div>
 <a class="button button-primary" href="/staff/new/">Создать сотрудника</a></div>
 <section class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Созданные маршруты</h2>
 <form class="filter-form" action="/staff/" method="get">
@@ -120,7 +122,7 @@ function hrRouteLabels(account) {
 function newEmployeePage(account, values = {}, message, status = 200) {
   return page("Новый сотрудник", `<a class="back" href="/staff/">К сотрудникам</a>
 <div class="page-heading"><p class="kicker">Кабинет УКО</p><h1>Новый сотрудник</h1>
-<p class="muted">По этим данным система сформирует чек-лист и выдаст доступ к кабинету.</p></div>
+<p class="muted">Создайте карточку только после подтверждения кандидатуры. Система сформирует персональный чек-лист по доступной вам категории. Передайте сотруднику ссылку, логин и временный пароль; самостоятельной регистрации нет.</p></div>
 <form action="/staff/new/" method="post" class="panel form-panel stack">${errorMessage(message)}
 <input type="hidden" name="submission_id" value="${html(values.id ?? crypto.randomUUID())}">
 ${field("full_name", "Фамилия, имя и отчество", { value: values.fullName })}
@@ -399,7 +401,7 @@ async function handle(request, env) {
     const requestedStatus = url.searchParams.get("status");
     const requestedCategory = url.searchParams.get("category");
     const status = ["ready", "review", "returned", "done"].includes(requestedStatus) ? requestedStatus : "";
-    const category = Object.hasOwn(routes.labels, requestedCategory) ? requestedCategory : "";
+    const category = Object.hasOwn(hrRouteLabels(account), requestedCategory) ? requestedCategory : "";
     const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.username, a.must_change, t.status AS package_status
       FROM accounts a JOIN onboarding_tasks t ON t.employee_id = a.id AND t.position = 1
       WHERE a.issued_by = ? AND a.role = 'employee' AND (? = '' OR t.status = ?) AND (? = '' OR a.route_type = ?)
