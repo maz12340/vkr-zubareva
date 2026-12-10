@@ -30,11 +30,11 @@ function demoAccount(db, id, fields) {
     .bind(id, `demo-${id}`, "!demo", role, duty, name, department, category, supervisor, Date.now(), role === "employee" ? moscowDay(new Date(Date.now() + 7 * 86400000)) : "", sex);
 }
 
-function demoRoute(db, id, category, needsMilitary) {
+function demoRoute(db, id, category, sex) {
   return routes.tasks[category].map(task => db.prepare(`INSERT INTO onboarding_tasks
     (employee_id, position, title, description, status, resources) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(employee_id, position) DO NOTHING`)
-    .bind(id, task.position, task.title, task.description, task.code === "military" && !needsMilitary ? "skipped" : task.status, JSON.stringify(task.resources)));
+    .bind(id, task.position, task.title, task.description, task.code === "military" && sex === "F" ? "skipped" : task.status, JSON.stringify(task.resources)));
 }
 
 async function startDemo(env, request, { employee = false, fresh = false, seedProgress = true } = {}) {
@@ -57,8 +57,8 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
       db.prepare("INSERT INTO demo_workspaces (owner_id, token_hash, example_id, second_id, expires_at, seed_progress, preset_version) VALUES (?, ?, ?, ?, ?, ?, 1)")
         .bind(owner, await digest(token), example, second, Date.now() + demoDays * 86400000, Number(seedProgress)),
       ...roleEntries.map(([role, [title]]) => demoAccount(db, crypto.randomUUID(), ["hr", role, title, title, "", owner])),
-      ...demoRoute(db, example, "faculty", true),
-      ...demoRoute(db, second, "research", false),
+      ...demoRoute(db, example, "faculty", "M"),
+      ...demoRoute(db, second, "research", "M"),
     ];
     await db.batch(seed);
     workspace = { owner_id: owner, example_id: example, second_id: second, seed_progress: Number(seedProgress) };
@@ -73,13 +73,13 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
 }
 
 const demoProfiles = [
-  { role: "employee", name: "Волков Андрей Сергеевич", category: "faculty", title: "Преподаватель", department: "Кафедра экономики", sex: "M", military: true },
+  { role: "employee", name: "Волков Андрей Сергеевич", category: "faculty", title: "Преподаватель", department: "Кафедра экономики", sex: "M" },
   { role: "researcher", name: "Морозов Павел Викторович", category: "research", title: "Научный работник", department: "Научное подразделение", sex: "M" },
   { role: "office", name: "Белова Ирина Олеговна", category: "admin", title: "Административный сотрудник", department: "Административное подразделение", sex: "F" },
   { role: "teacher", name: "Смирнова Елена Андреевна", category: "teacher", title: "Педагогический работник", department: "Колледж", sex: "F" },
   { role: "support", name: "Кузнецова Анна Игоревна", category: "support", title: "Учебно-вспомогательный сотрудник", department: "Учебный отдел", sex: "F" },
   { role: "facultyExtra", name: "Захарова Ольга Михайловна", category: "faculty", title: "Преподаватель", department: "Кафедра управления", sex: "F" },
-  { role: "facilities", name: "Орлов Дмитрий Алексеевич", category: "facilities", title: "Административно-хозяйственный сотрудник", department: "Хозяйственная служба", sex: "M", military: true },
+  { role: "facilities", name: "Орлов Дмитрий Алексеевич", category: "facilities", title: "Административно-хозяйственный сотрудник", department: "Хозяйственная служба", sex: "M" },
 ];
 
 const demoCompletedDuties = {
@@ -154,7 +154,7 @@ async function prepareDemoProfiles(env, workspace) {
     if (!employee) {
       await db.batch([
         demoAccount(db, id, ["employee", "", profile.name, profile.department, profile.category, owner, profile.sex]),
-        ...demoRoute(db, id, profile.category, profile.sex === "M" && Boolean(profile.military)),
+        ...demoRoute(db, id, profile.category, profile.sex),
       ]);
     } else if (employee.full_name === legacyNames[index] || !employee.sex) {
       await db.prepare("UPDATE accounts SET full_name=CASE WHEN full_name=? THEN ? ELSE full_name END, sex=CASE WHEN sex='' THEN ? ELSE sex END WHERE id=?")

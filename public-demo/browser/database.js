@@ -48,8 +48,9 @@ function openBrowserDatabase(SQL, snapshot) {
         DROP TABLE old_fixture_keys;
         CREATE TABLE browser_removed_fixture_pdfs (applied INTEGER);
         COMMIT;`);
-      database.saveAfterCleanup = true;
+      database.needsSave = true;
     }
+    if (version < migrations.length) database.needsSave = true;
     return database;
   } catch (error) {
     database.close();
@@ -58,7 +59,7 @@ function openBrowserDatabase(SQL, snapshot) {
 }
 
 function browserBindings(database) {
-  let dirty = Boolean(database.saveAfterCleanup);
+  let dirty = Boolean(database.needsSave);
 
   function prepare(sql, params = []) {
     const query = one => {

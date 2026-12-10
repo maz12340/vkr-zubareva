@@ -15,19 +15,3 @@ if (button && navigator.clipboard) {
     }
   });
 }
-
-for (const fields of document.querySelectorAll("[data-military-fields]")) {
-  const sex = fields.querySelector("[name=sex]");
-  const choice = fields.querySelector("[data-military-choice]");
-  const military = fields.querySelector("[name=military]");
-  const skip = fields.querySelector("[data-military-skip]");
-  const syncMilitary = () => {
-    const applies = sex.value === "M";
-    military.disabled = !applies;
-    military.required = applies;
-    choice.hidden = !applies;
-    skip.hidden = sex.value !== "F";
-  };
-  sex.addEventListener("change", syncMilitary);
-  syncMilitary();
-}

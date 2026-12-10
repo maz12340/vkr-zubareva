@@ -447,8 +447,8 @@ async function staffRoute(env, account, employee) {
 <div class="stack"><section class="panel form-panel"><h2>Этапы оформления</h2><ul class="staff-tasks">${tasks.map(task => `
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
-${buttonForm(`/staff/route/${employee.id}/sex/`, "Сохранить пол и воинский учёт", undefined,
-  employeeSexFields(employee.sex, tasks.find(task => task.position === 2)?.status === "skipped" ? "no" : employee.sex ? "yes" : "", "edit"), true)}
+${buttonForm(`/staff/route/${employee.id}/sex/`, "Сохранить пол", undefined,
+  employeeSexFields(employee.sex, "edit"), true)}
 ${buttonForm(`/staff/route/${employee.id}/schedule/`, "Сохранить даты", undefined,
 `<div class="date-fields"><div class="field"><label for="schedule-start">Первый рабочий день</label><input id="schedule-start" type="date" name="start_date" value="${html(employee.start_date)}"></div>
 <div class="field"><label for="schedule-due">Срок оформления</label><input id="schedule-due" type="date" name="due_date" value="${html(employee.due_date)}"></div></div>`, true)}
@@ -722,37 +722,32 @@ ${Object.entries(routes.labels).map(([category, original]) => field(category, ht
 <div><button class="button button-primary">Сохранить</button></div></form>`, { account, layout: "narrow", status: error ? 400 : 200 });
 }
 
-function employeeSexFields(sex, military, suffix = "new") {
-  return `<div data-military-fields class="stack">
-<div class="field"><label for="sex-${suffix}">Пол</label><select required name="sex" id="sex-${suffix}">
-${options({ M: "М", F: "Ж" }, "Выберите пол", sex)}</select></div>
-<div class="field" data-military-choice><label for="military-${suffix}">Воинский учёт</label><select name="military" id="military-${suffix}">
-${options({ yes: "Требуется", no: "Не требуется" }, "Выберите вариант", military)}</select>
-<p class="muted">Указывается для мужчин.</p></div>
-<p class="muted" data-military-skip hidden>Воинский учёт не требуется.</p></div>`;
+function employeeSexFields(sex, suffix = "new") {
+  return `<div class="field"><label for="sex-${suffix}">Пол</label><select required name="sex" id="sex-${suffix}">
+${options({ M: "М", F: "Ж" }, "Выберите пол", sex)}</select>
+<p class="muted">Воинский учёт обязателен для мужчин. Для женщин этап получает статус «Не требуется».</p></div>`;
 }
 
-function validSexChoice(sex, military) {
-  return sex === "F" || (sex === "M" && ["yes", "no"].includes(military));
+function validSexChoice(sex) {
+  return sex === "F" || sex === "M";
 }
 
 function visibleMilitaryTask(employee, task) {
   if (task.position !== 2 || employee.sex === "M") return task;
   if (employee.sex === "F") return { ...task, status: "skipped" };
-  return finalStatus(task.status) ? task : { ...task, status: "waiting" };
+  return { ...task, status: "waiting" };
 }
 
 async function updateEmployeeSex(request, env, account, employee) {
   const form = await readForm(request);
   const sex = form?.get("sex");
-  const military = form?.get("military");
-  if (!validSexChoice(sex, military)) {
-    return problem("Проверьте карточку", "Укажите пол. Для мужчины также выберите, требуется ли воинский учёт.", 400, account);
+  if (!validSexChoice(sex)) {
+    return problem("Проверьте карточку", "Укажите пол сотрудника.", 400, account);
   }
   const db = env.DB;
   const task = await taskFor(db, employee.id, 2);
   if (!task) return problem("Этап недоступен", "Откройте маршрут сотрудника.", 404, account);
-  const required = sex === "M" && military === "yes";
+  const required = sex === "M";
   const target = required ? (["ready", "done"].includes(task.status) ? task.status : "waiting") : "skipped";
   const audit = required ? "military_required" : "military_skipped";
   const result = await db.batch([
@@ -765,6 +760,10 @@ async function updateEmployeeSex(request, env, account, employee) {
       .bind(account.id, audit, Date.now(), target, employee.id, task.revision, target),
     db.prepare(`UPDATE onboarding_tasks SET status=?,revision=revision+1 WHERE employee_id=? AND position=2 AND revision=?`)
       .bind(target, employee.id, task.revision),
+    db.prepare(`UPDATE onboarding_tasks SET status='waiting',revision=revision+1
+      WHERE employee_id=? AND position IN (11,12) AND status='ready'
+      AND EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id=? AND position=2 AND status='waiting')`)
+      .bind(employee.id, employee.id),
     ...openTasks(db, account, employee),
   ]);
   if (!result[2].meta.changes) return problem("Карточка обновилась", "Откройте маршрут и повторите изменение.", 409, account);
