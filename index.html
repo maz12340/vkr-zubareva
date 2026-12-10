@@ -1113,6 +1113,8 @@ const departmentDuty = ["Кафедра", 0];
 const allDuties = { ...staffDuties, department: departmentDuty, admin: ["Администратор справочников", 0] };
 const ownerLabel = position => owners[position] ?? "Управление кадрового обеспечения";
 const officialInstructions = "https://www.fa.ru/employee/applying/npr/";
+const officialOnboardingGuide = "https://www.fa.ru/employee/applying/guide/";
+const guideSteps = new Set([2, 4, 5, 6, 7, 11]);
 
 function defaultSpec(category) {
   const links = routes.tasks[category][0].resources;
@@ -1151,7 +1153,7 @@ ${location?.address ? `<p>${html(location.address)}</p>` : ""}
 ${location?.hours ? `<p>${html(location.hours)}</p>` : ""}
 ${location?.contact ? `<p>${html(location.contact)}</p>` : ""}
 ${location?.instructions ? `<p>${html(location.instructions)}</p>` : ""}
-${location?.address ? "" : `<p class="muted"><a href="${officialInstructions}">Адреса и контакты на сайте университета</a></p>`}</div>`;
+${guideSteps.has(position) || !location?.address ? `<p class="muted"><a href="${guideSteps.has(position) ? officialOnboardingGuide : officialInstructions}">Адреса и контакты на сайте университета</a></p>` : ""}</div>`;
 }
 
 async function taskFor(db, id, position) {
