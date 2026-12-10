@@ -163,13 +163,13 @@ fieldset.file-slot { padding: 1rem; }
 }
 
 :root {
-  --ink: #34302f;
-  --muted: #645b59;
-  --primary: #735360;
-  --primary-dark: #5d404e;
-  --line: #e4d9d4;
-  --background: #f8f4ef;
-  --soft: #f3e8e7;
+  --ink: #343039;
+  --muted: #67616a;
+  --primary: #796572;
+  --primary-dark: #554650;
+  --line: #e4dfe2;
+  --background: #f8f7f5;
+  --soft: #f1ecef;
 }
 .brand-mark { background: var(--primary-dark); border-radius: 10px; }
 .topbar-inner { min-height: 67px; }
@@ -227,13 +227,13 @@ progress { appearance: none; border: none; border-radius: 100px; overflow: hidde
 progress::-webkit-progress-bar { background: #ebe2df; }
 progress::-webkit-progress-value { background: var(--primary); border-radius: 100px; }
 progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; }
-.next-card { background: #fbf6f1; }
+.next-card { background: #f8f7f5; }
 .next-card h2 { margin-top: .35rem; }
 .next-card .button { margin-top: .85rem; }
 .phase-nav { margin: .8rem 0 1.15rem; }
 .phase-nav ol { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .5rem; list-style: none; margin: 0; padding: 0; }
 .phase-nav a { display: flex; gap: .5rem; align-items: center; padding: .55rem .65rem; background: #fff; border: 1px solid var(--line); border-radius: 10px; height: 100%; color: var(--ink); text-decoration: none; line-height: 1.25; }
-.phase-nav a[aria-current="step"] { border-color: #c083a5; background: var(--soft); }
+.phase-nav a[aria-current="step"] { border-color: #b6a2ae; background: var(--soft); }
 .phase-nav strong, .phase-nav small { display: block; }
 .phase-nav strong { font-size: .83rem; }
 .phase-nav small { color: var(--muted); font-size: .75rem; margin-top: .2rem; }
@@ -246,7 +246,7 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
 .phase-panel .task-row { grid-template-columns: 1.25rem minmax(0,1fr) 11rem; align-items: start; }
 .task-mark { display: grid; place-items: center; width: 16px; height: 16px; margin-top: .35rem; border-radius: 50%; border: 2px solid #b8a5b1; font-size: .73rem; font-weight: 750; }
 .task-mark-ready, .task-mark-review { border-color: var(--primary); }
-.task-mark-ready { box-shadow: inset 0 0 0 2px #fff; background: #9a7888; }
+.task-mark-ready { box-shadow: inset 0 0 0 2px #fff; background: #a48a97; }
 .task-mark-done { border-color: var(--primary); background: var(--primary); color: white; }
 .task-mark-returned { border-color: #b36629; color: #88450e; }
 .task-current { background: #faf2ef; }
@@ -322,9 +322,9 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
   border-left: 1px solid var(--line);
   border-radius: 0;
   background:
-    radial-gradient(ellipse at 93% 92%, #dce1d2 0%, transparent 62%),
-    radial-gradient(ellipse at 15% 30%, #e8d5d9 0%, transparent 64%),
-    linear-gradient(145deg, #faf3eb, #eee4da 58%, #e3e8e7);
+    radial-gradient(ellipse at 93% 92%, #e4e6df 0%, transparent 62%),
+    radial-gradient(ellipse at 15% 30%, #e9dde2 0%, transparent 64%),
+    linear-gradient(145deg, #f8f7f5, #eee9eb 58%, #e7e9e7);
 }
 .demo-hero-summary strong { margin: 0; color: var(--primary-dark); font-size: clamp(4rem, 12vw, 9rem); line-height: .92; letter-spacing: -.085em; }
 .demo-hero-summary span { margin-top: .55rem; font-size: 1rem; }
@@ -349,3 +349,11 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
   .demo-hero-summary strong { font-size: 2.5rem; }
   .demo-sample { grid-template-rows: auto; }
 }
+
+/* Scoped HR desks; muted, accessible pastel palette. */
+.hr-scope { margin-top: .9rem; font-size: .85rem; }
+.hr-scope-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
+.hr-scope-tags span { border: 1px solid var(--line); padding: .3rem .6rem; border-radius: 6px; background: var(--surface); color: var(--muted); }
+.demo-desk { margin-block: 1.3rem; }
+.demo-desk-title { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; justify-content: space-between; margin-bottom: .65rem; }
+.demo-desk-title h3 { font-size: 1rem; }
