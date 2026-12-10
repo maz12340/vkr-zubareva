@@ -1,0 +1,42 @@
+{% extends 'intake/base.html' %}
+{% block title %}Мой чек-лист · Онбординг ППС{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <p class="kicker">Кабинет сотрудника</p>
+    <h1>Мой чек-лист</h1>
+    <p class="muted">{{ employee.full_name }} · {{ employee.department }}</p>
+  </div>
+  <div class="checklist-layout">
+    <section class="panel task-panel" aria-labelledby="task-title">
+      <div class="panel-heading"><h2 id="task-title">Этапы оформления</h2></div>
+      <ol class="task-list">
+        {% for task in tasks %}
+          <li class="task-row{% if task == current %} task-current{% endif %}">
+            <span class="task-number" aria-hidden="true">{{ forloop.counter }}</span>
+            <div class="task-body">
+              <h3>{{ task.title }}</h3>
+              {% if task.status != "skipped" %}<p>{{ task.description }}</p>{% endif %}
+              {% if task.resources %}
+                <ul class="resource-list" aria-label="Бланки и ссылки">
+                  {% for resource in task.resources %}
+                    <li><a href="{{ resource.url }}">{{ resource.label }}</a></li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+            <div class="task-status"><span class="status status-{{ task.status }}">{{ task.get_status_display }}</span></div>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+    <aside class="panel route-panel" aria-labelledby="progress-title">
+      <h2 id="progress-title">Ваш маршрут</h2>
+      <p class="muted">{{ employee.get_route_type_display }}</p>
+      <p class="progress-label"><strong>{{ completed }} из {{ total }}</strong> этапов выполнено</p>
+      <progress value="{{ completed }}" max="{{ total }}" aria-label="Выполненные обязательные этапы"></progress>
+      {% if current %}
+        <div class="next-step"><h3>С чего начать</h3><p>{{ current.title }}</p></div>
+      {% endif %}
+    </aside>
+  </div>
+{% endblock %}

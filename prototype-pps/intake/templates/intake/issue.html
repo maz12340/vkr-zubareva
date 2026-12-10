@@ -1,0 +1,19 @@
+{% extends 'intake/base.html' %}
+{% block title %}Создание сотрудника · Онбординг ППС{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+  <a class="back" href="{% url 'hr' %}">К сотрудникам</a>
+  <div class="page-heading">
+    <p class="kicker">Кабинет УКО</p>
+    <h1>Новый сотрудник</h1>
+    <p class="muted">По этим данным система сформирует чек-лист и выдаст доступ к кабинету.</p>
+  </div>
+  <form method="post" class="panel form-panel stack" autocomplete="off">
+    {% csrf_token %}
+    {% include 'intake/fields.html' %}
+    <div class="actions">
+      <button class="button button-primary" type="submit">Создать и выдать доступ</button>
+      <a class="button button-outline" href="{% url 'hr' %}">Отмена</a>
+    </div>
+  </form>
+{% endblock %}

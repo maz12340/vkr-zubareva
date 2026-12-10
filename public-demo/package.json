@@ -1,0 +1,11 @@
+{
+  "name": "staff-onboarding-html-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:html": "node browser/build.mjs"
+  },
+  "devDependencies": {
+    "sql.js": "1.17.0"
+  }
+}

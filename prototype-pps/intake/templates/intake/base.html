@@ -1,0 +1,31 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Онбординг ППС{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'intake/app.css' %}">
+  <script defer src="{% static 'intake/app.js' %}"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{% url 'home' %}">
+        <span class="brand-mark" aria-hidden="true">ФУ</span>
+        <span><strong>Онбординг ППС</strong><small>Финансовый университет</small></span>
+      </a>
+      {% if user.is_authenticated %}
+        <form action="{% url 'logout' %}" method="post">
+          {% csrf_token %}
+          <button type="submit" class="button button-outline">Выйти</button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+  <main id="main" class="{% block main_class %}container{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

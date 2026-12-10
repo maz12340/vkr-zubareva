@@ -1,0 +1,740 @@
+{
+  "labels": {
+    "faculty": "ППС · приём по результатам конкурса",
+    "research": "Научный работник · приём по результатам конкурса",
+    "teacher": "Педагогический работник · колледж или Лицей",
+    "admin": "Административно-управленческий персонал",
+    "support": "Учебно-вспомогательный персонал",
+    "facilities": "Административно-хозяйственный состав"
+  },
+  "statuses": {
+    "waiting": "Ожидает выполнения предыдущего этапа",
+    "ready": "К выполнению",
+    "review": "На проверке",
+    "returned": "Возвращено",
+    "done": "Выполнено",
+    "skipped": "Не требуется"
+  },
+  "tasks": {
+    "faculty": [
+      {
+        "code": "documents",
+        "position": 1,
+        "title": "Заявление и комплект документов",
+        "description": "Скачайте нужные бланки и подготовьте комплект по перечню университета.",
+        "status": "ready",
+        "resources": [
+          {
+            "label": "Заявление о приёме на должность ППС по результатам конкурса",
+            "url": "https://www.fa.ru/upload/constructor/b51/8tfor38jxo29ufoe45m8r4u1957lcqjr/Forma-zayavleniya-o-prieme-na-rabotu-na-dolzhnosti-PPS-po-rezultatam-konkursa.docx"
+          },
+          {
+            "label": "Заявление об оформлении трудовой книжки, если требуется",
+            "url": "https://www.fa.ru/upload/constructor/d5d/s111rskggqdad5d5mcxa231fu5g2sjj3/Forma-zayavleniya-ob-oformlenii-trudovoy-knizhki.doc"
+          },
+          {
+            "label": "Бланк автобиографии",
+            "url": "https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"
+          },
+          {
+            "label": "Перечень документов на сайте университета",
+            "url": "https://www.fa.ru/employee/applying/npr/"
+          }
+        ]
+      },
+      {
+        "code": "military",
+        "position": 2,
+        "title": "Воинский учёт",
+        "description": "Уточните порядок оформления во Втором отделе.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "medical",
+        "position": 3,
+        "title": "Предварительный медосмотр",
+        "description": "Пройдите медосмотр и получите подтверждение заключения.",
+        "status": "waiting",
+        "resources": [
+          {
+            "label": "Клиника «Индивита»",
+            "url": "https://klinikaindivita.ru/"
+          }
+        ]
+      },
+      {
+        "code": "safety",
+        "position": 4,
+        "title": "Инструктаж по охране труда",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "fire",
+        "position": 5,
+        "title": "Инструктаж по пожарной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "info",
+        "position": 6,
+        "title": "Инструктаж по информационной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "civil",
+        "position": 7,
+        "title": "Инструктаж по гражданской обороне",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "contract",
+        "position": 8,
+        "title": "Подписание трудового договора",
+        "description": "Подпишите трудовой договор в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "order",
+        "position": 9,
+        "title": "Ознакомление с приказом о приёме",
+        "description": "Ознакомьтесь с приказом о приёме в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "account",
+        "position": 10,
+        "title": "Рабочая учётная запись",
+        "description": "IT-поддержка создаёт рабочую учётную запись.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "card",
+        "position": 11,
+        "title": "Кампусная карта",
+        "description": "Управление режима и охраны оформляет кампусную карту.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "payroll",
+        "position": 12,
+        "title": "Оформление получения заработной платы",
+        "description": "Бухгалтерия подтверждает оформление.",
+        "status": "waiting",
+        "resources": []
+      }
+    ],
+    "research": [
+      {
+        "code": "documents",
+        "position": 1,
+        "title": "Заявление и комплект документов",
+        "description": "Скачайте нужные бланки и подготовьте комплект по перечню университета.",
+        "status": "ready",
+        "resources": [
+          {
+            "label": "Заявление о приёме на должность научного работника по результатам конкурса",
+            "url": "https://www.fa.ru/upload/constructor/a2d/qqeb0d58ucb7k9jwnh3fr6fmya7rmgtl/Forma-zayavleniya-o-prieme-na-rabotu-nauchnogo-rabotnika-po-rezultatam-konkursa.docx"
+          },
+          {
+            "label": "Заявление об оформлении трудовой книжки, если требуется",
+            "url": "https://www.fa.ru/upload/constructor/d5d/s111rskggqdad5d5mcxa231fu5g2sjj3/Forma-zayavleniya-ob-oformlenii-trudovoy-knizhki.doc"
+          },
+          {
+            "label": "Бланк автобиографии",
+            "url": "https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"
+          },
+          {
+            "label": "Перечень документов на сайте университета",
+            "url": "https://www.fa.ru/employee/applying/npr/"
+          }
+        ]
+      },
+      {
+        "code": "military",
+        "position": 2,
+        "title": "Воинский учёт",
+        "description": "Уточните порядок оформления во Втором отделе.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "medical",
+        "position": 3,
+        "title": "Предварительный медосмотр",
+        "description": "Пройдите медосмотр и получите подтверждение заключения.",
+        "status": "waiting",
+        "resources": [
+          {
+            "label": "Клиника «Индивита»",
+            "url": "https://klinikaindivita.ru/"
+          }
+        ]
+      },
+      {
+        "code": "safety",
+        "position": 4,
+        "title": "Инструктаж по охране труда",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "fire",
+        "position": 5,
+        "title": "Инструктаж по пожарной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "info",
+        "position": 6,
+        "title": "Инструктаж по информационной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "civil",
+        "position": 7,
+        "title": "Инструктаж по гражданской обороне",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "contract",
+        "position": 8,
+        "title": "Подписание трудового договора",
+        "description": "Подпишите трудовой договор в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "order",
+        "position": 9,
+        "title": "Ознакомление с приказом о приёме",
+        "description": "Ознакомьтесь с приказом о приёме в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "account",
+        "position": 10,
+        "title": "Рабочая учётная запись",
+        "description": "IT-поддержка создаёт рабочую учётную запись.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "card",
+        "position": 11,
+        "title": "Кампусная карта",
+        "description": "Управление режима и охраны оформляет кампусную карту.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "payroll",
+        "position": 12,
+        "title": "Оформление получения заработной платы",
+        "description": "Бухгалтерия подтверждает оформление.",
+        "status": "waiting",
+        "resources": []
+      }
+    ],
+    "teacher": [
+      {
+        "code": "documents",
+        "position": 1,
+        "title": "Заявление и комплект документов",
+        "description": "Скачайте нужные бланки и подготовьте комплект по перечню университета.",
+        "status": "ready",
+        "resources": [
+          {
+            "label": "Заявление о приёме на должность педагогического работника",
+            "url": "https://www.fa.ru/upload/constructor/81c/253qpbax5g29dl1d4qhuhjwbac59jpp6/Forma-zayavleniya-o-prieme-na-rabotu-na-dolzhnost-pedagogicheskogo-rabotnika-_kolledzhi_-Litsey_.docx"
+          },
+          {
+            "label": "Заявление об оформлении трудовой книжки, если требуется",
+            "url": "https://www.fa.ru/upload/constructor/d5d/s111rskggqdad5d5mcxa231fu5g2sjj3/Forma-zayavleniya-ob-oformlenii-trudovoy-knizhki.doc"
+          },
+          {
+            "label": "Бланк автобиографии",
+            "url": "https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"
+          },
+          {
+            "label": "Перечень документов на сайте университета",
+            "url": "https://www.fa.ru/employee/applying/npr/"
+          }
+        ]
+      },
+      {
+        "code": "military",
+        "position": 2,
+        "title": "Воинский учёт",
+        "description": "Уточните порядок оформления во Втором отделе.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "medical",
+        "position": 3,
+        "title": "Предварительный медосмотр",
+        "description": "Пройдите медосмотр и получите подтверждение заключения.",
+        "status": "waiting",
+        "resources": [
+          {
+            "label": "Клиника «Индивита»",
+            "url": "https://klinikaindivita.ru/"
+          }
+        ]
+      },
+      {
+        "code": "safety",
+        "position": 4,
+        "title": "Инструктаж по охране труда",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "fire",
+        "position": 5,
+        "title": "Инструктаж по пожарной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "info",
+        "position": 6,
+        "title": "Инструктаж по информационной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "civil",
+        "position": 7,
+        "title": "Инструктаж по гражданской обороне",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "contract",
+        "position": 8,
+        "title": "Подписание трудового договора",
+        "description": "Подпишите трудовой договор в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "order",
+        "position": 9,
+        "title": "Ознакомление с приказом о приёме",
+        "description": "Ознакомьтесь с приказом о приёме в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "account",
+        "position": 10,
+        "title": "Рабочая учётная запись",
+        "description": "IT-поддержка создаёт рабочую учётную запись.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "card",
+        "position": 11,
+        "title": "Кампусная карта",
+        "description": "Управление режима и охраны оформляет кампусную карту.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "payroll",
+        "position": 12,
+        "title": "Оформление получения заработной платы",
+        "description": "Бухгалтерия подтверждает оформление.",
+        "status": "waiting",
+        "resources": []
+      }
+    ],
+    "admin": [
+      {
+        "code": "documents",
+        "position": 1,
+        "title": "Заявление и комплект документов",
+        "description": "Скачайте нужные бланки и подготовьте комплект по перечню университета.",
+        "status": "ready",
+        "resources": [
+          {
+            "label": "Листок по учёту кадров",
+            "url": "https://www.fa.ru/upload/constructor/4f0/j0fookde4agqclqlou7v0ysyz8zda40d/Blank-listka-po-uchetu-kadrov.doc"
+          },
+          {
+            "label": "Бланк автобиографии",
+            "url": "https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"
+          },
+          {
+            "label": "Согласие на обработку персональных данных",
+            "url": "https://www.fa.ru/upload/constructor/34a/2scqxjczihcd326vorpec1jkys3y5d7v/Forma-soglasiya-na-obrabotku-personalnykh-dannykh.doc"
+          },
+          {
+            "label": "Перечень документов на сайте университета",
+            "url": "https://www.fa.ru/employee/applying/npr/"
+          }
+        ]
+      },
+      {
+        "code": "military",
+        "position": 2,
+        "title": "Воинский учёт",
+        "description": "Уточните порядок оформления во Втором отделе.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "medical",
+        "position": 3,
+        "title": "Предварительный медосмотр",
+        "description": "Пройдите медосмотр и получите подтверждение заключения.",
+        "status": "waiting",
+        "resources": [
+          {
+            "label": "Клиника «Индивита»",
+            "url": "https://klinikaindivita.ru/"
+          }
+        ]
+      },
+      {
+        "code": "safety",
+        "position": 4,
+        "title": "Инструктаж по охране труда",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "fire",
+        "position": 5,
+        "title": "Инструктаж по пожарной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "info",
+        "position": 6,
+        "title": "Инструктаж по информационной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "civil",
+        "position": 7,
+        "title": "Инструктаж по гражданской обороне",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "contract",
+        "position": 8,
+        "title": "Подписание трудового договора",
+        "description": "Подпишите трудовой договор в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "order",
+        "position": 9,
+        "title": "Ознакомление с приказом о приёме",
+        "description": "Ознакомьтесь с приказом о приёме в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "account",
+        "position": 10,
+        "title": "Рабочая учётная запись",
+        "description": "IT-поддержка создаёт рабочую учётную запись.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "card",
+        "position": 11,
+        "title": "Кампусная карта",
+        "description": "Управление режима и охраны оформляет кампусную карту.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "payroll",
+        "position": 12,
+        "title": "Оформление получения заработной платы",
+        "description": "Бухгалтерия подтверждает оформление.",
+        "status": "waiting",
+        "resources": []
+      }
+    ],
+    "support": [
+      {
+        "code": "documents",
+        "position": 1,
+        "title": "Заявление и комплект документов",
+        "description": "Скачайте нужные бланки и подготовьте комплект по перечню университета.",
+        "status": "ready",
+        "resources": [
+          {
+            "label": "Листок по учёту кадров",
+            "url": "https://www.fa.ru/upload/constructor/4f0/j0fookde4agqclqlou7v0ysyz8zda40d/Blank-listka-po-uchetu-kadrov.doc"
+          },
+          {
+            "label": "Бланк автобиографии",
+            "url": "https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"
+          },
+          {
+            "label": "Согласие на обработку персональных данных",
+            "url": "https://www.fa.ru/upload/constructor/34a/2scqxjczihcd326vorpec1jkys3y5d7v/Forma-soglasiya-na-obrabotku-personalnykh-dannykh.doc"
+          },
+          {
+            "label": "Перечень документов на сайте университета",
+            "url": "https://www.fa.ru/employee/applying/npr/"
+          }
+        ]
+      },
+      {
+        "code": "military",
+        "position": 2,
+        "title": "Воинский учёт",
+        "description": "Уточните порядок оформления во Втором отделе.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "medical",
+        "position": 3,
+        "title": "Предварительный медосмотр",
+        "description": "Пройдите медосмотр и получите подтверждение заключения.",
+        "status": "waiting",
+        "resources": [
+          {
+            "label": "Клиника «Индивита»",
+            "url": "https://klinikaindivita.ru/"
+          }
+        ]
+      },
+      {
+        "code": "safety",
+        "position": 4,
+        "title": "Инструктаж по охране труда",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "fire",
+        "position": 5,
+        "title": "Инструктаж по пожарной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "info",
+        "position": 6,
+        "title": "Инструктаж по информационной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "civil",
+        "position": 7,
+        "title": "Инструктаж по гражданской обороне",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "contract",
+        "position": 8,
+        "title": "Подписание трудового договора",
+        "description": "Подпишите трудовой договор в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "order",
+        "position": 9,
+        "title": "Ознакомление с приказом о приёме",
+        "description": "Ознакомьтесь с приказом о приёме в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "account",
+        "position": 10,
+        "title": "Рабочая учётная запись",
+        "description": "IT-поддержка создаёт рабочую учётную запись.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "card",
+        "position": 11,
+        "title": "Кампусная карта",
+        "description": "Управление режима и охраны оформляет кампусную карту.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "payroll",
+        "position": 12,
+        "title": "Оформление получения заработной платы",
+        "description": "Бухгалтерия подтверждает оформление.",
+        "status": "waiting",
+        "resources": []
+      }
+    ],
+    "facilities": [
+      {
+        "code": "documents",
+        "position": 1,
+        "title": "Заявление и комплект документов",
+        "description": "Скачайте нужные бланки и подготовьте комплект по перечню университета.",
+        "status": "ready",
+        "resources": [
+          {
+            "label": "Листок по учёту кадров",
+            "url": "https://www.fa.ru/upload/constructor/4f0/j0fookde4agqclqlou7v0ysyz8zda40d/Blank-listka-po-uchetu-kadrov.doc"
+          },
+          {
+            "label": "Бланк автобиографии",
+            "url": "https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"
+          },
+          {
+            "label": "Согласие на обработку персональных данных",
+            "url": "https://www.fa.ru/upload/constructor/34a/2scqxjczihcd326vorpec1jkys3y5d7v/Forma-soglasiya-na-obrabotku-personalnykh-dannykh.doc"
+          },
+          {
+            "label": "Перечень документов на сайте университета",
+            "url": "https://www.fa.ru/employee/applying/npr/"
+          }
+        ]
+      },
+      {
+        "code": "military",
+        "position": 2,
+        "title": "Воинский учёт",
+        "description": "Уточните порядок оформления во Втором отделе.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "medical",
+        "position": 3,
+        "title": "Предварительный медосмотр",
+        "description": "Пройдите медосмотр и получите подтверждение заключения.",
+        "status": "waiting",
+        "resources": [
+          {
+            "label": "Клиника «Индивита»",
+            "url": "https://klinikaindivita.ru/"
+          }
+        ]
+      },
+      {
+        "code": "safety",
+        "position": 4,
+        "title": "Инструктаж по охране труда",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "fire",
+        "position": 5,
+        "title": "Инструктаж по пожарной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "info",
+        "position": 6,
+        "title": "Инструктаж по информационной безопасности",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "civil",
+        "position": 7,
+        "title": "Инструктаж по гражданской обороне",
+        "description": "Пройдите инструктаж у ответственного специалиста.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "contract",
+        "position": 8,
+        "title": "Подписание трудового договора",
+        "description": "Подпишите трудовой договор в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "order",
+        "position": 9,
+        "title": "Ознакомление с приказом о приёме",
+        "description": "Ознакомьтесь с приказом о приёме в УКО.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "account",
+        "position": 10,
+        "title": "Рабочая учётная запись",
+        "description": "IT-поддержка создаёт рабочую учётную запись.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "card",
+        "position": 11,
+        "title": "Кампусная карта",
+        "description": "Управление режима и охраны оформляет кампусную карту.",
+        "status": "waiting",
+        "resources": []
+      },
+      {
+        "code": "payroll",
+        "position": 12,
+        "title": "Оформление получения заработной платы",
+        "description": "Бухгалтерия подтверждает оформление.",
+        "status": "waiting",
+        "resources": []
+      }
+    ]
+  }
+}

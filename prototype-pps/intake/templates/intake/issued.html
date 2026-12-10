@@ -1,0 +1,23 @@
+{% extends 'intake/base.html' %}
+{% block title %}Доступ выдан · Онбординг ППС{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <p class="kicker">Кабинет УКО</p>
+    <h1>Доступ выдан</h1>
+    <p class="muted">{{ employee.full_name }} · {{ employee.department }}</p>
+  </div>
+  <section class="panel form-panel">
+    <h2>Данные для входа</h2>
+    <p class="muted">Передайте их сотруднику. Временный пароль показывается только на этой странице.</p>
+    <dl class="credentials">
+      <div><dt>Логин</dt><dd><code id="issued-login">{{ employee.user.username }}</code></dd></div>
+      <div><dt>Временный пароль</dt><dd><code id="issued-password">{{ password }}</code></dd></div>
+    </dl>
+    <div class="actions">
+      <button class="button button-primary" id="copy-credentials" type="button" hidden>Скопировать данные</button>
+      <a class="button button-outline" href="{% url 'hr' %}">К списку сотрудников</a>
+    </div>
+    <p class="copy-feedback" id="copy-feedback" role="status"></p>
+  </section>
+{% endblock %}

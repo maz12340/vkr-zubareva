@@ -1,0 +1,1 @@
+ALTER TABLE onboarding_tasks ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
