@@ -14,13 +14,14 @@ class EmployeeAccessTests(TestCase):
         cls.hr = get_user_model().objects.create_user(username="hr")
         cls.hr.user_permissions.add(Permission.objects.get(codename="issue_access"))
 
-    def issue_employee(self, route_type=RouteType.FACULTY, military="no"):
+    def issue_employee(self, route_type=RouteType.FACULTY, military="no", sex="M"):
         self.client.force_login(self.hr)
         data = {
             "submission_id": uuid.uuid4(),
             "full_name": "Анна Иванова",
             "department": "Кафедра экономики",
             "route_type": route_type,
+            "sex": sex,
             "military_required": military,
         }
         response = self.client.post(reverse("issue_access"), data)
@@ -64,3 +65,9 @@ class EmployeeAccessTests(TestCase):
         self.assertEqual(faculty.tasks.get(code="military").status, Status.SKIPPED)
         self.assertEqual(administrative.tasks.get(code="military").status, Status.WAITING)
         self.assertEqual(faculty.tasks.get(code="documents").status, Status.READY)
+
+    def test_military_accounting_cannot_be_enabled_for_female_employee(self):
+        data, _ = self.issue_employee(military="yes", sex="F")
+        employee = Employee.objects.get(pk=data["submission_id"])
+        self.assertEqual(employee.sex, "F")
+        self.assertEqual(employee.tasks.get(code="military").status, Status.SKIPPED)

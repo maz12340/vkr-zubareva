@@ -296,3 +296,4 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
   .cabin-menu nav { display: flex; flex-wrap: wrap; }
   .cabin-menu nav a { min-height: 36px; }
 }
+[data-military-choice][hidden], [data-military-skip][hidden] { display: none; }

@@ -115,7 +115,7 @@ async function eventsFor(db, employeeId, position) {
 
 const actions = {
   submit: "Отправлено на проверку", return: "Возвращено", approve: "Согласовано",
-  ready: "Этап открыт", done: "Выполнено", export: "Сформирована выгрузка для 1С",
+  ready: "Этап открыт", military_required: "Воинский учёт требуется", military_skipped: "Воинский учёт не требуется", done: "Выполнено", export: "Сформирована выгрузка для 1С",
 };
 
 function eventList(events, includeTask = false) {
@@ -158,7 +158,7 @@ function waitingReason(position) {
 }
 
 function taskPage(user, employee, task, files, events, location, routeTasks, message, status = 200) {
-  const spec = documentSpec(employee, task.position);
+  const spec = task.position === 2 && employee.sex !== "M" ? [] : documentSpec(employee, task.position);
   const url = taskUrl(employee, task.position);
   const correction = task.status === "returned" ? events.find(event => event.action === "return") : null;
   const requiredRepairs = new Map(JSON.parse(correction?.corrections ?? "[]").map(item => [item.slot, item.version]));
@@ -201,10 +201,11 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
   return page(task.title, `${wizard?.header ?? `<a class="back" href="${backlink}">${user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>`}
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
-${task.status === "waiting" ? `<p class="muted">${html(waitingReason(task.position))}</p>` : ""}</div>
+${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && !employee.sex ? "Кадровик уточнит пол и необходимость воинского учёта в карточке сотрудника." : waitingReason(task.position))}</p>` : ""}</div>
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
-<div class="stack"><section class="panel form-panel"><h2>Инструкция</h2><p>${html(task.description)}</p>
-${locationInfo(task.position, location)}
+<div class="stack"><section class="panel form-panel"><h2>Инструкция</h2>
+${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Этот этап не входит в маршрут сотрудника." : "Обратитесь в УКО, если нужно уточнить сведения."}</p>`
+  : `<p>${html(task.description)}</p>${locationInfo(task.position, location)}`}
 ${task.position > 1 ? taskLinks(task) : ""}
 ${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть учебное направление</a></p>' : ""}</section>
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${demoFill}${documents}${submit}</section>` : ""}
@@ -216,7 +217,8 @@ ${review}${confirm}${wizard ? `<details class="panel form-panel"><summary>Ист
 const taskReadySql = `employee_id = ? AND status = 'waiting'
  AND EXISTS (SELECT 1 FROM onboarding_tasks d WHERE d.employee_id = onboarding_tasks.employee_id AND d.position = 1 AND d.status = 'done')
  AND (
-   position BETWEEN 2 AND 9
+   (position BETWEEN 3 AND 9 OR (position = 2 AND EXISTS (
+      SELECT 1 FROM accounts a WHERE a.id = onboarding_tasks.employee_id AND a.sex = 'M')))
    OR (position BETWEEN 10 AND 12
      AND NOT EXISTS (SELECT 1 FROM onboarding_tasks d WHERE d.employee_id = onboarding_tasks.employee_id AND d.position IN (8, 9) AND d.status <> 'done')
      AND (position = 10 OR NOT EXISTS (SELECT 1 FROM onboarding_tasks d WHERE d.employee_id = onboarding_tasks.employee_id
@@ -335,7 +337,8 @@ async function fillDemoFiles(env, employee, task) {
 
 async function loadFile(request, env, account, id) {
   const found = await env.DB.prepare("SELECT * FROM file_versions WHERE id = ?").bind(id).first();
-  if (!found || !taskAllowed(account, found.position) || !(await employeeFor(env.DB, account, found.employee_id))) {
+  const employee = found && await employeeFor(env.DB, account, found.employee_id);
+  if (!employee || !taskAllowed(account, found.position) || (found.position === 2 && employee.sex !== "M")) {
     return problem("Файл недоступен", "Проверьте ссылку и права доступа.", 404, account);
   }
   if (account.duty) {
@@ -354,18 +357,23 @@ async function loadFile(request, env, account, id) {
 }
 
 async function taskEndpoint(request, env, account, employee, position, action) {
-  const task = await taskFor(env.DB, employee.id, position);
+  const storedTask = await taskFor(env.DB, employee.id, position);
+  const task = storedTask && visibleMilitaryTask(employee, storedTask);
   if (!task || (account.duty && !["ready", "done"].includes(task.status))) {
     return problem("Этап недоступен", "Откройте список доступных задач.", 404, account);
   }
   const url = taskUrl(employee, position);
+  if (position === 2 && employee.sex !== "M" && ((request.method !== "GET" && action !== "navigate") || account.duty)) {
+    return problem("Этап недоступен", "Воинский учёт в маршруте доступен только мужчинам.", 403, account);
+  }
   const show = async (reason, status) => {
     const [files, events, locations, routeTasks] = await Promise.all([
       filesFor(env.DB, employee.id, position), eventsFor(env.DB, employee.id, position),
       directoryFor(env.DB, employee.issued_by),
       account.role === "employee" ? Promise.resolve(employeeTaskQuery(env.DB, employee.id).all()).then(result => result.results) : [],
     ]);
-    return taskPage(account, employee, task, files, events, locations[position], routeTasks, reason, status);
+    const hideFiles = position === 2 && employee.sex !== "M";
+    return taskPage(account, employee, task, hideFiles ? [] : files, events, locations[position], routeTasks.map(item => visibleMilitaryTask(employee, item)), reason, status);
   };
   if (request.method === "GET" && !action) return show();
   if (request.method !== "POST" || !action) return problem("Действие недоступно", "Вернитесь в карточку этапа.", 405, account);
@@ -441,8 +449,9 @@ ${home}<a href="/staff/duties/">Ответственные</a>
 }
 
 async function staffRoute(env, account, employee) {
-  const { results: tasks } = await env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position")
+  const { results: storedTasks } = await env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position")
     .bind(employee.id).all();
+  const tasks = storedTasks.map(task => visibleMilitaryTask(employee, task));
   const events = await eventsFor(env.DB, employee.id);
   const completed = tasks.length > 0 && tasks.every(task => finalStatus(task.status));
   return page("Маршрут сотрудника", `${staffNavigation(account)}<div class="page-heading"><p class="kicker">Кабинет УКО</p>
@@ -451,6 +460,8 @@ async function staffRoute(env, account, employee) {
 <div class="stack"><section class="panel form-panel"><h2>Этапы оформления</h2><ul class="staff-tasks">${tasks.map(task => `
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
+${buttonForm(`/staff/route/${employee.id}/sex/`, "Сохранить пол и воинский учёт", undefined,
+  employeeSexFields(employee.sex, tasks.find(task => task.position === 2)?.status === "skipped" ? "no" : employee.sex ? "yes" : "", "edit"), true)}
 ${buttonForm(`/staff/route/${employee.id}/schedule/`, "Сохранить даты", undefined,
 `<div class="date-fields"><div class="field"><label for="schedule-start">Первый рабочий день</label><input id="schedule-start" type="date" name="start_date" value="${html(employee.start_date)}"></div>
 <div class="field"><label for="schedule-due">Срок оформления</label><input id="schedule-due" type="date" name="due_date" value="${html(employee.due_date)}"></div></div>`, true)}
@@ -492,7 +503,7 @@ async function dutyPage(env, account) {
   const [label, position] = staffDuties[account.duty];
   const { results } = await env.DB.prepare(`SELECT t.employee_id AS id, t.position, t.title, t.status, a.full_name, a.department
     FROM onboarding_tasks t JOIN accounts a ON t.employee_id = a.id
-    WHERE a.issued_by = ? AND t.position = ? AND t.status IN ('ready', 'done')
+    WHERE a.issued_by = ? AND t.position = ? AND (t.position <> 2 OR a.sex = 'M') AND t.status IN ('ready', 'done')
     ORDER BY t.status DESC, a.created_at DESC LIMIT 200`).bind(account.issued_by, position).all();
   return page("Задачи подразделения", `<div class="page-heading"><p class="kicker">${html(label)}</p><h1>Задачи подразделения</h1></div>
 <section class="panel form-panel"><h2>${html(label)}</h2>
@@ -627,7 +638,7 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
-  const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule)\/)?$/.exec(path);
+  const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule|sex)\/)?$/.exec(path);
   const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|demo-fill|navigate)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
@@ -661,6 +672,7 @@ async function workflowHandle(request, env, url) {
       if (!match[2] && request.method === "GET") return staffRoute(env, account, employee);
       if (match[2] === "export" && request.method === "POST") return staffExport(env, account, employee);
       if (match[2] === "reset" && request.method === "POST") return resetEmployee(env, account, employee, url.origin);
+      if (match[2] === "sex" && request.method === "POST") return updateEmployeeSex(request, env, account, employee);
       if (match[2] === "schedule" && request.method === "POST") {
         const dates = await readForm(request);
         const start = dates?.get("start_date") ?? "";
@@ -718,4 +730,53 @@ async function categoriesPage(request, env, account, url) {
 ${url.searchParams.has("saved") ? '<p class="status status-done" role="status">Изменения сохранены</p>' : ""}
 ${Object.entries(routes.labels).map(([category, original]) => field(category, html(original), { value: labels[category] })).join("")}
 <div><button class="button button-primary">Сохранить</button></div></form>`, { account, layout: "narrow", status: error ? 400 : 200 });
+}
+
+function employeeSexFields(sex, military, suffix = "new") {
+  return `<div data-military-fields class="stack">
+<div class="field"><label for="sex-${suffix}">Пол</label><select required name="sex" id="sex-${suffix}">
+${options({ M: "М", F: "Ж" }, "Выберите пол", sex)}</select></div>
+<div class="field" data-military-choice><label for="military-${suffix}">Воинский учёт</label><select name="military" id="military-${suffix}">
+${options({ yes: "Требуется", no: "Не требуется" }, "Выберите вариант", military)}</select>
+<p class="muted">Указывается для мужчин.</p></div>
+<p class="muted" data-military-skip hidden>Воинский учёт не требуется.</p></div>`;
+}
+
+function validSexChoice(sex, military) {
+  return sex === "F" || (sex === "M" && ["yes", "no"].includes(military));
+}
+
+function visibleMilitaryTask(employee, task) {
+  if (task.position !== 2 || employee.sex === "M") return task;
+  if (employee.sex === "F") return { ...task, status: "skipped" };
+  return finalStatus(task.status) ? task : { ...task, status: "waiting" };
+}
+
+async function updateEmployeeSex(request, env, account, employee) {
+  const form = await readForm(request);
+  const sex = form?.get("sex");
+  const military = form?.get("military");
+  if (!validSexChoice(sex, military)) {
+    return problem("Проверьте карточку", "Укажите пол. Для мужчины также выберите, требуется ли воинский учёт.", 400, account);
+  }
+  const db = env.DB;
+  const task = await taskFor(db, employee.id, 2);
+  if (!task) return problem("Этап недоступен", "Откройте маршрут сотрудника.", 404, account);
+  const required = sex === "M" && military === "yes";
+  const target = required ? (["ready", "done"].includes(task.status) ? task.status : "waiting") : "skipped";
+  const audit = required ? "military_required" : "military_skipped";
+  const result = await db.batch([
+    db.prepare(`UPDATE accounts SET sex=? WHERE id=? AND issued_by=?
+      AND EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id=? AND position=2 AND revision=?)`)
+      .bind(sex, employee.id, account.id, employee.id, task.revision),
+    db.prepare(`INSERT INTO workflow_events(employee_id,position,actor_id,action,occurred_at,from_status,to_status)
+      SELECT employee_id,position,?,?,?,status,? FROM onboarding_tasks
+      WHERE employee_id=? AND position=2 AND revision=? AND status<>?`)
+      .bind(account.id, audit, Date.now(), target, employee.id, task.revision, target),
+    db.prepare(`UPDATE onboarding_tasks SET status=?,revision=revision+1 WHERE employee_id=? AND position=2 AND revision=?`)
+      .bind(target, employee.id, task.revision),
+    ...openTasks(db, account, employee),
+  ]);
+  if (!result[2].meta.changes) return problem("Карточка обновилась", "Откройте маршрут и повторите изменение.", 409, account);
+  return redirect(`/staff/route/${employee.id}/`);
 }

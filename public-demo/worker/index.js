@@ -120,8 +120,7 @@ ${field("full_name", "Фамилия, имя и отчество", { value: valu
 ${field("department", "Кафедра или подразделение", { value: values.department })}
 <div class="field"><label for="route_type">Категория и основание приёма</label><select required name="route_type" id="route_type">
 ${options(account.category_labels ?? routes.labels, "Выберите категорию", values.routeType)}</select></div>
-<div class="field"><label for="military">Воинский учёт</label><select required name="military" id="military">
-${options({ yes: "Требуется", no: "Не требуется" }, "Выберите вариант", values.military)}</select></div>
+${employeeSexFields(values.sex, values.military)}
 <div class="date-fields"><div class="field"><label for="start_date">Первый рабочий день</label><input type="date" name="start_date" id="start_date" value="${html(values.startDate)}"></div>
 <div class="field"><label for="due_date">Срок оформления (по необходимости)</label>
 <input type="date" name="due_date" id="due_date" value="${html(values.dueDate)}"></div></div>
@@ -274,13 +273,14 @@ async function issueEmployee(db, account, form, origin) {
     fullName: (form.get("full_name") ?? "").trim(),
     department: (form.get("department") ?? "").trim(),
     routeType: form.get("route_type") ?? "",
+    sex: form.get("sex") ?? "",
     military: form.get("military") ?? "",
     dueDate: form.get("due_date") ?? "",
     startDate: form.get("start_date") ?? "",
   };
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(values.id)
     || !values.fullName || values.fullName.length > 150 || !values.department || values.department.length > 150
-    || !Object.hasOwn(routes.labels, values.routeType) || !["yes", "no"].includes(values.military)
+    || !Object.hasOwn(routes.labels, values.routeType) || !validSexChoice(values.sex, values.military)
     || [values.dueDate, values.startDate].some(date => date && !validDay(date))) {
     return newEmployeePage(account, values, "Проверьте поля и выберите параметры маршрута.", 400);
   }
@@ -292,12 +292,12 @@ async function issueEmployee(db, account, form, origin) {
   const spec = await savedSpec(db, account.id, values.routeType);
   const statements = [
     db.prepare(`INSERT INTO accounts
-      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec, start_date)
-      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec), values.startDate),
+      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec, start_date, sex)
+      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec), values.startDate, values.sex),
     ...tasks.map(task => db.prepare("INSERT INTO onboarding_tasks (employee_id, position, title, description, status, resources) VALUES (?, ?, ?, ?, ?, ?)").bind(
       values.id, task.position, task.title, task.description,
-      task.code === "military" && values.military === "no" ? "skipped" : task.status,
+      task.code === "military" && (values.sex !== "M" || values.military !== "yes") ? "skipped" : task.status,
       JSON.stringify(task.resources),
     )),
   ];
@@ -408,7 +408,7 @@ async function handle(request, env) {
     directoryFor(env.DB, account.issued_by),
   ]);
   if (path === "/employee/welcome/") return employeeWelcome(account, results, locations);
-  return checklistPage({ ...account, category_labels: await categoryLabels(env.DB, account.issued_by) }, results, locations);
+  return checklistPage({ ...account, category_labels: await categoryLabels(env.DB, account.issued_by) }, results.map(task => visibleMilitaryTask(account, task)), locations);
 }
 
 export default {

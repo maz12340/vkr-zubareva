@@ -13,6 +13,11 @@ class RouteType(models.TextChoices):
     FACILITIES = "facilities", "Административно-хозяйственный состав"
 
 
+class Sex(models.TextChoices):
+    MALE = "M", "М"
+    FEMALE = "F", "Ж"
+
+
 class Employee(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
@@ -22,6 +27,7 @@ class Employee(models.Model):
     full_name = models.CharField(max_length=150)
     department = models.CharField(max_length=150)
     route_type = models.CharField(max_length=12, choices=RouteType.choices)
+    sex = models.CharField(max_length=1, choices=Sex.choices, default="")
     must_change_password = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

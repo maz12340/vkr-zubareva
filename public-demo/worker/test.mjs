@@ -74,7 +74,7 @@ assert.equal((await hr.request("/sign-in/", "POST", { username: "kadry-demo", pa
 assert.equal((await hr.request("/sign-out/", "POST", undefined, "https://outside.test")).status, 403);
 const formPage = await hr.request("/staff/new/");
 const submissionId = /name="submission_id" value="([^"]+)"/.exec(formPage.text)[1];
-const fields = { full_name: "Демо Тест", department: "Кафедра Тест", route_type: "faculty", military: "no", submission_id: submissionId };
+const fields = { full_name: "Демо Тест", department: "Кафедра Тест", route_type: "faculty", sex: "F", military: "no", submission_id: submissionId };
 const issued = await hr.request("/staff/new/", "POST", fields);
 assert.equal(issued.status, 200);
 const username = /id="issued-login">([^<]+)</.exec(issued.text)[1];
@@ -202,7 +202,7 @@ const getRole = async (browser, role, target) => {
 };
 await getRole(visitor, "employee", "/employee/checklist/");
 const employeePage = await visitor.request("/employee/checklist/");
-assert.match(employeePage.text, /Анна Волкова/);
+assert.match(employeePage.text, /Андрей Волков/);
 assert.match(employeePage.text, /Переключить роль/);
 const demoTask = /href="(\/workflow\/[a-f0-9-]+\/1\/)"/.exec(employeePage.text)[1];
 assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).to, demoTask);
@@ -333,7 +333,7 @@ assert.match((await employee.request("/inbox/")).text, /Разовый проп�
 
 await getRole(visitor, "department", "/department/");
 const departmentView = await visitor.request("/department/");
-assert.match(departmentView.text, /Анна Волкова/);
+assert.match(departmentView.text, /Андрей Волков/);
 assert.doesNotMatch(departmentView.text, /Павел Морозов/);
 assert.equal((await visitor.request("/department/publish/", "POST", {
   starts_at: "2030-05-02T13:00", title: "Встреча учебной кафедры", agenda: "План работы", meeting_url: "https://example.com/meeting",
@@ -347,3 +347,40 @@ const meeting = /name="meeting" value="([^"]+)"/.exec(meetings.text)[1];
 assert.equal((await visitor.request("/department/respond/", "POST", { meeting, response: "yes" })).to, "/department/");
 assert.match((await visitor.request("/department/")).text, /Участие подтверждено/);
 console.log("Analytics, CSV, scoped notices, referral, visit and pass, department meeting and RSVP passed.");
+
+const normalHr = new Browser("192.0.2.81");
+assert.equal((await normalHr.request("/sign-in/", "POST", { username: "kadry-demo", password: demoPassword })).to, "/staff/");
+const newRecord = await normalHr.request("/staff/new/");
+assert.match(newRecord.text, /name="sex"/);
+const extraId = /name="submission_id" value="([^"]+)"/.exec(newRecord.text)[1];
+const extra = { ...fields, submission_id: extraId, full_name: "Тестовый сотрудник" };
+assert.equal((await normalHr.request("/staff/new/", "POST", { ...extra, sex: "", military: "yes" })).status, 400);
+assert.equal((await normalHr.request("/staff/new/", "POST", { ...extra, sex: "M", military: "" })).status, 400);
+const female = await normalHr.request("/staff/new/", "POST", { ...extra, sex: "F", military: "yes" });
+assert.equal(female.status, 200);
+assert.deepEqual(
+  { ...sqlite.prepare("SELECT sex,status FROM accounts JOIN onboarding_tasks ON id=employee_id WHERE id=? AND position=2").get(extraId) },
+  { sex: "F", status: "skipped" },
+);
+const militaryDesk = await createDuty("military", 82);
+assert.doesNotMatch((await militaryDesk.request("/duties/")).text, /Тестовый сотрудник/);
+const militaryPath = `/workflow/${extraId}/2/`;
+assert.equal((await militaryDesk.request(militaryPath + "complete/", "POST", { revision: 0 })).status, 404);
+const femaleAccount = new Browser("192.0.2.83");
+const femaleLogin = /id="issued-login">([^<]+)</.exec(female.text)[1];
+const femalePass = /id="issued-password">([^<]+)</.exec(female.text)[1];
+await femaleAccount.request("/sign-in/", "POST", { username: femaleLogin, password: femalePass });
+await femaleAccount.request("/employee/password/", "POST", {
+  old_password: femalePass, new_password: "FemaleFixture!1245", confirmation: "FemaleFixture!1245",
+});
+assert.match((await femaleAccount.request(militaryPath)).text, /Этот этап не входит в маршрут сотрудника/);
+assert.equal((await femaleAccount.request(militaryPath + "upload/", "POST", fileForm(0, "test.pdf"))).status, 403);
+assert.equal((await normalHr.request(`/staff/route/${extraId}/sex/`, "POST", { sex: "M", military: "yes" })).status, 303);
+assert.equal(sqlite.prepare("SELECT status FROM onboarding_tasks WHERE employee_id=? AND position=2").get(extraId).status, "waiting");
+sqlite.prepare("UPDATE onboarding_tasks SET status='done' WHERE employee_id=? AND position=1").run(extraId);
+await normalHr.request(`/staff/route/${extraId}/sex/`, "POST", { sex: "M", military: "yes" });
+assert.match((await militaryDesk.request("/duties/")).text, /Тестовый сотрудник/);
+assert.match((await militaryDesk.request(militaryPath)).text, /Подтвердить выполнение/);
+assert.equal((await normalHr.request(`/staff/route/${extraId}/sex/`, "POST", { sex: "M", military: "no" })).status, 303);
+assert.doesNotMatch((await militaryDesk.request("/duties/")).text, /Тестовый сотрудник/);
+console.log("Required sex field, bypass-proof female exclusion, direct access checks and conditional male stage passed.");

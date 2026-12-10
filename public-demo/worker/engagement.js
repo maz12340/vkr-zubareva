@@ -83,7 +83,7 @@ async function inbox(request, env, account) {
     filter = "owner.issued_by = ? AND e.action = 'submit'";
     params = [account.id];
   } else if (position) {
-    filter = "owner.issued_by = ? AND e.position = ? AND e.action = 'ready'";
+    filter = "owner.issued_by = ? AND e.position = ? AND e.action = 'ready' AND (e.position <> 2 OR owner.sex = 'M')";
     params = [account.issued_by, position];
   }
   const [activity, notices] = await Promise.all([

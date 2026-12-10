@@ -113,3 +113,5 @@ progress { width: 100%; height: 9px; accent-color: var(--primary); vertical-alig
   .task-status { grid-column: 2; text-align: left; }
   td, th { padding: .65rem .85rem; }
 }
+
+.field[hidden] { display: none; }

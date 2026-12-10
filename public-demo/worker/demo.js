@@ -23,11 +23,11 @@ function demoRedirect(location, session, token) {
 }
 
 function demoAccount(db, id, fields) {
-  const [role, duty, name, department, category, supervisor] = fields;
+  const [role, duty, name, department, category, supervisor, sex = ""] = fields;
   return db.prepare(`INSERT INTO accounts
-    (id, username, password_hash, role, duty, full_name, department, route_type, issued_by, created_at, start_date)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
-    .bind(id, `demo-${id}`, "!demo", role, duty, name, department, category, supervisor, Date.now(), role === "employee" ? moscowDay(new Date(Date.now() + 7 * 86400000)) : "");
+    (id, username, password_hash, role, duty, full_name, department, route_type, issued_by, created_at, start_date, sex)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
+    .bind(id, `demo-${id}`, "!demo", role, duty, name, department, category, supervisor, Date.now(), role === "employee" ? moscowDay(new Date(Date.now() + 7 * 86400000)) : "", sex);
 }
 
 function demoRoute(db, id, category, needsMilitary) {
@@ -50,8 +50,8 @@ async function startDemo(env, request, destination = "/demo/", fresh = false) {
     const roleEntries = [["admin", ["Администратор", 0]], ...Object.entries(staffDuties)];
     const seed = [
       demoAccount(db, owner, ["hr", "", "Мария Соколова", "УКО", "", null]),
-      demoAccount(db, example, ["employee", "", "Анна Волкова", "Кафедра экономики", "faculty", owner]),
-      demoAccount(db, second, ["employee", "", "Павел Морозов", "Научное подразделение", "research", owner]),
+      demoAccount(db, example, ["employee", "", "Андрей Волков", "Кафедра экономики", "faculty", owner, "M"]),
+      demoAccount(db, second, ["employee", "", "Павел Морозов", "Научное подразделение", "research", owner, "M"]),
       db.prepare("INSERT INTO demo_workspaces VALUES (?, ?, ?, ?, ?)")
         .bind(owner, await digest(token), example, second, Date.now() + demoDays * 86400000),
       ...roleEntries.map(([role, [title]]) => demoAccount(db, crypto.randomUUID(), ["hr", role, title, title, "", owner])),
@@ -98,7 +98,7 @@ function demoBanner(account) {
 }
 
 const demoProfiles = [
-  { role: "employee", name: "Анна Волкова", category: "faculty", description: "ППС · включает воинский учёт" },
+  { role: "employee", name: "Андрей Волков", category: "faculty", description: "ППС · включает воинский учёт" },
   { role: "researcher", name: "Павел Морозов", category: "research", description: "Научная работа · воинский учёт не требуется" },
   { role: "office", name: "Ирина Белова", category: "admin", description: "Административный персонал · оформление перед инструктажами" },
 ];
@@ -108,7 +108,7 @@ async function demoOffice(db, owner) {
   const id = [key.slice(0, 8), key.slice(8, 12), key.slice(12, 16), key.slice(16, 20), key.slice(20)].join("-");
   if (!(await db.prepare("SELECT id FROM accounts WHERE id = ?").bind(id).first())) {
     await db.batch([
-      demoAccount(db, id, ["employee", "", "Ирина Белова", "Административное подразделение", "admin", owner]),
+      demoAccount(db, id, ["employee", "", "Ирина Белова", "Административное подразделение", "admin", owner, "F"]),
       ...demoRoute(db, id, "admin", false),
     ]);
   }
@@ -167,7 +167,16 @@ async function demoHandle(request, env, url) {
   }
   if (path === "/demo/start/" || path === "/demo/restart/") return startDemo(env, request, "/demo/", path.endsWith("restart/"));
   const workspace = await currentDemo(env.DB, request);
-  if (workspace) workspace.office_id = await demoOffice(env.DB, workspace.owner_id);
+  if (workspace) {
+    workspace.office_id = await demoOffice(env.DB, workspace.owner_id);
+    const unknown = await env.DB.prepare("SELECT id FROM accounts WHERE id IN (?,?,?) AND sex='' LIMIT 1")
+      .bind(workspace.example_id, workspace.second_id, workspace.office_id).first();
+    if (unknown) await env.DB.batch([
+      env.DB.prepare("UPDATE accounts SET sex='M',full_name='Андрей Волков' WHERE id=? AND sex=''").bind(workspace.example_id),
+      env.DB.prepare("UPDATE accounts SET sex='M' WHERE id=? AND sex=''").bind(workspace.second_id),
+      env.DB.prepare("UPDATE accounts SET sex='F' WHERE id=? AND sex=''").bind(workspace.office_id),
+    ]);
+  }
   if (path === "/demo/") {
     const account = workspace ? await sessionFor(env.DB, request) : null;
     const taskLists = workspace ? await Promise.all([workspace.example_id, workspace.second_id, workspace.office_id].map(async id =>

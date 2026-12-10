@@ -39,7 +39,7 @@ function employeeTaskQuery(db, id) {
 
 async function employeeResume(db, account) {
   const { results } = await employeeTaskQuery(db, account.id).all();
-  const task = resumeTask(account, orderedEmployeeTasks(account, results));
+  const task = resumeTask(account, orderedEmployeeTasks(account, results.map(item => visibleMilitaryTask(account, item))));
   return redirect(task ? taskUrl(account, task.position) : "/employee/checklist/");
 }
 
@@ -55,7 +55,7 @@ async function moveEmployeeStep(db, account, task, request) {
     return problem("Не удалось перейти", "Откройте этап и выберите направление ещё раз.", 400, account);
   }
   const { results } = await employeeTaskQuery(db, account.id).all();
-  const adjacent = adjacentTask(orderedEmployeeTasks(account, results), task.position, direction);
+  const adjacent = adjacentTask(orderedEmployeeTasks(account, results.map(item => visibleMilitaryTask(account, item))), task.position, direction);
   await db.prepare("UPDATE accounts SET wizard_position = ? WHERE id = ?")
     .bind(adjacent?.position ?? task.position, account.id).run();
   return redirect(adjacent ? taskUrl(account, adjacent.position) : "/employee/checklist/");
