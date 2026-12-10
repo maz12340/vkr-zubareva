@@ -49,7 +49,7 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
     const owner = crypto.randomUUID();
     const example = crypto.randomUUID();
     const second = crypto.randomUUID();
-    const roleEntries = [["admin", ["Администратор", 0]], ...Object.entries(staffDuties)];
+    const roleEntries = [["admin", ["Администратор", 0]], ...Object.entries(staffDuties).filter(([role]) => !demoRecordedDuties.has(role))];
     const seed = [
       demoAccount(db, owner, ["hr", "", "Мария Соколова", "УКО", "", null]),
       demoAccount(db, example, ["employee", "", demoProfiles[0].name, "Кафедра экономики", "faculty", owner, "M"]),
@@ -63,12 +63,13 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
     await db.batch(seed);
     workspace = { owner_id: owner, example_id: example, second_id: second, seed_progress: Number(seedProgress) };
   }
+  const profiles = await prepareDemoProfiles(env, workspace);
   const targetId = employee
-    ? (await prepareDemoProfiles(env, workspace)).find(profile => profile.role === "teacher").id
+    ? profiles.find(profile => profile.role === "teacher").id
     : workspace.owner_id;
   const previous = readToken(request);
   const session = await startSession(db, { id: targetId, session_version: 0 }, previous ? await digest(previous) : null);
-  return demoRedirect(employee ? "/employee/checklist/" : "/demo/", session, token);
+  return demoRedirect(employee ? "/employee/checklist/" : fresh ? "/demo/" : "/staff/", session, token);
 }
 
 const demoProfiles = [
@@ -89,19 +90,20 @@ const demoCompletedDuties = {
 
 const demoRoles = {
   hr: "Кадровик УКО",
-  hrFacilities: "Кадровик УКО · хозяйственная служба",
   ...Object.fromEntries(demoProfiles.map(profile => [profile.role, profile.title])),
   admin: "Администратор",
   department: "Кафедра",
-  ...Object.fromEntries(Object.entries(staffDuties).map(([key, [title]]) => [key, title])),
+  ...Object.fromEntries(Object.entries(staffDuties).filter(([role]) => !demoRecordedDuties.has(role)).map(([key, [title]]) => [key, title])),
 };
+
+const demoMenuRoles = Object.fromEntries(Object.entries(demoRoles).filter(([role]) =>
+  !["support", "facultyExtra"].includes(role)));
 
 function currentDemoRole(account, workspace) {
   if (account?.id === workspace.owner_id) return "hr";
-  if (account?.id === workspace.facilities_owner_id) return "hrFacilities";
   const profile = workspace.profiles.find(item => item.id === account?.id);
   if (profile) return profile.role;
-  if (account && [workspace.owner_id, workspace.facilities_owner_id].includes(account.issued_by)) return account.duty;
+  if (account?.issued_by === workspace.owner_id) return account.duty;
   return "";
 }
 
@@ -122,9 +124,9 @@ function demoEmployeeOnly(account) {
 
 function demoBanner(account) {
   if (account.role === "employee") return `<div class="demo-banner"><a href="/employee/checklist/">Мой маршрут</a><span>Учебная роль — сотрудник</span></div>`;
-  return `<div class="demo-banner"><a href="/demo/">Демо-центр</a><span>Учебная роль — ${html(demoRoles[account.duty || (account.id === account.demo_facilities_owner ? "hrFacilities" : "hr")])}</span>
+  return `<div class="demo-banner"><a href="/demo/">Демо-центр</a><span>Учебная роль — ${html(demoRoles[account.duty || "hr"])}</span>
 <form action="/demo/role/" method="post"><label for="quick-role" class="sr-only">Переключить роль</label>
-<select id="quick-role" name="role" required>${options({ ...demoRoles, facultyExtra: demoProfiles.find(profile => profile.role === "facultyExtra").name }, "Переключить роль", "")}</select>
+<select id="quick-role" name="role" required>${options(demoMenuRoles, "Переключить роль", "")}</select>
 <button class="button button-outline">Открыть</button></form></div>`;
 }
 
@@ -136,25 +138,8 @@ async function demoProfileId(workspace, profile) {
   return [key.slice(0, 8), key.slice(8, 12), key.slice(12, 16), key.slice(16, 20), key.slice(20)].join("-");
 }
 
-async function prepareDemoFacilitiesDesk(db, workspace) {
-  if (workspace.facilities_owner_id) return;
-  const ownerId = await demoProfileId(workspace, { role: "hrFacilities" });
-  const employeeId = await demoProfileId(workspace, { role: "facilities" });
-  const duties = await Promise.all(Object.entries(staffDuties).map(async ([duty, [title]]) =>
-    demoAccount(db, await demoProfileId(workspace, { role: "facilities:" + duty }),
-      ["hr", duty, title, title, "", ownerId])));
-  await db.batch([
-    demoAccount(db, ownerId, ["hr", "", "Наталья Ильина", "УКО · хозяйственная служба", "", null]),
-    ...duties,
-    db.prepare("UPDATE demo_workspaces SET facilities_owner_id=? WHERE owner_id=?").bind(ownerId, workspace.owner_id),
-    db.prepare("UPDATE accounts SET issued_by=? WHERE id=? AND issued_by=?").bind(ownerId, employeeId, workspace.owner_id),
-  ]);
-  workspace.facilities_owner_id = ownerId;
-}
-
 async function prepareDemoProfiles(env, workspace) {
   const db = env.DB;
-  await prepareDemoFacilitiesDesk(db, workspace);
   const owner = workspace.owner_id;
   const dutyRows = workspace.seed_progress
     ? (await db.prepare("SELECT id, duty FROM accounts WHERE issued_by=? AND role='hr'").bind(owner).all()).results
@@ -164,12 +149,11 @@ async function prepareDemoProfiles(env, workspace) {
   const legacyNames = ["Андрей Волков", "Павел Морозов", "Ирина Белова"];
   const profiles = [];
   for (const [index, profile] of demoProfiles.entries()) {
-    const supervisor = profile.category === "facilities" ? workspace.facilities_owner_id : owner;
     const id = await demoProfileId(workspace, profile);
     let employee = await db.prepare("SELECT * FROM accounts WHERE id=?").bind(id).first();
     if (!employee) {
       await db.batch([
-        demoAccount(db, id, ["employee", "", profile.name, profile.department, profile.category, supervisor, profile.sex]),
+        demoAccount(db, id, ["employee", "", profile.name, profile.department, profile.category, owner, profile.sex]),
         ...demoRoute(db, id, profile.category, profile.sex === "M" && Boolean(profile.military)),
       ]);
     } else if (employee.full_name === legacyNames[index] || !employee.sex) {
@@ -186,7 +170,7 @@ async function prepareDemoProfiles(env, workspace) {
         await changeTask(db, employee, employee, await taskFor(db, id, 1), "submit", "review");
         await changeTask(db, hr, employee, await taskFor(db, id, 1), "approve", "done");
         for (const step of preset) {
-          const [actor, position] = Number.isInteger(step) ? [hr, step] : [actors.get(step), staffDuties[step][1]];
+          const [actor, position] = Number.isInteger(step) ? [hr, step] : [demoRecordedDuties.has(step) ? hr : actors.get(step), staffDuties[step][1]];
           const task = await taskFor(db, id, position);
           if (actor && task.status === "ready") await changeTask(db, actor, employee, task, "done", "done", "Учебная отметка");
         }
@@ -202,7 +186,7 @@ function demoStageSummary(profile, tasks) {
   const started = Boolean(done || tasks[0]?.wizard_position);
   return `<article class="panel form-panel demo-sample">
 <p class="eyebrow">${html(demoRoles[profile.role])}</p><h3>${html(profile.name)}</h3>
-<div class="demo-profile-meta"><p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: ${profile.category === "facilities" ? "Наталья Ильина" : "Мария Соколова"}</p></div>
+<div class="demo-profile-meta"><p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: Мария Соколова</p></div>
 <div class="sample-progress"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Прогресс — ${profile.name}"></progress>
 ${demoRoleForm(profile.role, started ? "Продолжить маршрут" : "Начать маршрут", profile.role === "employee", started ? "steps" : "welcome")}
@@ -226,24 +210,24 @@ ${quickEmployeeForm()}
 <a class="button button-outline" href="/sign-in/">Войти по логину</a></div>`}</div>
 <div class="welcome-date demo-hero-summary"><strong>${demoProfiles.length}</strong><span>учебных маршрутов</span></div></section>
 ${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
-${buttonForm("/demo/restart/", "Открыть новый сценарий", undefined, "", true)}</div>
+<div class="actions">${active === "hr" ? '<a class="button button-primary" href="/staff/new/">Новый сотрудник</a>' : ""}
+${buttonForm("/demo/restart/", "Открыть новый сценарий", undefined, "", true)}</div></div>
 <p class="muted demo-route-intro">Это общая витрина для защиты ВКР, а не рабочий реестр кадровика. В реальной работе общий обзор доступен руководителю УКО либо пользователю с соответствующими полномочиями. В каждом кадровом кабинете видны только закреплённые за ним сотрудники.</p>
-${workspace.preset_version === 0 ? `<p class="muted">В браузере сохранён предыдущий набор. Нажмите «Открыть новый сценарий», чтобы загрузить семь актуальных маршрутов.</p><details class="demo-reset"><summary>Карточки предыдущего набора</summary>` : ""}${[false, true].map(facilities => `<div class="demo-desk"><div class="demo-desk-title"><h3>${facilities ? "УКО · административно-хозяйственный персонал" : "УКО · основной кадровый кабинет"}</h3><span class="muted">${facilities ? "Наталья Ильина" : "Мария Соколова"}</span></div><div class="demo-profile-grid">${workspace.profiles.map((profile, index) => (profile.category === "facilities") === facilities ? demoStageSummary(profile, taskLists[index]) : "").join("")}</div></div>`).join("")}${workspace.preset_version === 0 ? "</details>" : ""}</section>
+${workspace.preset_version === 0 ? `<p class="muted">В браузере сохранён предыдущий набор. Нажмите «Открыть новый сценарий», чтобы загрузить семь актуальных маршрутов.</p><details class="demo-reset"><summary>Карточки предыдущего набора</summary>` : ""}<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div>${workspace.preset_version === 0 ? "</details>" : ""}</section>
 <div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как сотрудник получает доступ</h2>
 <p>После подтверждения кандидатуры, до официального трудоустройства, ответственный кадровик УКО создаёт карточку в пределах назначенных категорий. Система формирует маршрут и данные для входа. Кадровик передаёт ссылку, логин и временный пароль; сотрудник меняет пароль при первом входе и начинает оформление. Самостоятельная регистрация не предусмотрена.</p><h3>Как пройти сценарий</h3>
 <ol><li>Открой маршрут с 0% и выбери «Подставить учебные документы» и отправь комплект.</li>
-<li>Выйди из кабинета сотрудника. Войди с логином masha и паролем 1234, открой кабинет кадровика, указанного в карточке, и согласуй комплект или верни его с комментарием.</li>
-<li>Переключайся между подразделениями и закрывай доступные задачи. В кабинете УКО отметь договор и приказ.</li></ol></section>
-<section class="panel form-panel"><h2>Действия команды</h2><p class="muted">Выбери кабинет кадровика по карточке сотрудника. Кабинеты подразделений откроются для его группы оформления.</p>
-${demoRoleForm("hr", "УКО · основной кабинет", active === "hr")}
-${demoRoleForm("hrFacilities", "УКО · хозяйственная служба", active === "hrFacilities")}
+<li>Выйди из кабинета сотрудника. Войди с логином masha и паролем 1234, открой кабинет УКО и согласуй комплект или верни его с комментарием.</li>
+<li>Переключайся между подразделениями и закрывай доступные задачи. В кабинете УКО отметь результаты воинского учёта и медосмотра, договор и приказ.</li></ol></section>
+<section class="panel form-panel"><h2>Действия команды</h2><p class="muted">В кабинете УКО создают карточки и проверяют комплекты всех категорий. У остальных подразделений свои задачи.</p>
+${demoRoleForm("hr", "Открыть кабинет УКО", active === "hr")}
 <details class="demo-roles"><summary>Подразделения и администрирование</summary>
-<div class="role-list">${Object.entries(demoRoles).filter(([role]) => !["hr", "hrFacilities", ...demoProfiles.map(profile => profile.role)].includes(role))
+<div class="role-list">${Object.entries(demoMenuRoles).filter(([role]) => !["hr", ...demoProfiles.map(profile => profile.role)].includes(role))
   .map(([role, label]) => demoRoleForm(role, label, role === active)).join("")}</div></details></section></div>
 <details class="demo-reset"><summary>Начать демонстрацию заново</summary><p>Откроется новый учебный сценарий.</p>
 ${buttonForm("/demo/empty/", "Начать с нуля")}</details>` : `<div class="demo-profile-grid entry-profiles">
 ${demoProfiles.map(profile => `<section class="panel form-panel"><h2>${html(demoRoles[profile.role])}</h2>
-<p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: ${profile.category === "facilities" ? "Наталья Ильина" : "Мария Соколова"}</p><ul class="entry-stages">${phaseDefinitions(profile.category).map(phase => `<li>${html(phase.title)}</li>`).join("")}</ul></section>`).join("")}</div>`}`;
+<p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: Мария Соколова</p><ul class="entry-stages">${phaseDefinitions(profile.category).map(phase => `<li>${html(phase.title)}</li>`).join("")}</ul></section>`).join("")}</div>`}`;
   return page("Демонстрация", content, { account: displayAccount });
 }
 
@@ -279,10 +263,8 @@ async function demoHandle(request, env, url) {
   const role = form?.get("role");
   if (!Object.hasOwn(demoRoles, role ?? "")) return redirect("/demo/");
   let target;
-  const facilitiesDesk = [account.id, account.issued_by].includes(workspace.facilities_owner_id);
-  const scope = facilitiesDesk ? workspace.facilities_owner_id : workspace.owner_id;
-  if (["hr", "hrFacilities", ...demoProfiles.map(profile => profile.role)].includes(role)) {
-    const id = role === "hr" ? workspace.owner_id : role === "hrFacilities" ? workspace.facilities_owner_id : workspace.profiles.find(profile => profile.role === role).id;
+  if (["hr", ...demoProfiles.map(profile => profile.role)].includes(role)) {
+    const id = role === "hr" ? workspace.owner_id : workspace.profiles.find(profile => profile.role === role).id;
     target = await env.DB.prepare("SELECT * FROM accounts WHERE id = ?").bind(id).first();
   } else {
     if (role === "department") {
@@ -295,7 +277,7 @@ async function demoHandle(request, env, url) {
       }
     }
     target = await env.DB.prepare("SELECT * FROM accounts WHERE issued_by = ? AND duty = ? ORDER BY created_at LIMIT 1")
-      .bind(staffDuties[role] ? scope : workspace.owner_id, role).first();
+      .bind(workspace.owner_id, role).first();
   }
   if (!target) return problem("Роль недоступна", "Запустите новый учебный сценарий.", 404);
   const old = readToken(request);

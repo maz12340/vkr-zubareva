@@ -50,6 +50,7 @@ p { line-height: 1.5; }
 .login-panel > p { margin-bottom: 1.6rem; }
 .quick-employee { display: grid; gap: .75rem; margin-top: 1.35rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
 .quick-employee p { margin: 0; }
+.login-panel > .demo-credentials { margin: .85rem 0 0; font-size: .85rem; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 42px; padding: .65rem 1rem; border: 1px solid transparent; border-radius: 10px; text-decoration: none; font-weight: 650; text-align: center; line-height: 1.25; }
 .button-primary { color: white; background: var(--primary); }
 .button-primary:hover { background: var(--primary-dark); }
@@ -360,6 +361,3 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
 .hr-scope { margin-top: .9rem; font-size: .85rem; }
 .hr-scope-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
 .hr-scope-tags span { border: 1px solid var(--line); padding: .3rem .6rem; border-radius: 6px; background: var(--surface); color: var(--muted); }
-.demo-desk { margin-block: 1.3rem; }
-.demo-desk-title { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; justify-content: space-between; margin-bottom: .65rem; }
-.demo-desk-title h3 { font-size: 1rem; }

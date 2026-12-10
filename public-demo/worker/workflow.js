@@ -10,6 +10,8 @@ const staffDuties = {
   guard: ["Управление режима и охраны", 11],
   payroll: ["Бухгалтерия", 12],
 };
+const demoRecordedDuties = new Set(["medical", "military"]);
+const demoRecordedPositions = [...demoRecordedDuties].map(role => staffDuties[role][1]);
 const owners = Object.fromEntries(Object.values(staffDuties).map(([label, position]) => [position, label]));
 const ukoContact = "+7 (499) 943-93-52 (УКО)";
 const defaultDirectory = {
@@ -32,6 +34,9 @@ const canEdit = status => ["ready", "returned"].includes(status);
 const finalStatus = status => ["done", "skipped"].includes(status);
 const hasUploads = position => [1, 2, 4, 5, 6, 7, 8, 9].includes(position);
 const staffOnly = user => user.role === "hr" && !user.duty;
+const canConfirmTask = (user, position) => user.duty
+  ? staffDuties[user.duty]?.[1] === position
+  : staffOnly(user) && ([8, 9].includes(position) || (user.demo_access && demoRecordedPositions.includes(position)));
 const canConfigure = user => staffOnly(user) || user.duty === "admin";
 const settingsOwner = user => user.duty ? user.issued_by : user.id;
 const departmentDuty = ["Кафедра", 0];
@@ -192,8 +197,7 @@ ${buttonForm(url + "approve/", "Согласовать комплект", task.r
 ${buttonForm(url + "return/", "Вернуть на исправление", task.revision,
       `<fieldset><legend>Позиции для исправления</legend>${spec.map((item, index) => `<label class="check-option"><input type="checkbox" name="slot" value="${index}">${html(item.label)}</label>`).join("")}</fieldset>
       ${textarea("comment", "Комментарий для сотрудника").replace("<textarea", "<textarea required")}`, true)}</section>` : "";
-  const confirm = task.position > 1 && task.status === "ready" && !isEmployee
-    && (user.duty || [8, 9].includes(task.position))
+  const confirm = task.position > 1 && task.status === "ready" && canConfirmTask(user, task.position)
     ? `<section class="panel form-panel">${buttonForm(url + "complete/", "Подтвердить выполнение", task.revision,
       '<div class="field"><label for="completed_on">Дата выполнения (по необходимости)</label><input id="completed_on" name="completed_on" type="date"></div>')}</section>` : "";
   const wizard = isEmployee ? wizardLayout(employee, task, routeTasks) : null;
@@ -202,7 +206,7 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && !employee.sex ? "Кадровик уточнит пол и необходимость воинского учёта в карточке сотрудника." : waitingReason(task.position))}</p>` : ""}</div>
-${isEmployee && task.position > 1 && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(ownerLabel(task.position))}.</p>` : ""}
+${isEmployee && task.position > 1 && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
 <div class="stack"><section class="panel form-panel"><h2>Инструкция</h2>
 ${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Этот этап не входит в маршрут сотрудника." : "Обратитесь в УКО, если нужно уточнить сведения."}</p>`
@@ -426,8 +430,7 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       const files = await filesFor(env.DB, employee.id, position);
       corrections = slots.map(slot => ({ slot, version: files.find(file => file.slot === slot)?.id ?? null }));
     }
-  } else if (action === "complete" && position > 1 && !employeeRole && task.status === "ready" &&
-    (account.duty || [8, 9].includes(position))) {
+  } else if (action === "complete" && position > 1 && task.status === "ready" && canConfirmTask(account, position)) {
     const day = form.get("completed_on") ?? "";
     if (day && !validDay(day)) return show("Проверьте дату выполнения.", 400);
     if (day) comment = "Дата выполнения — " + day.split("-").reverse().join(".");
@@ -514,7 +517,9 @@ ${results.length ? `<ul class="staff-tasks">${results.map(task => `<li><a href="
 async function dutyManagement(request, env, account, origin) {
   const db = env.DB;
   const owner = settingsOwner(account);
-  const availableRoles = staffOnly(account) ? allDuties : { ...staffDuties, department: departmentDuty };
+  const roles = staffOnly(account) ? allDuties : { ...staffDuties, department: departmentDuty };
+  const availableRoles = Object.fromEntries(Object.entries(roles).filter(([role]) =>
+    !account.demo_access || !demoRecordedDuties.has(role)));
   let message = "";
   if (request.method === "POST") {
     const data = await readForm(request);
@@ -539,6 +544,7 @@ async function dutyManagement(request, env, account, origin) {
   }
   const { results } = await db.prepare("SELECT * FROM accounts WHERE issued_by = ? AND duty <> '' ORDER BY created_at DESC LIMIT 200")
     .bind(owner).all();
+  const operators = results.filter(operator => !account.demo_access || !demoRecordedDuties.has(operator.duty));
   return page("Ответственные", `${staffNavigation(account)}<div class="page-heading"><h1>Ответственные подразделения</h1></div>
 <div class="stack"><section class="panel form-panel"><h2>Выдать доступ ответственному</h2>
 <form action="/staff/duties/" method="post" class="stack">${errorMessage(message)}
@@ -549,7 +555,7 @@ ${options(Object.fromEntries(Object.entries(availableRoles).map(([key, [title]])
 <div class="field"><label for="department_scope">Назначенная кафедра (для роли «Кафедра»)</label><input id="department_scope" name="department_scope" maxlength="150"></div>
 <div><button class="button button-primary">Выдать доступ</button></div></form></section>
 <section class="panel form-panel"><h2>Действующие учётные записи</h2>
-${results.length ? `<ul class="staff-tasks">${results.map(user => `<li>${html(user.full_name)} · ${html(user.department)} · <code>${html(user.username)}</code></li>`).join("")}</ul>` : '<p class="muted">Учётных записей пока нет.</p>'}</section></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
+${operators.length ? `<ul class="staff-tasks">${operators.map(user => `<li>${html(user.full_name)} · ${html(user.department)} · <code>${html(user.username)}</code></li>`).join("")}</ul>` : '<p class="muted">Учётных записей пока нет.</p>'}</section></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
 }
 
 async function directoryPage(request, env, account, url) {

@@ -195,7 +195,7 @@ const secondDemo = new Browser("192.0.2.32");
 assert.match((await visitor.request("/demo/")).text, /Попробовать без пароля/);
 assert.match((await visitor.request("/sign-in/")).text, /Попробовать без пароля/);
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "wrong" })).status, 401);
-assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
+assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/staff/");
 const seededDemo = (await visitor.request("/demo/")).text;
 assert.equal((seededDemo.match(/class="sample-progress"/g) ?? []).length, 7);
 assert.deepEqual([...seededDemo.matchAll(/<strong>(\d+)%<\/strong>/g)].map(match => Number(match[1])), [20, 20, 80, 0, 0, 0, 0]);
@@ -210,7 +210,7 @@ assert.doesNotMatch(quickChecklist.text, /Переключить роль|Вол
 for (const path of ["/staff/", "/staff/new/", "/staff/analytics/", "/staff/categories/", "/demo-admin/", "/duties/"]) {
   const denied = await secondDemo.request(path);
   assert.equal(denied.status, 403, path);
-  assert.doesNotMatch(denied.text, /Создать сотрудника|Мария Соколова/);
+  assert.doesNotMatch(denied.text, /Новый сотрудник|Мария Соколова/);
 }
 const getRole = async (browser, role, target, screen = "") => {
   const values = { role, screen };
@@ -218,26 +218,27 @@ const getRole = async (browser, role, target, screen = "") => {
   if (response.status === 403) {
     assert.equal((await browser.request("/sign-out/", "POST", {})).to, "/demo/");
     assert.equal((await browser.request("/demo/role/", "POST", values)).to, "/sign-in/");
-    assert.equal((await browser.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
+    assert.equal((await browser.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/staff/");
     response = await browser.request("/demo/role/", "POST", values);
   }
   assert.equal(response.to, target);
   return response;
 };
 await getRole(secondDemo, "hr", "/staff/");
-assert.doesNotMatch((await secondDemo.request("/staff/")).text, /Орлов Дмитрий Алексеевич/);
-const categoryField = page => /<select required name="route_type"[\s\S]+?<\/select>/.exec(page)[0];
-assert.doesNotMatch(categoryField((await secondDemo.request("/staff/new/")).text), /value="facilities"/);
-await getRole(secondDemo, "hrFacilities", "/staff/");
-const facilitiesRoster = (await secondDemo.request("/staff/")).text;
-assert.match(facilitiesRoster, /Орлов Дмитрий Алексеевич/);
-assert.doesNotMatch(facilitiesRoster, /Волков Андрей Сергеевич/);
-const facilitiesForm = categoryField((await secondDemo.request("/staff/new/")).text);
-assert.match(facilitiesForm, /value="facilities"/);
-assert.doesNotMatch(facilitiesForm, /value="faculty"/);
-const facilitiesRoute = /href="(\/staff\/route\/[a-f0-9-]+\/)"/.exec(facilitiesRoster)[1];
-await getRole(secondDemo, "hr", "/staff/");
-assert.equal((await secondDemo.request(facilitiesRoute)).status, 404);
+const unitedRoster = (await secondDemo.request("/staff/")).text;
+assert.match(unitedRoster, /Орлов Дмитрий Алексеевич/);
+assert.match(unitedRoster, /Волков Андрей Сергеевич/);
+assert.match(unitedRoster, /href="\/staff\/new\/">Новый сотрудник/);
+const roleMenu = /<select id="quick-role"[\s\S]+?<\/select>/.exec(unitedRoster)[0];
+assert.doesNotMatch(roleMenu, /value="(?:support|facultyExtra|military|medical|hrFacilities)"/);
+for (const removed of ["military", "medical", "hrFacilities"]) {
+  assert.equal((await secondDemo.request("/demo/role/", "POST", { role: removed })).to, "/demo/");
+}
+const categoryField = /<select required name="route_type"[\s\S]+?<\/select>/.exec((await secondDemo.request("/staff/new/")).text)[0];
+assert.match(categoryField, /value="facilities"/);
+assert.match(categoryField, /value="faculty"/);
+const facilitiesRoute = /href="(\/staff\/route\/[a-f0-9-]+\/)"[^>]*><strong>Орлов Дмитрий Алексеевич/.exec(unitedRoster)[1];
+assert.equal((await secondDemo.request(facilitiesRoute)).status, 200);
 await getRole(secondDemo, "teacher", "/employee/checklist/");
 assert.equal((await secondDemo.request(facilitiesRoute)).status, 403);
 await getRole(visitor, "employee", "/employee/checklist/");
@@ -286,10 +287,10 @@ assert.match((await visitor.request("/employee/checklist/")).text, /<strong>10%<
 const medicalRevision = sqlite.prepare("SELECT revision FROM onboarding_tasks WHERE employee_id = ? AND position = 3").get(demoEmployeeId).revision;
 assert.equal((await visitor.request(demoPrefix + "3/complete/", "POST", { revision: medicalRevision })).status, 403);
 await getRole(visitor, "hr", "/staff/");
-assert.equal((await visitor.request(demoPrefix + "3/complete/", "POST", { revision: medicalRevision })).status, 403);
+assert.match((await visitor.request(demoPrefix + "3/")).text, /Подтвердить выполнение/);
 for (const [role, position] of [
-  ["hr", 8], ["hr", 9], ["it", 10], ["medical", 3], ["civil", 7], ["safety", 4],
-  ["fire", 5], ["info", 6], ["military", 2], ["guard", 11], ["payroll", 12],
+  ["hr", 8], ["hr", 9], ["it", 10], ["hr", 3], ["civil", 7], ["safety", 4],
+  ["fire", 5], ["info", 6], ["hr", 2], ["guard", 11], ["payroll", 12],
 ]) {
   await getRole(visitor, role, role === "hr" ? "/staff/" : "/duties/");
   const path = demoPrefix + position + "/";
