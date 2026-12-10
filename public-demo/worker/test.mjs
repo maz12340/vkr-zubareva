@@ -192,7 +192,8 @@ console.log("Uploads, scoped download, revision history, return and resubmit, al
 
 const visitor = new Browser("192.0.2.31");
 const secondDemo = new Browser("192.0.2.32");
-assert.match((await visitor.request("/demo/")).text, /Начать без входа/);
+assert.match((await visitor.request("/demo/")).text, /Попробовать без пароля/);
+assert.match((await visitor.request("/sign-in/")).text, /Попробовать без пароля/);
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "wrong" })).status, 401);
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
 const seededDemo = (await visitor.request("/demo/")).text;
@@ -201,7 +202,16 @@ assert.deepEqual([...seededDemo.matchAll(/<strong>(\d+)%<\/strong>/g)].map(match
 assert.equal((seededDemo.match(/Пол: Женский/g) ?? []).length, 4);
 assert.equal((seededDemo.match(/Пол: Мужской/g) ?? []).length, 3);
 assert.equal((await visitor.request("/demo/empty/", "POST", {})).to, "/demo/");
-assert.equal((await secondDemo.request("/demo/start/", "POST", {})).to, "/demo/");
+assert.equal((await secondDemo.request("/demo/start/", "POST", { role: "hr" }, "https://outside.test")).status, 403);
+assert.equal((await secondDemo.request("/demo/start/", "POST", { role: "hr" })).to, "/employee/checklist/");
+const quickChecklist = await secondDemo.request("/employee/checklist/");
+assert.match(quickChecklist.text, /Смирнова Елена Андреевна/);
+assert.doesNotMatch(quickChecklist.text, /Переключить роль|Волков Андрей Сергеевич|href="\/staff\//);
+for (const path of ["/staff/", "/staff/new/", "/staff/analytics/", "/staff/categories/", "/demo-admin/", "/duties/"]) {
+  const denied = await secondDemo.request(path);
+  assert.equal(denied.status, 403, path);
+  assert.doesNotMatch(denied.text, /Создать сотрудника|Мария Соколова/);
+}
 const getRole = async (browser, role, target, screen = "") => {
   const values = { role, screen };
   let response = await browser.request("/demo/role/", "POST", values);
@@ -228,6 +238,8 @@ assert.doesNotMatch(facilitiesForm, /value="faculty"/);
 const facilitiesRoute = /href="(\/staff\/route\/[a-f0-9-]+\/)"/.exec(facilitiesRoster)[1];
 await getRole(secondDemo, "hr", "/staff/");
 assert.equal((await secondDemo.request(facilitiesRoute)).status, 404);
+await getRole(secondDemo, "teacher", "/employee/checklist/");
+assert.equal((await secondDemo.request(facilitiesRoute)).status, 403);
 await getRole(visitor, "employee", "/employee/checklist/");
 const employeePage = await visitor.request("/employee/checklist/");
 assert.match(employeePage.text, /Волков Андрей Сергеевич/);

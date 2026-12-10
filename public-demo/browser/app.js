@@ -1,6 +1,6 @@
 (() => {
   const virtualOrigin = "https://onboarding.invalid";
-  const entryPath = "/demo/";
+  const entryPath = "/";
   const storageName = `staff-onboarding:${location.pathname.replace(/\/index\.html$/, "/")}`;
   const parser = new DOMParser();
   // Fetch strips cookie headers from browser requests and responses. These headers stay inside the demo.

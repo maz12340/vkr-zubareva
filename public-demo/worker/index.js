@@ -66,11 +66,12 @@ function loginPage(message, status = 200, username = "", headers) {
 <div class="intro-path" aria-hidden="true"><span></span><i></i><span></span><i></i><span></span></div></section>
 <section class="panel login-panel" aria-labelledby="login-title"><h2 id="login-title">Вход в систему</h2>
 <p class="muted">После подтверждения приёма ответственный кадровик УКО создаёт ваш маршрут и передаёт ссылку, логин и временный пароль.</p>
-<p><a class="button button-outline full" href="/demo/">Посмотреть демо без входа</a></p>
 <form action="/sign-in/" method="post" class="stack">${errorMessage(message)}
 ${field("username", "Логин", { autocomplete: "username", max: 64, value: username })}
 ${field("password", "Пароль", { type: "password", autocomplete: "current-password", max: 128 })}
-<button class="button button-primary full">Войти</button></form></section>`, { layout: "login-layout", status, headers });
+<button class="button button-primary full">Войти</button></form>
+<div class="quick-employee"><p class="muted">Учебный чек-лист сотрудника с вымышленными данными.</p>
+${quickEmployeeForm("button-outline full")}</div></section>`, { layout: "login-layout", status, headers });
 }
 
 function passwordPage(account, message, status = 200) {
