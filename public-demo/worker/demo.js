@@ -122,9 +122,13 @@ function demoEmployeeOnly(account) {
   return problem("Кабинет сотрудника", "Чтобы открыть кабинет кадровика или подразделения, выйдите из кабинета сотрудника и войдите под учебной учётной записью команды.", 403, account);
 }
 
+function demoEmployeeRole(account) {
+  return demoProfiles.find(profile => profile.category === account.route_type)?.title ?? "Сотрудник";
+}
+
 function demoBanner(account) {
-  if (account.role === "employee") return `<div class="demo-banner"><a href="/employee/checklist/">Мой маршрут</a><span>Учебная роль — сотрудник</span></div>`;
-  return `<div class="demo-banner"><a href="/demo/">Демо-центр</a><span>Учебная роль — ${html(demoRoles[account.duty || "hr"])}</span>
+  if (account.role === "employee") return `<div class="demo-banner"><a href="/demo/">Главная</a><a href="/employee/checklist/">${html(demoEmployeeRole(account))}</a></div>`;
+  return `<div class="demo-banner"><a href="/demo/">Главная</a><span>Учебная роль — ${html(demoRoles[account.duty || "hr"])}</span>
 <form action="/demo/role/" method="post"><label for="quick-role" class="sr-only">Переключить роль</label>
 <select id="quick-role" name="role" required>${options(demoMenuRoles, "Переключить роль", "")}</select>
 <button class="button button-outline">Открыть</button></form></div>`;
@@ -194,7 +198,12 @@ ${demoRoleForm(profile.role, started ? "Продолжить маршрут" : "
 }
 
 function demoHome(workspace, account, taskLists = []) {
-  if (account?.role === "employee") return redirect("/employee/checklist/");
+  if (account?.role === "employee") {
+    if (account.must_change) return redirect(landing(account));
+    return page("Главная", `<section class="welcome-hero"><div>
+<h1>Онбординг сотрудника</h1><p>${html(account.full_name)} · ${html(demoEmployeeRole(account))}</p>
+<a class="button button-primary" href="/employee/checklist/">Открыть чек-лист</a></div></section>`, { account });
+  }
   if (workspace && !account?.demo_access) return page("Вход команды", `<section class="panel form-panel">
 <h1>Кабинеты учебной команды</h1><p>Для доступа к маршрутам и подтверждениям войдите как кадровик демо.</p>
 <p>Учебный логин <code>masha</code>, пароль <code>1234</code>.</p>
@@ -241,7 +250,7 @@ async function demoHandle(request, env, url) {
   }
   const workspace = await currentDemo(env.DB, request);
   const account = await sessionFor(env.DB, request);
-  if (account?.role === "employee") return method === "GET" ? redirect("/employee/checklist/") : demoEmployeeOnly(account);
+  if (account?.role === "employee") return method === "GET" ? demoHome(workspace, account) : demoEmployeeOnly(account);
   if (path === "/demo/start/") {
     if (account) return redirect(landing(account));
     return startDemo(env, request, { employee: true });

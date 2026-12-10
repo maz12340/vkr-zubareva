@@ -32,7 +32,7 @@ function page(title, content, { account, layout = "", status = 200, headers = {}
 <title>${html(title)} · Онбординг сотрудника</title><link rel="stylesheet" href="/static/intake/app.css"><script defer src="/static/intake/app.js"></script>
 </head><body><a class="skip" href="#main">Перейти к содержимому</a>
 <header class="topbar"><div class="topbar-inner">
-<a class="brand" href="${account ? html(landing(account)) : "/demo/"}"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг сотрудника</strong><small>Финансовый университет</small></span></a>
+<a class="brand" href="/demo/"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг сотрудника</strong><small>Финансовый университет</small></span></a>
 ${signOut}</div></header>
 ${cabin ? `<div class="cabin-shell"><aside class="cabin-sidebar">${cabinNavigation(account)}</aside>` : ""}<main id="main" class="container ${layout}">${account?.demo_access && layout !== "login-layout" ? demoBanner(account) : ""}${content}</main>${cabin ? "</div>" : ""}</body></html>`, {
     status,
