@@ -21,6 +21,68 @@ function employeePhases(category, tasks) {
   }));
 }
 
+function orderedEmployeeTasks(account, tasks) {
+  return employeePhases(account.route_type, tasks).flatMap(phase => phase.tasks);
+}
+
+function resumeTask(account, ordered) {
+  const relevant = ordered.filter(task => task.status !== "skipped");
+  return relevant.find(task => task.position === account.wizard_position)
+    ?? relevant.find(task => task.status === "returned")
+    ?? relevant.find(task => ["ready", "review"].includes(task.status))
+    ?? relevant[0];
+}
+
+function employeeTaskQuery(db, id) {
+  return db.prepare("SELECT position, status FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(id);
+}
+
+async function employeeResume(db, account) {
+  const { results } = await employeeTaskQuery(db, account.id).all();
+  const task = resumeTask(account, orderedEmployeeTasks(account, results));
+  return redirect(task ? taskUrl(account, task.position) : "/employee/checklist/");
+}
+
+function adjacentTask(ordered, position, direction) {
+  const index = ordered.findIndex(task => task.position === position);
+  const candidates = direction === "back" ? ordered.slice(0, index).reverse() : ordered.slice(index + 1);
+  return candidates.find(task => task.status !== "skipped");
+}
+
+async function moveEmployeeStep(db, account, task, request) {
+  const direction = (await readForm(request))?.get("direction");
+  if (!["back", "next"].includes(direction)) {
+    return problem("Не удалось перейти", "Откройте этап и выберите направление ещё раз.", 400, account);
+  }
+  const { results } = await employeeTaskQuery(db, account.id).all();
+  const adjacent = adjacentTask(orderedEmployeeTasks(account, results), task.position, direction);
+  await db.prepare("UPDATE accounts SET wizard_position = ? WHERE id = ?")
+    .bind(adjacent?.position ?? task.position, account.id).run();
+  return redirect(adjacent ? taskUrl(account, adjacent.position) : "/employee/checklist/");
+}
+
+function wizardLayout(account, task, tasks) {
+  const ordered = orderedEmployeeTasks(account, tasks);
+  const applicable = ordered.filter(item => item.status !== "skipped");
+  const index = applicable.findIndex(item => item.position === task.position);
+  const phase = phaseDefinitions(account.route_type).find(item => item.positions.includes(task.position));
+  const { count, done, percent } = routeProgress(tasks);
+  const positionLabel = index === -1 ? "Этап не требуется" : `Этап ${index + 1} из ${applicable.length}`;
+  const hasNext = adjacentTask(ordered, task.position, "next");
+  const hasPrevious = adjacentTask(ordered, task.position, "back");
+  return {
+    header: `<section class="wizard-progress panel" aria-label="Прогресс пошагового оформления">
+<div class="wizard-progress-top"><div><p class="eyebrow">${html(phase?.title)}</p><strong>${positionLabel}</strong></div>
+<a href="/employee/checklist/">Общий обзор</a></div>
+<progress max="100" value="${percent}" aria-label="Выполнено ${percent}% обязательных этапов"></progress><p class="muted">${done} из ${count} обязательных этапов выполнено</p></section>`,
+    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? "Переход сохранит открытый шаг. Статус обновится после выполнения задачи." : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
+<form action="${taskUrl(account, task.position)}navigate/" method="post" class="wizard-actions">
+<button class="button button-outline" name="direction" value="back"${hasPrevious ? "" : ' aria-label="Назад к общему обзору"'}>Назад</button>
+<button class="button button-primary" name="direction" value="next"${hasNext ? "" : ' aria-label="Продолжить к общему обзору"'}>Продолжить</button>
+</form></footer>`,
+  };
+}
+
 function routeProgress(tasks) {
   const applicable = tasks.filter(task => task.status !== "skipped");
   const count = applicable.length;
@@ -100,10 +162,15 @@ function checklistPage(account, tasks, locations) {
   const activePhase = phases.find(phase => phase.tasks.includes(indicated))?.id ?? "";
   const { count, done, percent } = routeProgress(tasks);
   const finished = count > 0 && done === count;
+  const saved = ordered.find(task => task.position === account.wizard_position);
+  const resume = resumeTask(account, ordered);
+  const stepButton = resume ? `<div class="overview-wizard"><a class="button button-primary" href="/employee/steps/">
+${saved ? "Продолжить пошагово" : "Начать пошагово"}</a>
+${saved && resume === saved ? `<span>Последний открытый этап: ${html(saved.title)}</span>` : ""}</div>` : "";
   const deadline = account.due_date ? `Срок оформления — ${businessDay(account.due_date)}${!finished && account.due_date < moscowDay() ? " · Просрочено" : ""}` : "";
   const next = current ? `<p class="eyebrow">${current.status === "returned" ? "Требуется исправление" : "Следующий шаг"}</p><h2>${html(current.title)}</h2>
 <p class="muted">${done === 0 && current.position === 1 && current.status === "ready" ? "Оформление ещё не началось. Открой первый этап, скачай бланки и загрузи комплект." : html(current.description)}</p>
-<a class="button button-primary" href="${taskUrl(account, current.position)}">${current.status === "returned" ? "Исправить документы" : current.position === 1 ? "Открыть документы" : "Перейти к этапу"}</a>`
+<a class="button button-outline" href="${taskUrl(account, current.position)}">${current.status === "returned" ? "Исправить документы" : current.position === 1 ? "Открыть документы" : "Перейти к этапу"}</a>`
     : review ? `<h2>Документы на проверке</h2><p class="muted">УКО проверяет комплект. Здесь появится решение или комментарий о том, что исправить.</p>
 <a class="button button-outline" href="${taskUrl(account, review.position)}">Посмотреть отправленный комплект</a>`
     : finished ? '<h2>Оформление завершено</h2><p class="muted">Все обязательные этапы выполнены.</p><a class="button button-outline" href="/employee/history/">Открыть историю</a>'
@@ -111,6 +178,7 @@ function checklistPage(account, tasks, locations) {
   return page("Мой чек-лист", `${employeeNavigation("/employee/checklist/")}
 <div class="page-heading heading-action"><div><p class="kicker">Персональный маршрут</p><h1>Мой чек-лист</h1>
 <p class="muted">${html(account.full_name)} · ${html(account.department)}</p></div><a class="button button-outline" href="/employee/welcome/">${account.start_date && account.start_date <= moscowDay() ? "Первый день" : "Подготовка к первому дню"}</a></div>
+${stepButton}
 <div class="route-overview"><section class="panel form-panel route-progress"><p class="eyebrow">Прогресс оформления</p>
 <div class="metric"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress>

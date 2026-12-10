@@ -83,9 +83,9 @@ function currentDemoRole(account, workspace) {
   return "";
 }
 
-function demoRoleForm(role, label, active = false, welcome = false) {
+function demoRoleForm(role, label, active = false, screen = "") {
   return `<form action="/demo/role/" method="post">
-<input type="hidden" name="role" value="${html(role)}">${welcome ? '<input type="hidden" name="screen" value="welcome">' : ""}
+<input type="hidden" name="role" value="${html(role)}">${screen ? `<input type="hidden" name="screen" value="${html(screen)}">` : ""}
 <button class="button ${active ? "button-primary" : "button-outline"}">${html(label)}</button></form>`;
 }
 
@@ -116,12 +116,13 @@ async function demoOffice(db, owner) {
 
 function demoStageSummary(profile, tasks) {
   const { count, done, percent } = routeProgress(tasks);
+  const started = Boolean(done || tasks[0]?.wizard_position);
   return `<article class="panel form-panel demo-sample">
 <p class="eyebrow">${html(demoRoles[profile.role])}</p><h3>${profile.name}</h3>
 <p class="muted">${profile.description}</p>
 <div class="sample-progress"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Прогресс — ${profile.name}"></progress>
-${demoRoleForm(profile.role, done ? "Продолжить маршрут" : "Начать маршрут", !done && profile.role === "employee", !done)}
+${demoRoleForm(profile.role, started ? "Продолжить маршрут" : "Начать маршрут", profile.role === "employee", started ? "steps" : "welcome")}
 </article>`;
 }
 
@@ -169,7 +170,8 @@ async function demoHandle(request, env, url) {
   if (path === "/demo/") {
     const account = workspace ? await sessionFor(env.DB, request) : null;
     const taskLists = workspace ? await Promise.all([workspace.example_id, workspace.second_id, workspace.office_id].map(async id =>
-      (await env.DB.prepare("SELECT status FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(id).all()).results)) : [];
+      (await env.DB.prepare(`SELECT t.status, a.wizard_position FROM onboarding_tasks t JOIN accounts a ON a.id = t.employee_id
+        WHERE t.employee_id = ? ORDER BY t.position`).bind(id).all()).results)) : [];
     return demoHome(workspace, account, taskLists);
   }
   if (!workspace) return redirect("/demo/");
@@ -186,7 +188,9 @@ async function demoHandle(request, env, url) {
   }
   if (!target) return problem("Роль недоступна", "Запустите новый учебный сценарий.", 404);
   const old = readToken(request);
-  const destination = form.get("screen") === "welcome" && target.role === "employee" ? "/employee/welcome/" : landing(target);
+  const screen = { welcome: "/employee/welcome/", steps: "/employee/steps/" };
+  const requestedScreen = form.get("screen");
+  const destination = target.role === "employee" && Object.hasOwn(screen, requestedScreen) ? screen[requestedScreen] : landing(target);
   return demoRedirect(destination, await startSession(env.DB, target, old ? await digest(old) : null));
 }
 

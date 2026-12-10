@@ -187,11 +187,9 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
     && (user.duty || [8, 9].includes(task.position))
     ? `<section class="panel form-panel">${buttonForm(url + "complete/", "Подтвердить выполнение", task.revision,
       '<div class="field"><label for="completed_on">Дата выполнения (по необходимости)</label><input id="completed_on" name="completed_on" type="date"></div>')}</section>` : "";
-  const phases = isEmployee ? employeePhases(employee.route_type, routeTasks) : [];
-  const activePhase = phases.find(phase => phase.positions.includes(task.position))?.id;
-  const progressNav = isEmployee ? phaseNavigation(phases, activePhase, "/employee/checklist/") : "";
-  const backlink = isEmployee ? "/employee/checklist/" : user.duty ? "/duties/" : `/staff/route/${employee.id}/`;
-  return page(task.title, `${progressNav}<a class="back" href="${backlink}">${isEmployee ? "К чек-листу" : user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>
+  const wizard = isEmployee ? wizardLayout(employee, task, routeTasks) : null;
+  const backlink = user.duty ? "/duties/" : `/staff/route/${employee.id}/`;
+  return page(task.title, `${wizard?.header ?? `<a class="back" href="${backlink}">${user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>`}
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
 ${task.status === "waiting" ? `<p class="muted">${html(waitingReason(task.position))}</p>` : ""}</div>
@@ -200,7 +198,9 @@ ${errorMessage(message)}${correction ? `<section class="panel form-panel return-
 ${locationInfo(task.position, location)}
 ${task.position > 1 ? taskLinks(task) : ""}</section>
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${demoFill}${documents}${submit}</section>` : ""}
-${review}${confirm}<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section></div>`, { account: user, status });
+${review}${confirm}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
+  : `<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section>`}</div>${wizard?.footer ?? ""}`,
+  { account: user, status, layout: wizard ? "wizard-layout" : "" });
 }
 
 const taskReadySql = `employee_id = ? AND status = 'waiting'
@@ -353,8 +353,7 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     const [files, events, locations, routeTasks] = await Promise.all([
       filesFor(env.DB, employee.id, position), eventsFor(env.DB, employee.id, position),
       directoryFor(env.DB, employee.issued_by),
-      account.role === "employee" ? Promise.resolve(env.DB.prepare("SELECT position, status FROM onboarding_tasks WHERE employee_id = ?")
-        .bind(employee.id).all()).then(result => result.results) : [],
+      account.role === "employee" ? Promise.resolve(employeeTaskQuery(env.DB, employee.id).all()).then(result => result.results) : [],
     ]);
     return taskPage(account, employee, task, files, events, locations[position], routeTasks, reason, status);
   };
@@ -362,6 +361,10 @@ async function taskEndpoint(request, env, account, employee, position, action) {
   if (request.method !== "POST" || !action) return problem("Действие недоступно", "Вернитесь в карточку этапа.", 405, account);
 
   const employeeRole = account.role === "employee";
+  if (action === "navigate") {
+    return employeeRole ? moveEmployeeStep(env.DB, account, task, request)
+      : problem("Нет доступа", "Пошаговое прохождение доступно в кабинете сотрудника.", 403, account);
+  }
   if (action === "demo-fill") {
     if (!employeeRole || !account.demo_access || position !== 1 || !canEdit(task.status)) {
       return problem("Действие недоступно", "Учебные файлы доступны в демонстрации.", 403, account);
@@ -611,10 +614,10 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
   const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule)\/)?$/.exec(path);
-  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|demo-fill)\/)?$/.exec(path);
+  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|demo-fill|navigate)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
-  const basic = [...setup, "/demo-admin/", "/duties/", "/employee/history/"].includes(path);
+  const basic = [...setup, "/demo-admin/", "/duties/", "/employee/history/", "/employee/steps/"].includes(path);
   if (!(routeMatch || taskMatch || fileMatch || basic)) return null;
   if (!["GET", "POST"].includes(request.method)) return problem("Действие недоступно", "Откройте приложение, чтобы продолжить.", 405);
   if (request.method === "POST" && request.headers.get("Origin") !== url.origin) {
@@ -630,6 +633,7 @@ async function workflowHandle(request, env, url) {
   if (path === "/staff/directory/") return directoryPage(request, env, account, url);
   if (path === "/staff/templates/") return templatesPage(request, env, account, url);
   if (path === "/duties/" && request.method === "GET" && Object.hasOwn(staffDuties, account.duty)) return dutyPage(env, account);
+  if (path === "/employee/steps/" && request.method === "GET" && account.role === "employee") return employeeResume(env.DB, account);
   if (path === "/employee/history/" && request.method === "GET" && account.role === "employee") {
     return page("История маршрута", `${employeeNavigation("/employee/history/")}<a class="back" href="/employee/checklist/">К чек-листу</a><div class="page-heading"><h1>История маршрута</h1></div>
 <section class="panel form-panel">${eventList(await eventsFor(env.DB, account.id), true)}</section>`, { account });

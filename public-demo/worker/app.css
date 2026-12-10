@@ -266,3 +266,15 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
   .route-overview, .demo-support-grid, .prep-grid, .date-fields { grid-template-columns: minmax(0, 1fr); }
   .phase-panel .task-row { grid-template-columns: 1.1rem minmax(0, 1fr); }
 }
+
+.wizard-layout { width: min(810px, 100%); }
+.wizard-progress { padding: .85rem 1rem; margin-bottom: 1.3rem; }
+.wizard-progress-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; margin-bottom: .6rem; }
+.wizard-progress-top strong { display: block; margin-top: .2rem; }
+.wizard-progress-top a { font-size: .9rem; }
+.wizard-progress > p { font-size: .83rem; }
+.wizard-footer { padding: 1rem 0 0; margin-top: 1.15rem; border-top: 1px solid var(--line); }
+.wizard-footer .muted { font-size: .9rem; margin: 0 0 .7rem; }
+.wizard-actions { display: flex; justify-content: space-between; gap: .6rem; }
+.overview-wizard { display: flex; gap: .55rem .8rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+.overview-wizard span { color: var(--muted); font-size: .9rem; }

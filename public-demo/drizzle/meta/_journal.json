@@ -141,6 +141,13 @@
       "when": 1796774400019,
       "tag": "0019_employee_start_date",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796774400020,
+      "tag": "0020_wizard_position",
+      "breakpoints": true
     }
   ]
 }
