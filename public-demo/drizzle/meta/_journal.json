@@ -204,6 +204,13 @@
       "when": 1796774400028,
       "tag": "0028_demo_preset",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796860800028,
+      "tag": "0029_demo_hr_scope",
+      "breakpoints": true
     }
   ]
 }

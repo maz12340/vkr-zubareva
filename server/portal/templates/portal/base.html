@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% block title %}Ритм · Онбординг{% endblock %}</title>{% include 'portal/style.html' %}</head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% block title %}Онбординг сотрудников{% endblock %}</title>{% include 'portal/style.html' %}</head>
 <body>{% if user.is_authenticated %}
 <div class="layout"><aside class="sidebar">
-<a href="{% url 'dashboard' %}" class="brand"><span class="logo">Р</span><span>Ритм<small>Онбординг</small></span></a>
+<a href="{% url 'dashboard' %}" class="brand"><span class="logo">О</span><span>Онбординг<small>Финансовый университет</small></span></a>
 <nav aria-label="Основное меню">
 <a href="{% url 'hiring:index' %}" class="{% if request.resolver_match.namespace == 'hiring' %}selected{% endif %}">Приём в ФУ</a>
 <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'case' %}selected{% endif %}"><span class="nav-icon">▦</span> ИТ-онбординг</a>

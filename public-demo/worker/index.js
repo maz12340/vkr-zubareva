@@ -65,7 +65,7 @@ function loginPage(message, status = 200, username = "", headers) {
 <p>Ваш персональный чек-лист, бланки университета и статусы оформления в одном кабинете.</p>
 <div class="intro-path" aria-hidden="true"><span></span><i></i><span></span><i></i><span></span></div></section>
 <section class="panel login-panel" aria-labelledby="login-title"><h2 id="login-title">Вход в систему</h2>
-<p class="muted">Используйте логин и пароль, выданные кадровиком УКО.</p>
+<p class="muted">После подтверждения приёма ответственный кадровик УКО создаёт ваш маршрут и передаёт ссылку, логин и временный пароль.</p>
 <p><a class="button button-outline full" href="/demo/">Посмотреть демо без входа</a></p>
 <form action="/sign-in/" method="post" class="stack">${errorMessage(message)}
 ${field("username", "Логин", { autocomplete: "username", max: 64, value: username })}
@@ -94,20 +94,27 @@ function staffPage(account, employees, filters) {
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">Сотрудников ещё нет. Создайте первый маршрут, чтобы выдать доступ.</p>';
   return page("Кабинет УКО", `${staffNavigation(account)}<div class="page-heading heading-action"><div>
-<p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1><p class="muted">Создавайте маршруты оформления и выдавайте доступ новым сотрудникам.</p></div>
+<p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1><p class="muted">Здесь видны маршруты, закреплённые за вами. После подтверждения приёма создайте маршрут и передайте сотруднику данные для входа.</p></div>
 <a class="button button-primary" href="/staff/new/">Создать сотрудника</a></div>
 <section class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Созданные маршруты</h2>
 <form class="filter-form" action="/staff/" method="get">
 <div class="field"><label for="filter_status">Статус комплекта</label><select id="filter_status" name="status">${options({
   ready: statuses.ready, review: statuses.review, returned: statuses.returned, done: statuses.done,
 }, "Все статусы", filters.status)}</select></div>
-<div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(account.category_labels ?? routes.labels, "Все категории", filters.category)}</select></div>
+<div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(hrRouteLabels(account), "Все доступные категории", filters.category)}</select></div>
 <button class="button button-outline">Применить</button></form></div>${roster}</section>`, { account });
 }
 
 function options(values, placeholder, selected) {
   return `<option value="">${placeholder}</option>` + Object.entries(values).map(([key, label]) =>
     `<option value="${html(key)}"${key === selected ? " selected" : ""}>${html(label)}</option>`).join("");
+}
+
+function hrRouteLabels(account) {
+  const labels = account.category_labels ?? routes.labels;
+  if (!account.demo_access) return labels;
+  return Object.fromEntries(Object.entries(labels).filter(([category]) =>
+    (category === "facilities") === (account.id === account.demo_facilities_owner)));
 }
 
 function newEmployeePage(account, values = {}, message, status = 200) {
@@ -119,7 +126,7 @@ function newEmployeePage(account, values = {}, message, status = 200) {
 ${field("full_name", "Фамилия, имя и отчество", { value: values.fullName })}
 ${field("department", "Кафедра или подразделение", { value: values.department })}
 <div class="field"><label for="route_type">Категория и основание приёма</label><select required name="route_type" id="route_type">
-${options(account.category_labels ?? routes.labels, "Выберите категорию", values.routeType)}</select></div>
+${options(hrRouteLabels(account), "Выберите категорию", values.routeType)}</select></div>
 ${employeeSexFields(values.sex, values.military)}
 <div class="date-fields"><div class="field"><label for="start_date">Первый рабочий день</label><input type="date" name="start_date" id="start_date" value="${html(values.startDate)}"></div>
 <div class="field"><label for="due_date">Срок оформления (по необходимости)</label>
@@ -181,9 +188,9 @@ function setCookie(token, lifetime = sessionDuration) {
 async function sessionFor(db, request) {
   const token = readToken(request);
   if (!token) return null;
-  const row = await db.prepare(`SELECT a.*, s.token_hash, w.token_hash AS demo_hash, w.expires_at AS demo_expiry
+  const row = await db.prepare(`SELECT a.*, s.token_hash, w.token_hash AS demo_hash, w.expires_at AS demo_expiry, w.facilities_owner_id AS demo_facilities_owner
     FROM sessions s JOIN accounts a ON a.id = s.account_id
-    LEFT JOIN demo_workspaces w ON w.owner_id = COALESCE(a.issued_by, a.id)
+    LEFT JOIN demo_workspaces w ON COALESCE(a.issued_by, a.id) IN (w.owner_id, w.facilities_owner_id)
     WHERE s.token_hash = ? AND s.expires_at > ? AND s.account_version = a.session_version`)
     .bind(await digest(token), Date.now()).first();
   const tokenForDemo = row?.demo_hash && row.demo_expiry > Date.now() ? demoToken(request) : null;
@@ -280,7 +287,7 @@ async function issueEmployee(db, account, form, origin) {
   };
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(values.id)
     || !values.fullName || values.fullName.length > 150 || !values.department || values.department.length > 150
-    || !Object.hasOwn(routes.labels, values.routeType) || !validSexChoice(values.sex, values.military)
+    || !Object.hasOwn(hrRouteLabels(account), values.routeType) || !validSexChoice(values.sex, values.military)
     || [values.dueDate, values.startDate].some(date => date && !validDay(date))) {
     return newEmployeePage(account, values, "Проверьте поля и выберите параметры маршрута.", 400);
   }

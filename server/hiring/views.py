@@ -577,7 +577,7 @@ def report(request):
     rows = [(case, *counters(case)) for case in cases]
     if request.GET.get("format") == "csv":
         result = HttpResponse("\ufeff", content_type="text/csv; charset=utf-8")
-        result["Content-Disposition"] = 'attachment; filename="ritm-hiring.csv"'
+        result["Content-Disposition"] = 'attachment; filename="onboarding-hiring.csv"'
         writer = csv.writer(result, delimiter=";")
         writer.writerow(["Подразделение", "Категория", "Трудоустройство", "Текущий этап", "Выполнено", "Всего"])
         for case, done, total, current in rows:
