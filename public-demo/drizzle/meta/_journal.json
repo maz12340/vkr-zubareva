@@ -190,6 +190,13 @@
       "when": 1796774400026,
       "tag": "0026_employee_sex",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1796774400027,
+      "tag": "0027_demo_progress",
+      "breakpoints": true
     }
   ]
 }

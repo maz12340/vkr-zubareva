@@ -195,14 +195,19 @@ const secondDemo = new Browser("192.0.2.32");
 assert.match((await visitor.request("/demo/")).text, /Начать без входа/);
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "wrong" })).status, 401);
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
-assert.match((await visitor.request("/demo/")).text, /Учебные маршруты/);
+const seededDemo = (await visitor.request("/demo/")).text;
+assert.equal((seededDemo.match(/class="sample-progress"/g) ?? []).length, 6);
+assert.equal((seededDemo.match(/<strong>(17|18)%<\/strong>/g) ?? []).length, 6);
+assert.equal((seededDemo.match(/Пол: Женский/g) ?? []).length, 3);
+assert.equal((seededDemo.match(/Пол: Мужской/g) ?? []).length, 3);
+assert.equal((await visitor.request("/demo/empty/", "POST", {})).to, "/demo/");
 assert.equal((await secondDemo.request("/demo/start/", "POST", {})).to, "/demo/");
 const getRole = async (browser, role, target) => {
   assert.equal((await browser.request("/demo/role/", "POST", { role })).to, target);
 };
 await getRole(visitor, "employee", "/employee/checklist/");
 const employeePage = await visitor.request("/employee/checklist/");
-assert.match(employeePage.text, /Андрей Волков/);
+assert.match(employeePage.text, /Волков Андрей Сергеевич/);
 assert.match(employeePage.text, /Переключить роль/);
 const demoTask = /href="(\/workflow\/[a-f0-9-]+\/1\/)"/.exec(employeePage.text)[1];
 assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).to, demoTask);
@@ -243,7 +248,7 @@ await getRole(visitor, "employee", "/employee/checklist/");
 assert.match((await visitor.request("/employee/checklist/")).text, /Оформление завершено/);
 await getRole(visitor, "researcher", "/employee/checklist/");
 const researcherPage = await visitor.request("/employee/checklist/");
-assert.match(researcherPage.text, /Павел Морозов/);
+assert.match(researcherPage.text, /Морозов Павел Викторович/);
 assert.match(researcherPage.text, /Не требуется/);
 assert.match(researcherPage.text, /К выполнению/);
 console.log("Demo credentials, no-login launch, isolated visitors, role switch and the complete 12-stage demo passed.");
@@ -260,7 +265,7 @@ const officeWelcome = await visitor.request("/demo/role/", "POST", { role: "offi
 assert.equal(officeWelcome.to, "/employee/welcome/");
 const welcome = (await visitor.request(officeWelcome.to)).text;
 assert.match(welcome, /Первый рабочий день/);
-assert.match(welcome, /Ирина Белова/);
+assert.match(welcome, /Белова Ирина Олеговна/);
 assert.match(welcome, /Подготовить документы/);
 const officeView = (await visitor.request("/employee/checklist/")).text;
 assert.ok(officeView.indexOf('id="phase-paperwork"') < officeView.indexOf('id="phase-readiness"'));
@@ -333,8 +338,8 @@ assert.match((await employee.request("/inbox/")).text, /Разовый проп�
 
 await getRole(visitor, "department", "/department/");
 const departmentView = await visitor.request("/department/");
-assert.match(departmentView.text, /Андрей Волков/);
-assert.doesNotMatch(departmentView.text, /Павел Морозов/);
+assert.match(departmentView.text, /Волков Андрей Сергеевич/);
+assert.doesNotMatch(departmentView.text, /Морозов Павел Викторович/);
 assert.equal((await visitor.request("/department/publish/", "POST", {
   starts_at: "2030-05-02T13:00", title: "Встреча учебной кафедры", agenda: "План работы", meeting_url: "https://example.com/meeting",
 })).to, "/department/");
