@@ -196,19 +196,33 @@ assert.match((await visitor.request("/demo/")).text, /Начать без вхо
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "wrong" })).status, 401);
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
 const seededDemo = (await visitor.request("/demo/")).text;
-assert.equal((seededDemo.match(/class="sample-progress"/g) ?? []).length, 6);
-assert.deepEqual([...seededDemo.matchAll(/<strong>(\d+)%<\/strong>/g)].map(match => Number(match[1])), [17, 18, 82, 0, 0, 0]);
-assert.equal((seededDemo.match(/Пол: Женский/g) ?? []).length, 3);
+assert.equal((seededDemo.match(/class="sample-progress"/g) ?? []).length, 7);
+assert.deepEqual([...seededDemo.matchAll(/<strong>(\d+)%<\/strong>/g)].map(match => Number(match[1])), [20, 20, 80, 0, 0, 0, 0]);
+assert.equal((seededDemo.match(/Пол: Женский/g) ?? []).length, 4);
 assert.equal((seededDemo.match(/Пол: Мужской/g) ?? []).length, 3);
 assert.equal((await visitor.request("/demo/empty/", "POST", {})).to, "/demo/");
 assert.equal((await secondDemo.request("/demo/start/", "POST", {})).to, "/demo/");
-const getRole = async (browser, role, target) => {
-  assert.equal((await browser.request("/demo/role/", "POST", { role })).to, target);
+const getRole = async (browser, role, target, screen = "") => {
+  const values = { role, screen };
+  let response = await browser.request("/demo/role/", "POST", values);
+  if (response.status === 403) {
+    assert.equal((await browser.request("/sign-out/", "POST", {})).to, "/demo/");
+    assert.equal((await browser.request("/demo/role/", "POST", values)).to, "/sign-in/");
+    assert.equal((await browser.request("/sign-in/", "POST", { username: "masha", password: "1234" })).to, "/demo/");
+    response = await browser.request("/demo/role/", "POST", values);
+  }
+  assert.equal(response.to, target);
+  return response;
 };
 await getRole(visitor, "employee", "/employee/checklist/");
 const employeePage = await visitor.request("/employee/checklist/");
 assert.match(employeePage.text, /Волков Андрей Сергеевич/);
-assert.match(employeePage.text, /Переключить роль/);
+assert.doesNotMatch(employeePage.text, /Переключить роль/);
+assert.equal((await visitor.request("/demo/")).to, "/employee/checklist/");
+for (const path of ["/demo/role/", "/demo/start/", "/demo/restart/"]) {
+  assert.equal((await visitor.request(path, "POST", { role: "hr" })).status, 403);
+}
+assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).status, 403);
 const demoTask = /href="(\/workflow\/[a-f0-9-]+\/1\/)"/.exec(employeePage.text)[1];
 assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).to, demoTask);
 let demoDocuments = await visitor.request(demoTask);
@@ -223,6 +237,12 @@ assert.equal((await visitor.request("/staff/")).status, 403);
 assert.equal((await visitor.request(demoFile)).status, 404);
 await getRole(visitor, "employee", "/employee/checklist/");
 assert.equal((await visitor.request(demoTask + "submit/", "POST", { revision: revision(demoDocuments.text) })).to, demoTask);
+const demoEmployeeId = demoTask.split("/")[2];
+const packageRevision = sqlite.prepare("SELECT revision FROM onboarding_tasks WHERE employee_id = ? AND position = 1").get(demoEmployeeId).revision;
+for (const action of ["approve", "return"]) {
+  assert.equal((await visitor.request(demoTask + action + "/", "POST", { revision: packageRevision, comment: "Попытка сотрудника", slot: 0 })).status, 403);
+}
+assert.match((await visitor.request("/employee/checklist/")).text, /<strong>0%<\/strong>/);
 await getRole(visitor, "hr", "/staff/");
 let packagePage = await visitor.request(demoTask);
 assert.equal((await visitor.request(demoTask + "return/", "POST", { revision: revision(packagePage.text), slot: 0, comment: "Обновите учебное заявление." })).to, demoTask);
@@ -235,6 +255,12 @@ await getRole(visitor, "hr", "/staff/");
 packagePage = await visitor.request(demoTask);
 assert.equal((await visitor.request(demoTask + "approve/", "POST", { revision: revision(packagePage.text) })).to, demoTask);
 const demoPrefix = demoTask.slice(0, -2);
+await getRole(visitor, "employee", "/employee/checklist/");
+assert.match((await visitor.request("/employee/checklist/")).text, /<strong>10%<\/strong>/);
+const medicalRevision = sqlite.prepare("SELECT revision FROM onboarding_tasks WHERE employee_id = ? AND position = 3").get(demoEmployeeId).revision;
+assert.equal((await visitor.request(demoPrefix + "3/complete/", "POST", { revision: medicalRevision })).status, 403);
+await getRole(visitor, "hr", "/staff/");
+assert.equal((await visitor.request(demoPrefix + "3/complete/", "POST", { revision: medicalRevision })).status, 403);
 for (const [role, position] of [
   ["hr", 8], ["hr", 9], ["it", 10], ["medical", 3], ["civil", 7], ["safety", 4],
   ["fire", 5], ["info", 6], ["military", 2], ["guard", 11], ["payroll", 12],
@@ -252,7 +278,7 @@ assert.match(researcherPage.text, /Морозов Павел Викторови�
 assert.match(researcherPage.text, /Не требуется/);
 assert.match(researcherPage.text, /К выполнению/);
 console.log("Demo credentials, no-login launch, isolated visitors, role switch and the complete 12-stage demo passed.");
-assert.match((await visitor.request("/demo/")).text, /Онбординг сотрудника/);
+assert.equal((await visitor.request("/demo/")).to, "/employee/checklist/");
 await getRole(visitor, "employee", "/employee/checklist/");
 const facultyView = (await visitor.request("/employee/checklist/")).text;
 const researchView = (await (async () => {
@@ -261,7 +287,7 @@ const researchView = (await (async () => {
 })()).text;
 assert.match(researchView, /Медорганизация/);
 assert.ok(researchView.indexOf('data-position="6"') < researchView.indexOf('data-position="4"'));
-const officeWelcome = await visitor.request("/demo/role/", "POST", { role: "office", screen: "welcome" });
+const officeWelcome = await getRole(visitor, "office", "/employee/welcome/", "welcome");
 assert.equal(officeWelcome.to, "/employee/welcome/");
 const welcome = (await visitor.request(officeWelcome.to)).text;
 assert.match(welcome, /Первый рабочий день/);

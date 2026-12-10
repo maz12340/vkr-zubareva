@@ -66,7 +66,7 @@ function wizardLayout(account, task, tasks) {
   const applicable = ordered.filter(item => item.status !== "skipped");
   const index = applicable.findIndex(item => item.position === task.position);
   const phase = phaseDefinitions(account.route_type).find(item => item.positions.includes(task.position));
-  const { count, done, percent } = routeProgress(tasks);
+  const { count, done, percent } = routeProgress(tasks, account.demo_access);
   const positionLabel = index === -1 ? "Этап не требуется" : `Этап ${index + 1} из ${applicable.length}`;
   const hasNext = adjacentTask(ordered, task.position, "next");
   const hasPrevious = adjacentTask(ordered, task.position, "back");
@@ -74,8 +74,8 @@ function wizardLayout(account, task, tasks) {
     header: `<section class="wizard-progress panel" aria-label="Прогресс пошагового оформления">
 <div class="wizard-progress-top"><div><p class="eyebrow">${html(phase?.title)}</p><strong>${positionLabel}</strong></div>
 <a href="/employee/checklist/">Общий обзор</a></div>
-<progress max="100" value="${percent}" aria-label="Выполнено ${percent}% обязательных этапов"></progress><p class="muted">${done} из ${count} обязательных этапов выполнено</p></section>`,
-    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? "Переход сохранит открытый шаг. Статус обновится после выполнения задачи." : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
+<progress max="100" value="${percent}" aria-label="Прогресс оформления ${percent}%"></progress><p class="muted">${done} из ${count} обязательных этапов выполнено</p></section>`,
+    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? "Переход сохраняет позицию. Выполнение подтверждает кадровик или ответственный за этап." : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
 <form action="${taskUrl(account, task.position)}navigate/" method="post" class="wizard-actions">
 <button class="button button-outline" name="direction" value="back"${hasPrevious ? "" : ' aria-label="Назад к общему обзору"'}>Назад</button>
 <button class="button button-primary" name="direction" value="next"${hasNext ? "" : ' aria-label="Продолжить к общему обзору"'}>Продолжить</button>
@@ -83,11 +83,19 @@ function wizardLayout(account, task, tasks) {
   };
 }
 
-function routeProgress(tasks) {
+function routeProgress(tasks, demo = false) {
   const applicable = tasks.filter(task => task.status !== "skipped");
+  const completed = applicable.filter(task => task.status === "done");
   const count = applicable.length;
-  const done = applicable.filter(task => task.status === "done").length;
-  return { count, done, percent: count ? Math.round(done / count * 100) : 0 };
+  const done = completed.length;
+  if (!demo || !count || !done || done === count) {
+    return { count, done, percent: count ? Math.round(done / count * 100) : 0 };
+  }
+  const fixedSteps = new Set([1, 3, 11, 12]);
+  const fixedCount = applicable.filter(task => fixedSteps.has(task.position)).length;
+  const fixedDone = completed.filter(task => fixedSteps.has(task.position)).length;
+  const otherWeight = (100 - 10 * fixedCount) / Math.max(1, count - fixedCount);
+  return { count, done, percent: Math.round(fixedDone * 10 + (done - fixedDone) * otherWeight) };
 }
 
 function phaseNavigation(phases, activeId, anchorPrefix = "") {
@@ -119,7 +127,7 @@ function moscowDay(date = new Date()) {
 }
 
 function employeeWelcome(account, tasks, locations) {
-  const progress = routeProgress(tasks);
+  const progress = routeProgress(tasks, account.demo_access);
   const documents = tasks.find(task => task.position === 1);
   const location = locations[1];
   const before = !account.start_date || account.start_date > moscowDay();
@@ -160,7 +168,7 @@ function checklistPage(account, tasks, locations) {
   const review = ordered.find(task => task.status === "review");
   const indicated = current ?? review;
   const activePhase = phases.find(phase => phase.tasks.includes(indicated))?.id ?? "";
-  const { count, done, percent } = routeProgress(tasks);
+  const { count, done, percent } = routeProgress(tasks, account.demo_access);
   const finished = count > 0 && done === count;
   const saved = ordered.find(task => task.position === account.wizard_position);
   const resume = resumeTask(account, ordered);
@@ -182,6 +190,7 @@ ${stepButton}
 <div class="route-overview"><section class="panel form-panel route-progress"><p class="eyebrow">Прогресс оформления</p>
 <div class="metric"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress>
+${account.demo_access ? '<p class="muted">Процент учитывает вес подтверждённых этапов. Количество этапов показано отдельно.</p>' : ""}
 <p class="muted">${html((account.category_labels ?? routes.labels)[account.route_type])}</p>
 ${deadline ? `<p class="muted">${html(deadline)}</p>` : ""}</section>
 <section class="panel form-panel next-card">${next}</section></div>

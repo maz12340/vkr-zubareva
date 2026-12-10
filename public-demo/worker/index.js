@@ -377,7 +377,7 @@ async function handle(request, env) {
   if (path === "/sign-in/") return account ? redirect(landing(account)) : loginPage();
   if (path === "/sign-out/") {
     if (account) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(account.token_hash).run();
-    return redirect("/sign-in/", setCookie("", 0));
+    return redirect(account?.demo_access ? "/demo/" : "/sign-in/", setCookie("", 0));
   }
   if (!account) return redirect("/sign-in/");
 
