@@ -215,17 +215,17 @@ ${workspace ? '<a class="button button-primary" href="#demo-routes">Выбрат
 <form action="/demo/start/" method="post"><button class="button button-primary">Начать без входа</button></form>
 <a class="button button-outline" href="/sign-in/">Войти по логину</a></div>`}</div>
 <div class="welcome-date demo-hero-summary"><strong>${demoProfiles.length}</strong><span>учебных маршрутов</span></div></section>
-${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Учебные маршруты</h2>
+${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
 ${buttonForm("/demo/restart/", "Открыть новый сценарий", undefined, "", true)}</div>
-<p class="muted demo-route-intro">Общий обзор учебных примеров по всем категориям. В рабочем кабинете кадровика видны только закреплённые за ним сотрудники.</p>
-${workspace.preset_version === 0 ? `<p class="muted">В браузере сохранён предыдущий набор. Нажмите «Открыть новый сценарий», чтобы загрузить семь актуальных маршрутов.</p><details class="demo-reset"><summary>Карточки предыдущего набора</summary>` : ""}<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div>${workspace.preset_version === 0 ? "</details>" : ""}</section>
+<p class="muted demo-route-intro">Это общая витрина для защиты ВКР, а не рабочий реестр кадровика. В реальной работе общий обзор доступен руководителю УКО либо пользователю с соответствующими полномочиями. В каждом кадровом кабинете видны только закреплённые за ним сотрудники.</p>
+${workspace.preset_version === 0 ? `<p class="muted">В браузере сохранён предыдущий набор. Нажмите «Открыть новый сценарий», чтобы загрузить семь актуальных маршрутов.</p><details class="demo-reset"><summary>Карточки предыдущего набора</summary>` : ""}${[false, true].map(facilities => `<div class="demo-desk"><div class="demo-desk-title"><h3>${facilities ? "УКО · административно-хозяйственный персонал" : "УКО · основной кадровый кабинет"}</h3><span class="muted">${facilities ? "Наталья Ильина" : "Мария Соколова"}</span></div><div class="demo-profile-grid">${workspace.profiles.map((profile, index) => (profile.category === "facilities") === facilities ? demoStageSummary(profile, taskLists[index]) : "").join("")}</div></div>`).join("")}${workspace.preset_version === 0 ? "</details>" : ""}</section>
 <div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как сотрудник получает доступ</h2>
-<p>После подтверждения приёма ответственный кадровик УКО выбирает категорию, создаёт маршрут и передаёт ссылку, логин и временный пароль. При первом входе сотрудник меняет пароль и открывает свой чек-лист.</p><h3>Как пройти сценарий</h3>
+<p>После подтверждения кандидатуры, до официального трудоустройства, ответственный кадровик УКО создаёт карточку в пределах назначенных категорий. Система формирует маршрут и данные для входа. Кадровик передаёт ссылку, логин и временный пароль; сотрудник меняет пароль при первом входе и начинает оформление. Самостоятельная регистрация не предусмотрена.</p><h3>Как пройти сценарий</h3>
 <ol><li>Открой маршрут с 0% и выбери «Подставить учебные документы» и отправь комплект.</li>
 <li>Выйди из кабинета сотрудника. Войди с логином masha и паролем 1234, открой кабинет кадровика, указанного в карточке, и согласуй комплект или верни его с комментарием.</li>
 <li>Переключайся между подразделениями и закрывай доступные задачи. В кабинете УКО отметь договор и приказ.</li></ol></section>
 <section class="panel form-panel"><h2>Действия команды</h2><p class="muted">Выбери кабинет кадровика по карточке сотрудника. Кабинеты подразделений откроются для его группы оформления.</p>
-${demoRoleForm("hr", "Открыть кабинет УКО", active === "hr")}
+${demoRoleForm("hr", "УКО · основной кабинет", active === "hr")}
 ${demoRoleForm("hrFacilities", "УКО · хозяйственная служба", active === "hrFacilities")}
 <details class="demo-roles"><summary>Подразделения и администрирование</summary>
 <div class="role-list">${Object.entries(demoRoles).filter(([role]) => !["hr", "hrFacilities", ...demoProfiles.map(profile => profile.role)].includes(role))
