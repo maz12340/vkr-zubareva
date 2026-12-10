@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import Case, Department, Event, Item, Plan, Task
 
-admin.site.site_header = "Ритм · администрирование"
+admin.site.site_header = "Онбординг · администрирование"
 admin.site.register(Department)
 
 

@@ -4,3 +4,5 @@ __pycache__/
 .env
 *.sqlite3
 server/staticfiles/
+public-demo/node_modules/
+public-demo/dist-html/

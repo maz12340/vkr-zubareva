@@ -1,0 +1,21 @@
+{% extends 'intake/base.html' %}
+{% block title %}Вход · Онбординг ППС{% endblock %}
+{% block main_class %}container login-layout{% endblock %}
+{% block content %}
+  <section class="intro">
+    <h1>Оформление на работу</h1>
+    <p>Ваш персональный чек-лист, бланки университета и статусы оформления в одном кабинете.</p>
+    <div class="intro-path" aria-hidden="true">
+      <span></span><i></i><span></span><i></i><span></span>
+    </div>
+  </section>
+  <section class="panel login-panel" aria-labelledby="login-title">
+    <h2 id="login-title">Вход в систему</h2>
+    <p class="muted">Если вы новый сотрудник, используйте данные, выданные кадровиком УКО.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      {% include 'intake/fields.html' %}
+      <button class="button button-primary full" type="submit">Войти</button>
+    </form>
+  </section>
+{% endblock %}

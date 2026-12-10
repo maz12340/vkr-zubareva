@@ -1,17 +1,13 @@
 {
-  "name": "Ритм · Приём в ФУ",
+  "name": "Онбординг ППС · Django",
   "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
-  "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
-  },
-  "forwardPorts": [
-    8000
-  ],
+  "forwardPorts": [3000],
   "portsAttributes": {
-    "8000": {
-      "label": "Ритм · Приём в ФУ",
-      "onAutoForward": "notify"
+    "3000": {
+      "label": "Онбординг ППС",
+      "onAutoForward": "openPreview"
     }
   },
-  "postStartCommand": "sh .devcontainer/start-ritm.sh"
+  "postCreateCommand": "sh .devcontainer/setup-pps.sh",
+  "postStartCommand": "sh .devcontainer/start-pps.sh"
 }
