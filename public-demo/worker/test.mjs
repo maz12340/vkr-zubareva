@@ -251,9 +251,12 @@ for (const path of ["/demo/role/", "/demo/start/", "/demo/restart/"]) {
 }
 assert.equal((await visitor.request("/sign-in/", "POST", { username: "masha", password: "1234" })).status, 403);
 const demoTask = /href="(\/workflow\/[a-f0-9-]+\/1\/)"/.exec(employeePage.text)[1];
-assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).to, demoTask);
+assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).status, 404);
+for (const slot of [0, 1, 3]) {
+  assert.equal((await visitor.request(demoTask + "upload/", "POST", fileForm(slot, `demo-upload-${slot}.pdf`))).to, demoTask);
+}
 let demoDocuments = await visitor.request(demoTask);
-assert.match(demoDocuments.text, /Учебный-файл/);
+assert.match(demoDocuments.text, /demo-upload-0/);
 const demoFile = htmlFile.exec(demoDocuments.text)[1];
 await getRole(secondDemo, "hr", "/staff/");
 assert.equal((await secondDemo.request(demoFile)).status, 404);
@@ -274,9 +277,9 @@ await getRole(visitor, "hr", "/staff/");
 let packagePage = await visitor.request(demoTask);
 assert.equal((await visitor.request(demoTask + "return/", "POST", { revision: revision(packagePage.text), slot: 0, comment: "Обновите учебное заявление." })).to, demoTask);
 await getRole(visitor, "employee", "/employee/checklist/");
-assert.equal((await visitor.request(demoTask + "demo-fill/", "POST", {})).to, demoTask);
+assert.equal((await visitor.request(demoTask + "upload/", "POST", fileForm(0, "demo-corrected.pdf"))).to, demoTask);
 demoDocuments = await visitor.request(demoTask);
-assert.match(demoDocuments.text, /Исправленный-учебный-файл/);
+assert.match(demoDocuments.text, /demo-corrected/);
 assert.equal((await visitor.request(demoTask + "submit/", "POST", { revision: revision(demoDocuments.text) })).to, demoTask);
 await getRole(visitor, "hr", "/staff/");
 packagePage = await visitor.request(demoTask);

@@ -34,6 +34,22 @@ function openBrowserDatabase(SQL, snapshot) {
     }
     database.run(`PRAGMA user_version = ${migrations.length}`);
     database.run("CREATE TABLE IF NOT EXISTS browser_files (key TEXT PRIMARY KEY, content BLOB NOT NULL)");
+    const cleanupApplied = database.exec("SELECT 1 FROM sqlite_master WHERE name = 'browser_removed_fixture_pdfs'");
+    if (!cleanupApplied.length) {
+      database.run(`BEGIN;
+        CREATE TEMP TABLE old_fixture_keys AS
+          SELECT f.object_key FROM file_versions f JOIN browser_files b ON b.key = f.object_key
+          WHERE f.content_type = 'application/pdf'
+            AND (f.original_name GLOB 'Учебный-файл-[0-9].pdf'
+              OR f.original_name GLOB 'Исправленный-учебный-файл-[0-9].pdf')
+            AND instr(b.content, CAST('Onboarding demonstration - document ' AS BLOB)) > 0;
+        DELETE FROM browser_files WHERE key IN (SELECT object_key FROM old_fixture_keys);
+        DELETE FROM file_versions WHERE object_key IN (SELECT object_key FROM old_fixture_keys);
+        DROP TABLE old_fixture_keys;
+        CREATE TABLE browser_removed_fixture_pdfs (applied INTEGER);
+        COMMIT;`);
+      database.saveAfterCleanup = true;
+    }
     return database;
   } catch (error) {
     database.close();
@@ -42,7 +58,7 @@ function openBrowserDatabase(SQL, snapshot) {
 }
 
 function browserBindings(database) {
-  let dirty = false;
+  let dirty = Boolean(database.saveAfterCleanup);
 
   function prepare(sql, params = []) {
     const query = one => {

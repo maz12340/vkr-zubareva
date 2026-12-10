@@ -173,7 +173,7 @@ function taskPage(user, employee, task, files, events, location, routeTasks, mes
     const slot = String(index);
     const versions = files.filter(file => file.slot === slot);
     const latest = versions[0];
-    const correctionRequired = requiredRepairs.has(slot) && (latest?.id ?? null) === requiredRepairs.get(slot);
+    const correctionRequired = requiredRepairs.has(slot) && (!latest || latest.id === requiredRepairs.get(slot));
     return `<section class="file-slot"><h3>${html(item.label)}</h3>
 <p class="muted">${item.required ? "Обязательно" : "По необходимости"}${item.url ? ` · <a href="${html(item.url)}">Бланк или инструкция</a>` : ""}</p>
 ${correctionRequired ? '<p class="errorlist">Нужна новая версия файла.</p>' : ""}
@@ -185,9 +185,7 @@ ${canUpload ? `<form method="post" enctype="multipart/form-data" action="${url}u
 <button class="button button-outline">${latest ? "Заменить файл" : "Загрузить"}</button></form>` : ""}</section>`;
   }).join("");
   const missing = spec.some((item, index) => item.required && !files.some(file => file.slot === String(index)));
-  const unrepaired = [...requiredRepairs].some(([slot, version]) => (files.find(file => file.slot === slot)?.id ?? null) === version);
-  const demoFill = user.demo_access && task.position === 1 && canUpload && (missing || unrepaired)
-    ? buttonForm(url + "demo-fill/", correction ? "Подставить исправленные учебные файлы" : "Подставить учебные документы", undefined, "", true) : "";
+  const unrepaired = [...requiredRepairs].some(([slot, version]) => (files.find(file => file.slot === slot)?.id ?? null) === version || !files.some(file => file.slot === slot));
   const submit = task.position === 1 && canUpload && !missing && !unrepaired
     ? buttonForm(url + "submit/", "Отправить комплект на проверку", task.revision)
     : task.position === 1 && canUpload ? '<p class="muted">Отправка станет доступна, когда загружены обязательные файлы и исправлены отмеченные позиции.</p>' : "";
@@ -213,7 +211,7 @@ ${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Э
   : `<p>${html(task.description)}</p>${locationInfo(task.position, location)}`}
 ${task.position > 1 ? taskLinks(task) : ""}
 ${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть учебное направление</a></p>' : ""}</section>
-${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${demoFill}${documents}${submit}</section>` : ""}
+${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${documents}${submit}</section>` : ""}
 ${review}${confirm}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
   : `<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section>`}</div>${wizard?.footer ?? ""}`,
   { account: user, status, layout: wizard ? "wizard-layout" : "" });
@@ -323,23 +321,6 @@ async function persistFile(env, employee, task, slot, title, type, bytes) {
   return false;
 }
 
-async function fillDemoFiles(env, employee, task) {
-  const [files, events] = await Promise.all([filesFor(env.DB, employee.id, task.position), eventsFor(env.DB, employee.id, task.position)]);
-  const lastReturn = task.status === "returned" && events.find(event => event.action === "return");
-  const targeted = new Map(JSON.parse(lastReturn?.corrections ?? "[]").map(item => [item.slot, item.version]));
-  for (const [index, document] of documentSpec(employee, task.position).entries()) {
-    const slot = String(index);
-    const latest = files.find(file => file.slot === slot)?.id ?? null;
-    const needsCorrection = targeted.has(slot) && latest === targeted.get(slot);
-    if ((!latest && document.required) || needsCorrection) {
-      const prefix = needsCorrection ? "Исправленный-учебный-файл" : "Учебный-файл";
-      const stored = await persistFile(env, employee, task, slot, `${prefix}-${index + 1}.pdf`, "application/pdf", fixturePdf(index));
-      if (!stored) return false;
-    }
-  }
-  return true;
-}
-
 async function loadFile(request, env, account, id) {
   const found = await env.DB.prepare("SELECT * FROM file_versions WHERE id = ?").bind(id).first();
   const employee = found && await employeeFor(env.DB, account, found.employee_id);
@@ -388,12 +369,6 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     return employeeRole ? moveEmployeeStep(env.DB, account, task, request)
       : problem("Нет доступа", "Пошаговое прохождение доступно в кабинете сотрудника.", 403, account);
   }
-  if (action === "demo-fill") {
-    if (!employeeRole || !account.demo_access || position !== 1 || !canEdit(task.status)) {
-      return problem("Действие недоступно", "Учебные файлы доступны в демонстрации.", 403, account);
-    }
-    return await fillDemoFiles(env, employee, task) ? redirect(url) : show("Статус этапа изменился.", 409);
-  }
   if (action === "upload") {
     if (!employeeRole || !canEdit(task.status) || !hasUploads(position)) {
       return problem("Загрузка недоступна", "Проверьте статус этапа.", 403, account);
@@ -414,11 +389,17 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     const latest = slot => files.find(file => file.slot === slot)?.id ?? null;
     const returned = task.status === "returned" && events.find(event => event.action === "return");
     if (documentSpec(employee, position).some((item, index) => item.required && !latest(String(index)))
-      || (returned && JSON.parse(returned.corrections).some(item => latest(item.slot) === item.version))) {
+      || (returned && JSON.parse(returned.corrections).some(item => !latest(item.slot) || latest(item.slot) === item.version))) {
       return show("Загрузите обязательные файлы и замените документы, отмеченные кадровиком.", 400);
     }
     status = "review";
   } else if (position === 1 && staffOnly(account) && task.status === "review" && ["approve", "return"].includes(action)) {
+    if (action === "approve") {
+      const files = await filesFor(env.DB, employee.id, position);
+      if (documentSpec(employee, position).some((item, index) => item.required && !files.some(file => file.slot === String(index)))) {
+        return show("В комплекте отсутствует обязательный файл. Верните комплект на исправление.", 409);
+      }
+    }
     status = action === "approve" ? "done" : "returned";
     if (action === "return") {
       comment = (form.get("comment") ?? "").trim();
@@ -646,7 +627,7 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
   const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule|sex)\/)?$/.exec(path);
-  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|demo-fill|navigate)\/)?$/.exec(path);
+  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|navigate)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
   const basic = [...setup, "/demo-admin/", "/duties/", "/employee/history/", "/employee/steps/"].includes(path);

@@ -166,7 +166,7 @@ async function prepareDemoProfiles(env, workspace) {
       UNION ALL SELECT employee_id FROM file_versions WHERE employee_id=? LIMIT 1`).bind(id, id).first());
     if (untouched) {
       const task = await taskFor(db, id, 1);
-      if (task.status === "ready" && await fillDemoFiles(env, employee, task)) {
+      if (task.status === "ready") {
         await changeTask(db, employee, employee, await taskFor(db, id, 1), "submit", "review");
         await changeTask(db, hr, employee, await taskFor(db, id, 1), "approve", "done");
         for (const step of preset) {
@@ -216,7 +216,7 @@ ${buttonForm("/demo/restart/", "Открыть новый сценарий", und
 ${workspace.preset_version === 0 ? `<p class="muted">В браузере сохранён предыдущий набор. Нажмите «Открыть новый сценарий», чтобы загрузить семь актуальных маршрутов.</p><details class="demo-reset"><summary>Карточки предыдущего набора</summary>` : ""}<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div>${workspace.preset_version === 0 ? "</details>" : ""}</section>
 <div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как сотрудник получает доступ</h2>
 <p>После подтверждения кандидатуры, до официального трудоустройства, ответственный кадровик УКО создаёт карточку в пределах назначенных категорий. Система формирует маршрут и данные для входа. Кадровик передаёт ссылку, логин и временный пароль; сотрудник меняет пароль при первом входе и начинает оформление. Самостоятельная регистрация не предусмотрена.</p><h3>Как пройти сценарий</h3>
-<ol><li>Открой маршрут с 0% и выбери «Подставить учебные документы» и отправь комплект.</li>
+<ol><li>Открой маршрут с 0% и загрузи файлы по списку и отправь комплект.</li>
 <li>Выйди из кабинета сотрудника. Войди с логином masha и паролем 1234, открой кабинет УКО и согласуй комплект или верни его с комментарием.</li>
 <li>Переключайся между подразделениями и закрывай доступные задачи. В кабинете УКО отметь результаты воинского учёта и медосмотра, договор и приказ.</li></ol></section>
 <section class="panel form-panel"><h2>Действия команды</h2><p class="muted">В кабинете УКО создают карточки и проверяют комплекты всех категорий. У остальных подразделений свои задачи.</p>
@@ -285,24 +285,4 @@ async function demoHandle(request, env, url) {
   const requestedScreen = form.get("screen");
   const destination = target.role === "employee" && Object.hasOwn(screen, requestedScreen) ? screen[requestedScreen] : landing(target);
   return demoRedirect(destination, await startSession(env.DB, target, old ? await digest(old) : null));
-}
-
-function fixturePdf(slot) {
-  const text = `BT /F1 18 Tf 48 770 Td (Onboarding demonstration - document ${slot + 1}) Tj ET\n`;
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Length ${text.length} >>\nstream\n${text}endstream`,
-  ];
-  let pdf = "%PDF-1.4\n";
-  const xref = objects.map((object, index) => {
-    const offset = pdf.length;
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
-    return String(offset).padStart(10, "0") + " 00000 n \n";
-  });
-  const start = pdf.length;
-  pdf += `xref\n0 6\n0000000000 65535 f \n${xref.join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
-  return encoder.encode(pdf);
 }
