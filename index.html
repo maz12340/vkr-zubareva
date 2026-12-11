@@ -1921,13 +1921,13 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
 }
 
 const demoProfiles = [
-  { role: "employee", name: "Волков Андрей Сергеевич", category: "faculty", title: "Преподаватель", department: "Кафедра экономики", sex: "M" },
-  { role: "researcher", name: "Морозов Павел Викторович", category: "research", title: "Научный работник", department: "Научное подразделение", sex: "M" },
-  { role: "office", name: "Белова Ирина Олеговна", category: "admin", title: "Административный сотрудник", department: "Административное подразделение", sex: "F" },
-  { role: "teacher", name: "Смирнова Елена Андреевна", category: "teacher", title: "Педагогический работник", department: "Колледж", sex: "F" },
-  { role: "support", name: "Кузнецова Анна Игоревна", category: "support", title: "Учебно-вспомогательный сотрудник", department: "Учебный отдел", sex: "F" },
-  { role: "facultyExtra", name: "Захарова Ольга Михайловна", category: "faculty", title: "Преподаватель", department: "Кафедра управления", sex: "F" },
-  { role: "facilities", name: "Орлов Дмитрий Алексеевич", category: "facilities", title: "Административно-хозяйственный сотрудник", department: "Хозяйственная служба", sex: "M" },
+  { role: "employee", name: "Волков Андрей Сергеевич", category: "faculty", title: "Научно-педагогический работник", department: "Кафедра экономики", sex: "M" },
+  { role: "researcher", name: "Морозов Павел Викторович", category: "research", title: "Научно-педагогический работник", department: "Научное подразделение", sex: "M" },
+  { role: "office", name: "Белова Ирина Олеговна", category: "admin", title: "Административно-управленческий персонал", department: "Административное подразделение", sex: "F" },
+  { role: "teacher", name: "Смирнова Елена Андреевна", category: "teacher", title: "Педагог (колледжа или лицея)", department: "Колледж", sex: "F" },
+  { role: "support", name: "Кузнецова Анна Игоревна", category: "support", title: "Учебно-вспомогательный персонал", department: "Учебный отдел", sex: "F" },
+  { role: "facultyExtra", name: "Захарова Ольга Михайловна", category: "faculty", title: "Научно-педагогический работник", department: "Кафедра управления", sex: "F" },
+  { role: "facilities", name: "Орлов Дмитрий Алексеевич", category: "facilities", title: "Административно-хозяйственный состав", department: "Хозяйственная служба", sex: "M" },
 ];
 
 const demoCompletedDuties = {
@@ -1944,8 +1944,10 @@ const demoRoles = {
   ...Object.fromEntries(Object.entries(staffDuties).filter(([role]) => !demoRecordedDuties.has(role)).map(([key, [title]]) => [key, title])),
 };
 
-const demoMenuRoles = Object.fromEntries(Object.entries(demoRoles).filter(([role]) =>
-  !["support", "facultyExtra"].includes(role)));
+const demoMenuRoles = Object.fromEntries([
+  ...["hr", "employee", "teacher", "office", "support", "facilities"].map(role => [role, demoRoles[role]]),
+  ...Object.entries(demoRoles).filter(([role]) => role !== "hr" && !demoProfiles.some(profile => profile.role === role)),
+]);
 
 function currentDemoRole(account, workspace) {
   if (account?.id === workspace.owner_id) return "hr";
