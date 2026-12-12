@@ -440,8 +440,8 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .route-completed td:nth-child(3) { color: #20613b; }
 .status-loading::before { content: ""; display: inline-block; width: .75em; height: .75em; margin-right: .45em;
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.1em; }
-h1, h2, h3, h4, h5, h6, .page-heading { text-align: center; }
-.heading-action, .phase-heading { flex-direction: column; align-items: center; }
+.page-heading { text-align: center; }
+.page-heading.heading-action { flex-direction: column; align-items: center; }
 .intro h1, .demo-hero h1 { margin-inline: auto; }
 .demo-hero { grid-template-columns: minmax(0, 1fr); text-align: center; }
 .demo-hero .demo-hero-main > p:not(.kicker) { margin-inline: auto; }
@@ -825,7 +825,7 @@ function staffPage(account, employees, filters) {
       : filters.sort === "deadline" ? a.due_date.localeCompare(b.due_date) : date(a) - date(b);
     return order * (comparison || a.created_at - b.created_at) || a.id.localeCompare(b.id);
   });
-  const pending = all.filter(employee => employee.pass_state === "requested");
+  const pending = all.filter(employee => ["requested", "collected", "issued"].includes(employee.pass_state));
   const hidden = names => names.map(name => `<input type="hidden" name="${name}" value="${html(filters[name])}">`).join("");
   const roster = visible.length ? `<div class="table-wrap"><table><thead><tr>
 <th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Прогресс</th><th scope="col">${filters.view === "archive" ? "Завершён" : "Срок"}</th><th scope="col">Комплект</th><th scope="col">Доступ</th>
@@ -851,7 +851,7 @@ function staffPage(account, employees, filters) {
 <button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</div></details>
 <section class="panel form-panel"><h2>Заявки на разовый пропуск</h2>
 ${pending.length ? `<ul class="staff-tasks">${pending.map(employee => `<li><a href="/staff/route/${employee.id}/">${html(employee.full_name)}</a> · ${html(employee.department)}
-${passAction(employee.id, "issued")}</li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</section>
+<div>${passStatus(employee.pass_state)} <a href="/pass-request/${employee.id}/">Открыть заявку</a></div></li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</section>
 <div class="actions">${Object.entries(views).map(([view, [name, match]]) => {
     const query = new URLSearchParams({ ...filters, view });
     return `<a class="button button-${view === filters.view ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${view === filters.view ? ' aria-current="page"' : ""}>${name} (${all.filter(match).length})</a>`;
@@ -1191,15 +1191,26 @@ async function detailsFor(db, id) {
   return await db.prepare("SELECT * FROM onboarding_details WHERE employee_id=?").bind(id).first() ?? {};
 }
 
+const passStages = [
+  ["requested", "Заявка отправлена"],
+  ["collected", "УКО забрало данные"],
+  ["issued", "Пропуск заказан"],
+  ["ready", "Пропуск готов к получению"],
+  ["received", "Пропуск получен"],
+];
+
 function passStatus(state) {
-  const labels = { none: "Не заказан", requested: "Не заказан · заявка в УКО", issued: "Пропуск заказан" };
-  return `<p class="status status-${state === "issued" ? "done" : "waiting"}">${labels[state] ?? labels.none}</p>`;
+  const stage = passStages.find(([code]) => code === state);
+  return `<span class="status status-${["ready", "received"].includes(state) ? "done" : "waiting"}">${stage?.[1] ?? "Заявка не подана"}</span>`;
 }
 
-function passAction(employeeId, state) {
-  const path = employeeId ? `/pass-request/${employeeId}/` : "/pass-request/";
-  const label = state === "issued" ? "Отметить «Пропуск заказан»" : "Запросить разовый пропуск";
-  return buttonForm(path, label, undefined, `<input type="hidden" name="state" value="${state}">`);
+function passProfile(employee, details) {
+  return {
+    "ФИО": employee.full_name, "Кафедра или подразделение": employee.department,
+    "Телефон": details.phone, "Почта": details.email,
+    "Серия паспорта": details.passport_series, "Номер паспорта": details.passport_number,
+    "Образование": details.education,
+  };
 }
 
 async function extraCabinet(request, env, url) {
@@ -1213,31 +1224,84 @@ async function extraCabinet(request, env, url) {
   if (!hr && account.role !== "employee") return problem("Нет доступа", "Раздел доступен сотруднику и УКО.", 403, account);
   const employee = hr && match[1] ? await employeeFor(db, account, match[1]) : !hr && !match[1] ? account : null;
   if (!employee) return problem("Заявка недоступна", "Откройте раздел из своего кабинета.", 404, account);
+
+  const staffPass = `/pass-request/${employee.id}/`;
+  const path = hr ? staffPass : "/pass-request/";
+  const details = await detailsFor(db, employee.id);
+  const order = await db.prepare("SELECT * FROM pass_orders WHERE employee_id=?").bind(employee.id).first();
+  const state = details.pass_state ?? "none";
+  const collected = order?.profile ? JSON.parse(order.profile) : null;
+  const profile = collected ?? passProfile(employee, details);
+  const next = hr ? { requested: "collected", collected: "issued", issued: "ready" }[state]
+    : { none: "requested", ready: "received" }[state];
+  const labels = {
+    requested: "Отправить заявку в УКО", collected: "Отметить «Данные забраны»",
+    issued: "Зарегистрировать заказ пропуска", ready: "Отметить готовность пропуска",
+    received: "Подтвердить получение",
+  };
   if (request.method === "POST") {
     if (request.headers.get("Origin") !== url.origin) return problem("Запрос отклонён", "Повторите действие.", 403, account);
-    const next = (await readForm(request))?.get("state");
-    if (next !== (hr ? "issued" : "requested")) return problem("Действие недоступно", "Проверьте состояние заявки.", 409, account);
-    const update = hr
-      ? db.prepare("UPDATE onboarding_details SET pass_state='issued' WHERE employee_id=? AND pass_state='requested'").bind(employee.id)
-      : db.prepare(`INSERT INTO onboarding_details(employee_id,pass_state) VALUES (?,'requested')
-        ON CONFLICT(employee_id) DO UPDATE SET pass_state='requested' WHERE pass_state='none'`).bind(employee.id);
+    const form = await readForm(request);
+    if (!next || form?.get("state") !== next) return problem("Действие недоступно", "Статус заявки уже изменился или предыдущий этап не завершён.", 409, account);
+
+    const visitDate = formValue(form, "visit_date");
+    const location = formValue(form, "location");
+    const pickup = formValue(form, "pickup");
+    if (["requested", "issued"].includes(next) && (!validDay(visitDate) || visitDate < moscowDay() || !location || location.length > 150)) {
+      return problem("Проверьте данные визита", "Укажите дату визита и корпус или адрес.", 400, account);
+    }
+    if (next === "ready" && (!pickup || pickup.length > 150)) {
+      return problem("Укажите место получения", "Напишите, где сотрудник сможет получить разовый пропуск.", 400, account);
+    }
+
+    const update = next === "requested"
+      ? db.prepare(`INSERT INTO onboarding_details(employee_id,pass_state) VALUES (?,'requested')
+        ON CONFLICT(employee_id) DO UPDATE SET pass_state='requested' WHERE pass_state='none'`).bind(employee.id)
+      : db.prepare("UPDATE onboarding_details SET pass_state=? WHERE employee_id=? AND pass_state=?").bind(next, employee.id, state);
     const recipient = hr ? employee.id : employee.issued_by;
-    const staffCard = `/staff/route/${employee.id}/`;
-    const notificationUrl = hr ? "/pass-request/" : staffCard;
-    const label = hr ? "Разовый пропуск заказан" : `Заявка на разовый пропуск · ${employee.full_name}`;
+    const label = hr ? passStages.find(([code]) => code === next)[1] + " · Разовый пропуск"
+      : next === "received" ? `Получение пропуска подтверждено · ${employee.full_name}` : `Заявка на разовый пропуск · ${employee.full_name}`;
+    const now = Date.now();
     const [result] = await db.batch([
       update,
+      db.prepare(`INSERT INTO pass_orders(employee_id, visit_date, location, profile, collection_at, order_ref, pickup, updated_at)
+        SELECT ?,?,?,?,?,?,?,? WHERE changes()=1
+        ON CONFLICT(employee_id) DO UPDATE SET
+          visit_date=COALESCE(excluded.visit_date, pass_orders.visit_date),
+          location=COALESCE(excluded.location, pass_orders.location),
+          profile=COALESCE(excluded.profile, pass_orders.profile),
+          collection_at=COALESCE(excluded.collection_at, pass_orders.collection_at),
+          order_ref=COALESCE(excluded.order_ref, pass_orders.order_ref),
+          pickup=COALESCE(excluded.pickup, pass_orders.pickup), updated_at=excluded.updated_at`)
+        .bind(employee.id, ["requested", "issued"].includes(next) ? visitDate : null,
+          ["requested", "issued"].includes(next) ? location : null, next === "collected" ? JSON.stringify(profile) : null,
+          next === "collected" ? now : null, next === "issued" ? "РП-" + crypto.randomUUID().slice(0, 8).toUpperCase() : null,
+          next === "ready" ? pickup : null, now),
       db.prepare(`INSERT INTO engagement_notices(account_id,title,href,created_at)
-        SELECT ?,?,?,? WHERE changes()=1`).bind(recipient, label, notificationUrl, Date.now()),
+        SELECT ?,?,?,? WHERE changes()=1`).bind(recipient, label, hr ? "/pass-request/" : staffPass, now),
     ]);
-    if (!result.meta.changes) return problem("Заявка уже обработана", "Откройте актуальное состояние заявки.", 409, account);
-    return redirect(hr ? staffCard : "/pass-request/");
+    if (!result.meta.changes) return problem("Статус уже изменился", "Откройте актуальное состояние заявки.", 409, account);
+    return redirect(path);
   }
   if (request.method !== "GET") return problem("Действие недоступно", "Откройте заявку из кабинета.", 405, account);
-  const state = (await detailsFor(db, employee.id)).pass_state ?? "none";
-  const action = hr ? state === "requested" : state === "none";
-  return page("Разовый пропуск", `<section class="panel form-panel stack"><h1>Разовый пропуск</h1>
-<p>${html(employee.full_name)}</p>${passStatus(state)}${action ? passAction(match[1], hr ? "issued" : "requested") : ""}</section>`, { account });
+
+  const step = passStages.findIndex(([code]) => code === state);
+  const visitFields = ["requested", "issued"].includes(next) ? `<div class="date-fields">
+<div class="field"><label for="visit_date">Дата визита</label><input id="visit_date" name="visit_date" type="date" min="${moscowDay()}" value="${html(order?.visit_date ?? "")}" required></div>
+${field("location", "Корпус или адрес", { value: order?.location ?? "" })}</div>` : "";
+  const form = next ? buttonForm(path, labels[next], undefined, `<input type="hidden" name="state" value="${next}">
+${visitFields}${next === "ready" ? field("pickup", "Где получить пропуск", { value: order?.location ?? "" }) : ""}`) : "";
+  return page("Разовый пропуск", `<a class="back" href="${hr ? `/staff/route/${employee.id}/` : "/employee/checklist/"}">${hr ? "К карточке сотрудника" : "К чек-листу"}</a>
+<div class="page-heading"><h1>Разовый пропуск</h1><p class="muted">${html(employee.full_name)}</p></div>
+<div class="stack"><section class="panel form-panel stack"><h2>Ход заявки</h2><ol class="staff-tasks">
+${passStages.map(([code, label], index) => `<li${index === step ? ' aria-current="step"' : ""}>${label} <span class="status status-${index <= step ? "done" : "waiting"}">${index <= step ? "Выполнено" : "Ожидается"}</span></li>`).join("")}</ol>
+${order?.visit_date ? `<p>Визит: ${html(businessDay(order.visit_date))} · ${html(order.location)}</p>` : ""}
+${order?.order_ref ? `<p>Номер заказа: <strong>${html(order.order_ref)}</strong></p>` : ""}
+${order?.pickup ? `<p>Место получения: ${html(order.pickup)}</p>` : ""}</section>
+${hr && state !== "none" ? `<section class="panel form-panel"><h2>${collected ? "Данные, забранные УКО" : "Данные из карточки сотрудника"}</h2>
+${order?.collection_at ? `<p class="muted">Забраны ${html(promptDate(order.collection_at))}</p>` : ""}
+<dl class="credentials">${Object.entries(profile).map(([label, value]) => `<div><dt>${label}</dt><dd>${html(value || "Не указано")}</dd></div>`).join("")}</dl></section>` : ""}
+${next ? `<section class="panel form-panel stack"><h2>${hr ? "Действие УКО" : "Ваше действие"}</h2>${form}</section>` : ""}</div>`, { account });
 }
 
 async function handle(request, env) {
@@ -1613,6 +1677,7 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && !employee.sex ? "Кадровик уточнит пол и необходимость воинского учёта в карточке сотрудника." : waitingReason(task.position))}</p>` : ""}</div>
 ${isEmployee && task.position > 1 && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
+${isEmployee ? `<p><a href="/pass-request/">Разовый пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
 <div class="stack"><section class="panel form-panel"><h2>Инструкция</h2>
 ${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Этот этап не входит в маршрут сотрудника." : "Обратитесь в УКО, если нужно уточнить сведения."}</p>`
@@ -1923,7 +1988,7 @@ async function staffRoute(env, account, employee, submittedValues, message) {
 ${employeeDetailsFields(values, employee.department)}
 <div><button class="button button-primary">Сохранить карточку</button></div></form></details></section>
 <section class="panel form-panel"><h2>Разовый пропуск</h2>${passStatus(pass)}
-${pass === "requested" ? passAction(employee.id, "issued") : ""}</section>
+${pass !== "none" ? `<p><a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a></p>` : ""}</section>
 <section class="panel form-panel"><h2>Этапы оформления</h2>
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
@@ -2431,6 +2496,18 @@ async function prepareDemoProfiles(env, workspace) {
         .bind(legacyNames[index] ?? "", profile.name, profile.sex, id).run();
     }
     employee = await db.prepare("SELECT * FROM accounts WHERE id=?").bind(id).first();
+    const sample = await detailsFor(db, id);
+    if (!sample.phone || !sample.email || !sample.passport_series || !sample.passport_number) {
+      const suffix = String(index + 1);
+      await db.prepare(`INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone,education)
+        VALUES (?,?,?,?,?,?)
+        ON CONFLICT(employee_id) DO UPDATE SET
+          passport_series=COALESCE(NULLIF(passport_series,''),excluded.passport_series),
+          passport_number=COALESCE(NULLIF(passport_number,''),excluded.passport_number),
+          email=COALESCE(NULLIF(email,''),excluded.email), phone=COALESCE(NULLIF(phone,''),excluded.phone),
+          education=COALESCE(NULLIF(education,''),excluded.education)`)
+        .bind(id, "0000", suffix.padStart(6,"0"), `employee${suffix}@example.test`, `+7 (000) 000-00-0${suffix}`, "Высшее (учебные данные)").run();
+    }
     const preset = actors.size && demoCompletedDuties[profile.role];
     const untouched = preset && !employee.wizard_position && !(await db.prepare(`SELECT employee_id FROM workflow_events WHERE employee_id=?
       UNION ALL SELECT employee_id FROM file_versions WHERE employee_id=? LIMIT 1`).bind(id, id).first());
@@ -2657,7 +2734,7 @@ ${saved && resume === saved ? `<span>Последний открытый эта�
   return page("Мой чек-лист", `
 <div class="page-heading cabinet-heading"><div><p class="kicker">Персональный маршрут</p><h1>Мой чек-лист</h1>
 <p class="muted">${html(account.full_name)} · ${html(account.department)}</p></div>
-<div class="actions">${stepButton}<a class="button button-outline" href="/pass-request/">Запросить разовый пропуск</a></div></div>
+<div class="actions">${stepButton}<a class="button button-outline" href="/pass-request/">Разовый пропуск</a></div></div>
 <div class="route-overview"><section class="panel form-panel route-progress"><p class="eyebrow">Прогресс оформления</p>
 <div class="metric"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress>
@@ -3057,6 +3134,10 @@ function openBrowserDatabase(SQL, snapshot) {
     database.run(`PRAGMA user_version = ${migrations.length}`);
     database.run("CREATE TABLE IF NOT EXISTS browser_files (key TEXT PRIMARY KEY, content BLOB NOT NULL)");
     database.run("CREATE TABLE IF NOT EXISTS onboarding_details (employee_id TEXT PRIMARY KEY REFERENCES accounts(id), passport_series TEXT NOT NULL DEFAULT '', passport_number TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', education TEXT NOT NULL DEFAULT '', contract_ready INTEGER NOT NULL DEFAULT 0, pass_state TEXT NOT NULL DEFAULT 'none', work_login TEXT NOT NULL DEFAULT '', work_password TEXT NOT NULL DEFAULT '');");
+    database.run(`CREATE TABLE IF NOT EXISTS pass_orders (
+      employee_id TEXT PRIMARY KEY REFERENCES accounts(id), visit_date TEXT, location TEXT, profile TEXT,
+      collection_at INTEGER, order_ref TEXT, pickup TEXT, updated_at INTEGER NOT NULL
+    )`);
     const cleanupApplied = database.exec("SELECT 1 FROM sqlite_master WHERE name = 'browser_removed_fixture_pdfs'");
     if (!cleanupApplied.length) {
       database.run(`BEGIN;
