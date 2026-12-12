@@ -440,6 +440,21 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .route-completed td:nth-child(3) { color: #20613b; }
 .status-loading::before { content: ""; display: inline-block; width: .75em; height: .75em; margin-right: .45em;
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.1em; }
+h1, h2, h3, h4, h5, h6, .page-heading { text-align: center; }
+.heading-action, .phase-heading { flex-direction: column; align-items: center; }
+.intro h1, .demo-hero h1 { margin-inline: auto; }
+.demo-hero { grid-template-columns: minmax(0, 1fr); text-align: center; }
+.demo-hero .demo-hero-main > p:not(.kicker) { margin-inline: auto; }
+.demo-hero-summary {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: center;
+  gap: .65rem;
+  padding: 1rem;
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}
+.demo-hero-summary strong { font-size: 2.5rem; }
 </style>
 </head>
 <body>
