@@ -839,8 +839,7 @@ function staffPage(account, employees, filters) {
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
   return page("Кабинет УКО", `<div class="page-heading cabinet-heading"><div>
 <p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
-<div class="actions"><a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a>
-${account.demo_access ? '<a class="button button-outline" href="/staff/demo-routes/">Учебные маршруты</a>' : ""}</div></div>
+<div class="actions"><a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></div>
 <div class="stack">
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
@@ -2452,56 +2451,22 @@ async function prepareDemoProfiles(env, workspace) {
   return profiles;
 }
 
-function demoStageSummary(profile, tasks) {
-  const { count, done, percent } = routeProgress(tasks, true);
-  return `<article class="panel form-panel demo-sample">
-<p class="eyebrow">${html(demoRoles[profile.role])}</p><h3>${html(profile.name)}</h3>
-<div class="demo-profile-meta"><p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: Мария Соколова</p></div>
-<div class="sample-progress"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
-<progress max="100" value="${percent}" aria-label="Прогресс — ${profile.name}"></progress>
-</article>`;
-}
-
-function demoOverview(workspace, account, taskLists) {
-  return page("Учебные маршруты", `<a class="back" href="/staff/">К сотрудникам</a>
-<section class="welcome-hero demo-hero"><div class="demo-hero-main">
-<p class="kicker">Финансовый университет</p><h1>Онбординг сотрудника</h1>
-<p>Персональный план оформления: документы, согласование, подготовка к первому дню и доступы для работы.</p>
-<a class="button button-primary" href="#demo-routes">Посмотреть маршруты</a></div>
-<div class="welcome-date demo-hero-summary"><strong>${workspace.profiles.length}</strong><span>учебных маршрутов</span></div></section>
-<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
-<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div>
-<p class="muted demo-route-intro">Учебные карточки с прогрессом по этапам оформления.</p>
-<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div></section>`, { account });
-}
-
 async function demoHandle(request, env, url) {
   const path = url.pathname;
   if(path==="/demo/enter/"){if(request.method!=="POST"||request.headers.get("Origin")!==url.origin)return problem("Запрос отклонён","Откройте главную страницу.",403);const role=(await readForm(request))?.get("role");if(!["hr","employee",...Object.keys(staffDuties).filter(k=>!demoRecordedDuties.has(k))].includes(role))return redirect("/demo/");return startDemo(env,request,{entryRole:role});}
-  if (!["/demo/", "/demo/start/", "/staff/demo-routes/"].includes(path)) return null;
+  if (path === "/staff/demo-routes/" && request.method === "GET") return redirect("/staff/");
+  if (!["/demo/", "/demo/start/"].includes(path)) return null;
   const method = path === "/demo/start/" ? "POST" : "GET";
   if (request.method !== method) return problem("Действие недоступно", "Откройте страницу входа.", 405);
   if (path === "/demo/") return page("Кабинет онбординга", cabinetChoice());
 
   const account = await sessionFor(env.DB, request);
-  if (path === "/demo/start/") {
-    if (request.headers.get("Origin") !== url.origin) {
-      return problem("Запрос отклонён", "Повторите действие со страницы входа.", 403);
-    }
-    if (account?.role === "employee") return demoEmployeeOnly(account);
-    if (account) return redirect(landing(account));
-    return startDemo(env, request, { employee: true });
+  if (request.headers.get("Origin") !== url.origin) {
+    return problem("Запрос отклонён", "Повторите действие со страницы входа.", 403);
   }
-  if (!account) return redirect("/demo/");
-  const workspace = await currentDemo(env.DB, request);
-  if (!staffOnly(account) || !account.demo_access || workspace?.owner_id !== account.id) {
-    return problem("Учебные маршруты недоступны", "Откройте демонстрационный кабинет УКО.", 403, account);
-  }
-  workspace.profiles = await prepareDemoProfiles(env, workspace);
-  const taskLists = await Promise.all(workspace.profiles.map(async ({id}) =>
-    (await env.DB.prepare("SELECT position, status FROM onboarding_tasks WHERE employee_id = ? ORDER BY position")
-      .bind(id).all()).results));
-  return demoOverview(workspace, account, taskLists);
+  if (account?.role === "employee") return demoEmployeeOnly(account);
+  if (account) return redirect(landing(account));
+  return startDemo(env, request, { employee: true });
 }
 
 const preparation = { id: "preparation", title: "Документы", positions: [1] };
