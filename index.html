@@ -91,6 +91,9 @@ button { cursor: pointer; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 4px 16px #132f5610; min-width: 0; }
 .login-panel, .form-panel, .route-panel { padding: clamp(1.1rem, 4vw, 2rem); }
 .login-panel { padding-block: 2.4rem; }
+.cabinet-heading { text-align: center; }
+.cabinet-heading .actions, .cabinet-heading .overview-wizard { justify-content: center; align-items: center; margin: 0; }
+.cabinet-heading .actions { margin-top: 1rem; }
 .page-heading { margin: .25rem 0 1.7rem; }
 .heading-action { display: flex; justify-content: space-between; gap: 1rem; align-items: end; }
 .kicker { margin: 0 0 .45rem; color: var(--primary-dark); font-size: .81rem; font-weight: 720; letter-spacing: .07em; text-transform: uppercase; }
@@ -818,7 +821,7 @@ function staffPage(account, employees, filters) {
 <td><span class="status status-${html(employee.package_status)}">${html(statuses[employee.package_status])}</span></td>
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
-  return page("Кабинет УКО", `${staffNavigation(account)}<div class="page-heading heading-action"><div>
+  return page("Кабинет УКО", `<div class="page-heading cabinet-heading"><div>
 <p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
 <a class="button button-primary" href="/staff/new/">Новый сотрудник</a></div>
 <div class="stack">
@@ -2741,10 +2744,10 @@ ${saved && resume === saved ? `<span>Последний открытый эта�
 <a class="button button-outline" href="${taskUrl(account, review.position)}">Посмотреть отправленный комплект</a>`
     : finished ? '<h2>Оформление завершено</h2><p class="muted">Все обязательные этапы выполнены.</p>'
       : '<h2>Пока нет доступных задач</h2><p class="muted">Новые этапы появятся после подтверждения предыдущих. </p>';
-  return page("Мой чек-лист", `${employeeNavigation("/employee/checklist/")}
-<div class="page-heading heading-action"><div><p class="kicker">Персональный маршрут</p><h1>Мой чек-лист</h1>
-<p class="muted">${html(account.full_name)} · ${html(account.department)}</p></div><a class="button button-outline" href="/pass-request/">Запросить разовый пропуск</a></div>
-${stepButton}
+  return page("Мой чек-лист", `
+<div class="page-heading cabinet-heading"><div><p class="kicker">Персональный маршрут</p><h1>Мой чек-лист</h1>
+<p class="muted">${html(account.full_name)} · ${html(account.department)}</p></div>
+<div class="actions">${stepButton}<a class="button button-outline" href="/pass-request/">Запросить разовый пропуск</a></div></div>
 <div class="route-overview"><section class="panel form-panel route-progress"><p class="eyebrow">Прогресс оформления</p>
 <div class="metric"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress>
