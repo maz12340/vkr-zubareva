@@ -187,13 +187,13 @@ async function prepareDemoProfiles(env, workspace) {
 
 function demoStageSummary(profile, tasks) {
   const { count, done, percent } = routeProgress(tasks, true);
-  const started = Boolean(done || tasks[0]?.wizard_position);
+  const status = count > 0 && done === count ? "Оформление завершено" : tasks.some(task => task.status === "returned") ? "Возвращено на исправление" : tasks.some(task => task.status === "review") ? "На проверке" : done > 0 ? "В процессе оформления" : "Оформление не начато";
   return `<article class="panel form-panel demo-sample">
 <p class="eyebrow">${html(demoRoles[profile.role])}</p><h3>${html(profile.name)}</h3>
 <div class="demo-profile-meta"><p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: Мария Соколова</p></div>
 <div class="sample-progress"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Прогресс — ${profile.name}"></progress>
-${demoRoleForm(profile.role, started ? "Продолжить маршрут" : "Начать маршрут", profile.role === "employee", started ? "steps" : "welcome")}
+<p class="muted" role="status" style="margin: 0; padding: 10px 0; font-weight: 600;">${html(status)}</p>
 </article>`;
 }
 
