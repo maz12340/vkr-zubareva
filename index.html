@@ -417,6 +417,7 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
 .hr-scope-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
 .hr-scope-tags span { border: 1px solid var(--line); padding: .3rem .6rem; border-radius: 6px; background: var(--surface); color: var(--muted); }
 
+.calendar-stats { margin-top: .75rem; }
 .html-demo-info { max-width: 76rem; margin: 0.75rem auto; padding: 0 1rem; text-align: center; font-size: 0.875rem; }
 .html-demo-loading { padding: 2rem; }
 
@@ -823,14 +824,16 @@ function staffPage(account, employees, filters) {
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
   return page("Кабинет УКО", `<div class="page-heading cabinet-heading"><div>
 <p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
-<a class="button button-primary" href="/staff/new/">Новый сотрудник</a></div>
+<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div>
 <div class="stack">
-<section class="panel form-panel stack"><h2>Календарная статистика</h2>
+<details${filters.stats || filters.from || filters.to ? " open" : ""}>
+<summary class="button button-outline">Календарная статистика</summary>
+<div class="panel form-panel stack calendar-stats">
 <form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "status", "category"])}
-<div class="field"><label for="stats-period">Период</label><select id="stats-period" name="period">${options({"7":"Неделя","14":"Две недели","30":"Месяц (30 дней)","custom":"Произвольный период"},"Выберите период",filters.period)}</select></div>
+<input type="hidden" name="stats" value="1">
 <div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
 <div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
-<button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</section>
+<button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</div></details>
 <section class="panel form-panel"><h2>Заявки на разовый пропуск</h2>
 ${pending.length ? `<ul class="staff-tasks">${pending.map(employee => `<li><a href="/staff/route/${employee.id}/">${html(employee.full_name)}</a> · ${html(employee.department)}
 ${passAction(employee.id, "issued")}</li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</section>
@@ -839,7 +842,7 @@ ${passAction(employee.id, "issued")}</li>`).join("")}</ul>` : '<p class="muted">
     return `<a class="button button-${view === filters.view ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${view === filters.view ? ' aria-current="page"' : ""}>${name} (${all.filter(match).length})</a>`;
   }).join("")}</div>
 <section class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">${title}</h2>
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "period", "from", "to"])}
+<form class="filter-form" action="/staff/" method="get">${hidden(["view", "stats", "period", "from", "to"])}
 <div class="field"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате завершения" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
 <div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"По убыванию",asc:"По возрастанию"},"Выберите",filters.order)}</select></div>
 <div class="field"><label for="filter_status">Статус комплекта</label><select id="filter_status" name="status">${options({
@@ -1294,7 +1297,8 @@ async function handle(request, env) {
       sort: choice("sort", ["date", "deadline", "progress"], "date"),
       order: choice("order", ["asc", "desc"], "desc"),
       view: choice("view", ["active", "overdue", "archive"], "active"),
-      period: choice("period", ["7", "14", "30", "custom"], "7"),
+      stats: query.get("stats") === "1" ? "1" : "",
+      period: validDay(from) || validDay(to) ? "custom" : choice("period", ["7", "14", "30", "custom"], "7"),
       from: validDay(from) ? from : "",
       to: validDay(to) ? to : "",
     };
@@ -2462,7 +2466,7 @@ ${quickEmployeeForm()}
 <a class="button button-outline" href="/sign-in/">Войти по логину</a></div>`}</div>
 <div class="welcome-date demo-hero-summary"><strong>${demoProfiles.length}</strong><span>учебных маршрутов</span></div></section>
 ${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
-<div class="actions">${active === "hr" ? '<a class="button button-primary" href="/staff/new/">Новый сотрудник</a>' : ""}</div></div>
+<div class="actions">${active === "hr" ? '<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a>' : ""}</div></div>
 <p class="muted demo-route-intro">Это общая витрина для защиты ВКР, а не рабочий реестр кадровика. В реальной работе общий обзор доступен руководителю УКО либо пользователю с соответствующими полномочиями. В каждом кадровом кабинете видны только закреплённые за ним сотрудники.</p>
 <div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div></section>
 <div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как сотрудник получает доступ</h2>
@@ -3215,13 +3219,15 @@ function browserBindings(database) {
     }
     const issuedUrl = page.querySelector("#issued-url");
     if (issuedUrl) issuedUrl.textContent = new URL("#/sign-in/", location.href).href;
-    const notice = document.createElement("p");
-    notice.className = "html-demo-info";
-    notice.textContent = storage
-      ? "HTML-демо · Прогресс хранится в этом браузере. Используйте учебные данные."
-      : "Демо открыто во временной сессии. Изменения в этой вкладке сохраняются до её закрытия или обновления.";
     document.title = page.title;
-    document.body.replaceChildren(...page.body.childNodes, notice);
+    document.body.replaceChildren(...page.body.childNodes);
+    if (!storage) {
+      const notice = document.createElement("p");
+      notice.className = "html-demo-info";
+      notice.setAttribute("role", "status");
+      notice.textContent = "Временная сессия. Прогресс хранится до обновления или закрытия вкладки.";
+      document.body.prepend(notice);
+    }
     initializePageControls();
     renderedPath = path;
     window.scrollTo(0, 0);
