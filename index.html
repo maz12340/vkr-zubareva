@@ -455,6 +455,35 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
   border-top: 1px solid var(--line);
 }
 .demo-hero-summary strong { font-size: 2.5rem; }
+.workspace-heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+.workspace-heading p { margin: .25rem 0 0; }
+.workspace-heading .actions { margin: 0; }
+.pass-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(225px, .42fr); gap: 1rem; align-items: start; }
+.pass-layout > *, .pass-data > div, .queue-item > * { min-width: 0; }
+.pass-panel, .queue-panel { padding: clamp(1rem, 3vw, 1.5rem); }
+.pass-panel h2, .queue-panel h2 { font-size: 1.3rem; }
+.pass-data { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem 1.25rem; margin: 0; }
+.pass-data dt { color: var(--muted); font-size: .82rem; }
+.pass-data dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+.pass-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.pass-steps li { display: flex; align-items: flex-start; gap: .65rem; color: var(--muted); }
+.pass-steps li[aria-current="step"] { color: var(--ink); font-weight: 720; }
+.pass-step-marker { width: 1.5rem; height: 1.5rem; flex: 0 0 1.5rem; display: grid; place-items: center;
+  font-size: .75rem; line-height: 1; border-radius: 50%; background: #edf2eb; }
+.pass-steps li[data-done] .pass-step-marker { background: #dcefe1; color: #20613b; }
+.pass-steps li[aria-current="step"] .pass-step-marker { background: var(--primary); color: white; }
+.pass-timeline { display: grid; gap: 1rem; }
+.queue-items { list-style: none; margin: .7rem 0 0; padding: 0; }
+.queue-item { display: flex; justify-content: space-between; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; padding: .65rem 0; border-top: 1px solid var(--line); }
+.queue-item p, .queue-panel > p { margin: .2rem 0 0; }
+.queue-item .actions { margin: 0; align-items: center; }
+.card-pass { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.card-pass h2 { margin: 0 0 .35rem; }
+.employee-data { margin: .85rem 0 1rem; }
+@media (max-width: 760px) {
+  .pass-layout { grid-template-columns: minmax(0, 1fr); }
+  .workspace-heading { align-items: flex-start; }
+}
 </style>
 </head>
 <body>
@@ -837,9 +866,9 @@ function staffPage(account, employees, filters) {
 <td><span class="status status-${html(employee.package_status)}">${html(statuses[employee.package_status])}</span></td>
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
-  return page("Кабинет УКО", `<div class="page-heading cabinet-heading"><div>
+  return page("Кабинет УКО", `<header class="workspace-heading"><div>
 <p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
-<div class="actions"><a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></div>
+<div class="actions"><a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></header>
 <div class="stack">
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
@@ -849,9 +878,11 @@ function staffPage(account, employees, filters) {
 <div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
 <div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
 <button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</div></details>
-<section class="panel form-panel"><h2>Заявки на разовый пропуск</h2>
-${pending.length ? `<ul class="staff-tasks">${pending.map(employee => `<li><a href="/staff/route/${employee.id}/">${html(employee.full_name)}</a> · ${html(employee.department)}
-<div>${passStatus(employee.pass_state)} <a href="/pass-request/${employee.id}/">Открыть заявку</a></div></li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</section>
+<section class="panel queue-panel"><h2>Заявки на разовый пропуск</h2>
+${pending.length ? `<ul class="queue-items">${pending.map(employee => `<li class="queue-item">
+<div><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a>
+<p class="muted">${html(employee.department)}</p></div>
+<div class="actions">${passStatus(employee.pass_state)} <a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a></div></li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</section>
 <div class="actions">${Object.entries(views).map(([view, [name, match]]) => {
     const query = new URLSearchParams({ ...filters, view });
     return `<a class="button button-${view === filters.view ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${view === filters.view ? ' aria-current="page"' : ""}>${name} (${all.filter(match).length})</a>`;
@@ -1291,17 +1322,34 @@ async function extraCabinet(request, env, url) {
 ${field("location", "Корпус или адрес", { value: order?.location ?? "" })}</div>` : "";
   const form = next ? buttonForm(path, labels[next], undefined, `<input type="hidden" name="state" value="${next}">
 ${visitFields}${next === "ready" ? field("pickup", "Где получить пропуск", { value: order?.location ?? "" }) : ""}`) : "";
+  const visit = [
+    ...(order?.visit_date ? [["Дата визита", businessDay(order.visit_date)], ["Корпус или адрес", order.location]] : []),
+    ...(order?.order_ref ? [["Номер заказа", order.order_ref]] : []),
+    ...(order?.pickup ? [["Место получения", order.pickup]] : []),
+  ];
+  const renderFields = fields => `<dl class="pass-data">${fields.map(([label, value]) => `<div><dt>${label}</dt><dd>${html(value || "Не указано")}</dd></div>`).join("")}</dl>`;
+  const formHeading = {
+    requested: "Укажите данные визита", collected: "Сверьте данные сотрудника",
+    issued: "Зарегистрируйте заказ", ready: "Укажите место выдачи", received: "Подтвердите получение",
+  };
   return page("Разовый пропуск", `<a class="back" href="${hr ? `/staff/route/${employee.id}/` : "/employee/checklist/"}">${hr ? "К карточке сотрудника" : "К чек-листу"}</a>
-<div class="page-heading"><h1>Разовый пропуск</h1><p class="muted">${html(employee.full_name)}</p></div>
-<div class="stack"><section class="panel form-panel stack"><h2>Ход заявки</h2><ol class="staff-tasks">
-${passStages.map(([code, label], index) => `<li${index === step ? ' aria-current="step"' : ""}>${label} <span class="status status-${index <= step ? "done" : "waiting"}">${index <= step ? "Выполнено" : "Ожидается"}</span></li>`).join("")}</ol>
-${order?.visit_date ? `<p>Визит: ${html(businessDay(order.visit_date))} · ${html(order.location)}</p>` : ""}
-${order?.order_ref ? `<p>Номер заказа: <strong>${html(order.order_ref)}</strong></p>` : ""}
-${order?.pickup ? `<p>Место получения: ${html(order.pickup)}</p>` : ""}</section>
-${hr && state !== "none" ? `<section class="panel form-panel"><h2>${collected ? "Данные, забранные УКО" : "Данные из карточки сотрудника"}</h2>
+<header class="workspace-heading"><div><h1>Разовый пропуск</h1><p class="muted">${html(employee.full_name)}</p></div>${passStatus(state)}</header>
+<div class="pass-layout"><div class="stack">
+${next && next !== "collected" ? `<section class="panel pass-panel stack"><h2>${formHeading[next]}</h2>${form}</section>` : ""}
+${hr && state !== "none" ? `<section class="panel pass-panel stack"><h2>${next === "collected" ? formHeading[next] : collected ? "Данные, забранные УКО" : "Данные сотрудника"}</h2>
 ${order?.collection_at ? `<p class="muted">Забраны ${html(promptDate(order.collection_at))}</p>` : ""}
-<dl class="credentials">${Object.entries(profile).map(([label, value]) => `<div><dt>${label}</dt><dd>${html(value || "Не указано")}</dd></div>`).join("")}</dl></section>` : ""}
-${next ? `<section class="panel form-panel stack"><h2>${hr ? "Действие УКО" : "Ваше действие"}</h2>${form}</section>` : ""}</div>`, { account });
+${renderFields(Object.entries(profile))}${next === "collected" ? form : ""}</section>` : ""}
+${visit.length ? `<section class="panel pass-panel stack"><h2>Сведения о визите</h2>${renderFields(visit)}</section>` : ""}
+${!next && !hr ? `<section class="panel pass-panel"><h2>${state === "received" ? "Заявка завершена" : "Заявка в УКО"}</h2>
+<p class="muted">${state === "received" ? "Получение пропуска подтверждено." : "Когда пропуск будет готов, здесь появится место получения."}</p></section>` : ""}
+</div><aside class="panel pass-panel pass-timeline" aria-label="Ход заявки"><h2>Ход заявки</h2><ol class="pass-steps">
+${passStages.map(([, label], index) => {
+    const current = index === step;
+    const complete = index < step || state === "received";
+    return `<li${current ? ' aria-current="step"' : ""}${complete ? " data-done" : ""}>
+<span class="pass-step-marker" aria-hidden="true">${complete ? "✓" : index + 1}</span>
+<span>${label}<span class="sr-only"> · ${current ? "Текущий статус" : complete ? "Выполнено" : "Ожидается"}</span></span></li>`;
+  }).join("")}</ol></aside></div>`, { account });
 }
 
 async function handle(request, env) {
@@ -1976,19 +2024,20 @@ async function staffRoute(env, account, employee, submittedValues, message) {
     passportSeries: details.passport_series, passportNumber: details.passport_number,
     email: details.email, phone: details.phone, education: details.education };
   const pass = details.pass_state ?? "none";
-  return page("Маршрут сотрудника", `${staffNavigation(account)}<div class="page-heading"><p class="kicker">Кабинет УКО</p>
+  return page("Маршрут сотрудника", `${staffNavigation(account)}<div class="workspace-heading"><div><p class="kicker">Кабинет УКО</p>
 <h1>${html(employee.full_name)}</h1><p class="muted">${html(employee.department)} · ${html(employee.username)}</p>
-<p><strong class="status ${progress.finished ? "status-done" : progress.overdue ? "late" : "status-waiting"}">${progress.finished ? "В архиве · оформлен" : progress.overdue ? "Просрочено" : "Оформление продолжается"}</strong>${employee.due_date ? ` · Срок ${businessDay(employee.due_date)}` : ""}</p></div>
-<div class="stack"><section class="panel form-panel"><h2>Сведения о сотруднике</h2>
-<dl class="credentials"><div><dt>ФИО</dt><dd>${html(employee.full_name)}</dd></div><div><dt>Серия паспорта</dt><dd>${html(details.passport_series || "—")}</dd></div>
+<p><strong class="status ${progress.finished ? "status-done" : progress.overdue ? "late" : "status-waiting"}">${progress.finished ? "В архиве · оформлен" : progress.overdue ? "Просрочено" : "Оформление продолжается"}</strong>${employee.due_date ? ` · Срок ${businessDay(employee.due_date)}` : ""}</p></div></div>
+<div class="stack">
+<section class="panel pass-panel card-pass"><div><h2>Разовый пропуск</h2>${passStatus(pass)}</div>
+${pass !== "none" ? `<a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a>` : ""}</section>
+<section class="panel form-panel"><h2>Сведения о сотруднике</h2>
+<dl class="pass-data employee-data"><div><dt>Серия паспорта</dt><dd>${html(details.passport_series || "—")}</dd></div>
 <div><dt>Номер паспорта</dt><dd>${html(details.passport_number || "—")}</dd></div><div><dt>Почта</dt><dd>${html(details.email || "—")}</dd></div>
 <div><dt>Телефон</dt><dd>${html(details.phone || "—")}</dd></div><div><dt>Образование</dt><dd>${html(details.education || "—")}</dd></div></dl>
 <details${message ? " open" : ""}><summary>Редактировать карточку</summary>
 <form action="/staff/route/${employee.id}/details/" method="post" class="stack">${errorMessage(message)}
 ${employeeDetailsFields(values, employee.department)}
 <div><button class="button button-primary">Сохранить карточку</button></div></form></details></section>
-<section class="panel form-panel"><h2>Разовый пропуск</h2>${passStatus(pass)}
-${pass !== "none" ? `<p><a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a></p>` : ""}</section>
 <section class="panel form-panel"><h2>Этапы оформления</h2>
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
