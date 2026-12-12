@@ -3297,11 +3297,17 @@ function browserBindings(database) {
 
   async function dispatch(path, method, data, navigation) {
     if (storage) {
-      const snapshot = await loadSnapshot(storage);
-      database?.close();
-      database = openBrowserDatabase(SQL, snapshot?.data);
-      cookies = snapshot?.cookies ?? {};
+      try {
+        const snapshot = await loadSnapshot(storage);
+        const loaded = openBrowserDatabase(SQL, snapshot?.data);
+        database?.close();
+        database = loaded;
+        cookies = snapshot?.cookies ?? {};
+      } catch (error) {
+        useTemporaryStorage(error);
+      }
     }
+    database ??= openBrowserDatabase(SQL);
     const bindings = browserBindings(database);
     let sessionChanged = false;
     for (let redirectCount = 0; redirectCount < 8; redirectCount++) {
@@ -3323,7 +3329,11 @@ function browserBindings(database) {
         continue;
       }
       if (storage && (bindings.changed() || sessionChanged)) {
-        await saveSnapshot(storage, { data: database.export(), cookies });
+        try {
+          await saveSnapshot(storage, { data: database.export(), cookies });
+        } catch (error) {
+          useTemporaryStorage(error);
+        }
       }
       if (response.headers.has("Content-Disposition")) return download(response);
       const content = await response.text();
@@ -3338,21 +3348,52 @@ function browserBindings(database) {
     throw new Error("Too many redirects");
   }
 
+  function useTemporaryStorage(error) {
+    console.warn("Browser storage unavailable", error);
+    storage?.close();
+    storage = undefined;
+  }
+
   async function navigate(path, { method = "GET", data, navigation = "push" } = {}) {
     if (busy) return;
     busy = true;
     document.body.setAttribute("aria-busy", "true");
     try {
       const run = () => dispatch(path, method, data, navigation);
-      if (navigator.locks && storage) await navigator.locks.request(storageName, run);
-      else await run();
+      if (navigator.locks && storage) {
+        let entered = false;
+        try {
+          await navigator.locks.request(storageName, () => {
+            entered = true;
+            return run();
+          });
+        } catch (error) {
+          if (entered) throw error;
+          useTemporaryStorage(error);
+          await run();
+        }
+      } else {
+        await run();
+      }
     } catch (error) {
       console.error("HTML demo navigation failed", error);
       const notice = document.createElement("p");
       notice.className = "html-demo-info";
       notice.setAttribute("role", "alert");
       notice.textContent = "Действие не удалось завершить. Обновите страницу и попробуйте ещё раз.";
-      document.body.prepend(notice);
+      const startup = document.querySelector("#app-startup [role='status']");
+      if (startup) {
+        startup.textContent = "Демо не удалось открыть.";
+        const retry = new URL(location.href);
+        retry.searchParams.set("temporary", "1");
+        retry.hash = "#/demo/";
+        const link = document.createElement("a");
+        link.href = retry.href;
+        link.textContent = "Открыть временную сессию";
+        startup.after(link);
+      } else {
+        document.body.prepend(notice);
+      }
     } finally {
       busy = false;
       document.body.removeAttribute("aria-busy");
@@ -3392,14 +3433,12 @@ function browserBindings(database) {
 
   async function start() {
     SQL = await initSqlJs({ wasmBinary: Uint8Array.from(atob(databaseBinary), char => char.charCodeAt(0)) });
-    try {
-      storage = await openBrowserStorage(storageName);
-      await loadSnapshot(storage);
-    } catch (error) {
-      console.warn("Browser storage unavailable", error);
-      storage?.close();
-      storage = undefined;
-      database = openBrowserDatabase(SQL);
+    if (new URL(location.href).searchParams.get("temporary") !== "1") {
+      try {
+        storage = await openBrowserStorage(storageName);
+      } catch (error) {
+        useTemporaryStorage(error);
+      }
     }
     await navigate(pagePath(), { navigation: "replace" });
   }
