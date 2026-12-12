@@ -1073,8 +1073,8 @@ async function handle(request, env) {
   if (path === "/login/") return redirect("/sign-in/");
   if (path === "/sign-in/" && form) return signIn(env, request, form);
   const account = await sessionFor(env.DB, request);
-  if (path === "/") return redirect(landing(account));
-  if (path === "/sign-in/") return account ? redirect(landing(account)) : loginPage();
+  if (path === "/") return redirect("/demo/");
+  if (path === "/sign-in/") return redirect("/demo/");
   if (path === "/sign-out/") {
     if (account) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(account.token_hash).run();
     return redirect(account?.demo_access ? "/demo/" : "/sign-in/", setCookie("", 0));
@@ -1953,10 +1953,27 @@ function demoRoute(db, id, category, sex) {
     .bind(id, task.position, task.title, task.description, task.code === "military" && sex === "F" ? "skipped" : task.status, JSON.stringify(task.resources)));
 }
 
-async function startDemo(env, request, { employee = false, fresh = false, seedProgress = true } = {}) {
+function cabinetChoice() {
+  const form=(role,label)=>'<form method="post" action="/demo/enter/"><input type="hidden" name="role" value="'+role+'"><button class="button button-primary full">'+label+'</button></form>';
+  return '<div class="page-heading"><p class="kicker">Финансовый университет</p><h1>Выберите личный кабинет</h1><p class="muted">Демонстрационный вход без пароля</p></div><div class="demo-profile-grid"><section class="panel form-panel stack"><h2>НПР</h2><p>Персональный чек-лист, документы и статусы оформления.</p>'+form("employee","Войти в кабинет НПР")+'</section><section class="panel form-panel stack"><h2>УКО</h2><p>Карточки сотрудников, согласование, сроки и архив.</p>'+form("hr","Войти в кабинет УКО")+'</section><section class="panel form-panel stack"><h2>Инструктажники</h2><p>Выберите ответственное подразделение.</p><form method="post" action="/demo/enter/" class="stack"><select name="role" required>'+options(Object.fromEntries(Object.entries(staffDuties).filter(([k])=>!demoRecordedDuties.has(k)).map(([k,v])=>[k,v[0]])),"Выберите подразделение","")+'</select><button class="button button-primary full">Войти в кабинет</button></form></section></div>';
+}
+async function selectCabinetSession(env,request,workspace,role,token){
+ const db=env.DB; const profiles=await prepareDemoProfiles(env,workspace);
+ let targetId=role==="hr"?workspace.owner_id:role==="employee"?profiles.find(p=>p.role==="employee").id:null;
+ if(!targetId){
+  let target=await db.prepare("SELECT id FROM accounts WHERE issued_by=? AND duty=? LIMIT 1").bind(workspace.owner_id,role).first();
+  if(!target){const id=crypto.randomUUID();await demoAccount(db,id,["hr",role,staffDuties[role][0],staffDuties[role][0],"",workspace.owner_id]).run();target={id};}
+  targetId=target.id;
+ }
+ const target=await db.prepare("SELECT * FROM accounts WHERE id=?").bind(targetId).first();
+ const old=readToken(request);
+ return demoRedirect(landing(target),await startSession(db,target,old?await digest(old):null),token);
+}
+
+async function startDemo(env, request, { employee = false, fresh = false, seedProgress = true, entryRole = "" } = {}) {
   const db = env.DB;
   const account = await sessionFor(db, request);
-  if (account?.role === "employee") return demoEmployeeOnly(account);
+  if (account?.role === "employee" && !entryRole) return demoEmployeeOnly(account);
   let workspace = fresh ? null : await currentDemo(db, request);
   let token;
   if (!workspace) {
@@ -1979,6 +1996,7 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
     await db.batch(seed);
     workspace = { owner_id: owner, example_id: example, second_id: second, seed_progress: Number(seedProgress) };
   }
+  if(entryRole) return selectCabinetSession(env,request,workspace,entryRole,token);
   const profiles = await prepareDemoProfiles(env, workspace);
   const targetId = employee
     ? profiles.find(profile => profile.role === "teacher").id
@@ -2116,27 +2134,17 @@ ${demoRoleForm(profile.role, "СТАТУС", profile.role === "employee", starte
 }
 
 function demoHome(workspace, account, taskLists = []) {
-  if (account?.role === "employee") {
-    if (account.must_change) return redirect(landing(account));
-    return page("Главная", `<section class="welcome-hero"><div>
-<h1>Онбординг сотрудника</h1><p>${html(account.full_name)} · ${html(demoEmployeeRole(account))}</p>
-<a class="button button-primary" href="/employee/checklist/">Открыть чек-лист</a></div></section>`, { account });
-  }
-  if (workspace && !account?.demo_access) return page("Вход команды", `<section class="panel form-panel">
-<h1>Кабинеты учебной команды</h1><p>Для доступа к маршрутам и подтверждениям войдите как кадровик демо.</p>
-<p>Учебный логин <code>masha</code>, пароль <code>1234</code>.</p>
-<div class="actions"><a class="button button-primary" href="/sign-in/">Войти как кадровик</a>
-${quickEmployeeForm("button-outline")}</div></section>`, { layout: "narrow" });
+  if (!account?.demo_access || account.role === "employee") return page("Выбор кабинета",cabinetChoice());
   const displayAccount = workspace && currentDemoRole(account, workspace) ? account : null;
   const active = displayAccount ? currentDemoRole(account, workspace) : "";
-  const content = `<section class="welcome-hero demo-hero"><div class="demo-hero-main">
+  const content = `${cabinetChoice()}<section class="welcome-hero demo-hero"><div class="demo-hero-main">
 <p class="kicker">Финансовый университет</p><h1>Онбординг сотрудника</h1>
 <p>Персональный план оформления: документы, согласование, подготовка к первому дню и доступы для работы.</p>
 ${workspace ? '<a class="button button-primary" href="#demo-routes">Выбрать маршрут</a>' : `<div class="actions">
 ${quickEmployeeForm()}
 <a class="button button-outline" href="/sign-in/">Войти по логину</a></div>`}</div>
 <div class="welcome-date demo-hero-summary"><strong>${demoProfiles.length}</strong><span>учебных маршрутов</span></div></section>
-${workspace ? `<section class="panel form-panel"><h2>Выберите кабинет</h2><div class="actions">${demoRoleForm("employee","Кабинет НПР")}${demoRoleForm("hr","Кабинет УКО")}</div><form action="/demo/role/" method="post" class="actions"><select name="role" required>${options(Object.fromEntries(Object.entries(demoMenuRoles).filter(([k])=>["safety","fire","info","civil","it","guard","payroll"].includes(k))),"Ответственные подразделения","")}</select><button class="button button-primary">Кабинет подразделения</button></form></section><section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
+${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
 <div class="actions">${active === "hr" ? '<a class="button button-primary" href="/staff/new/">Новый сотрудник</a>' : ""}
 ${buttonForm("/demo/restart/", "Открыть новый сценарий", undefined, "", true)}</div></div>
 <p class="muted demo-route-intro">Это общая витрина для защиты ВКР, а не рабочий реестр кадровика. В реальной работе общий обзор доступен руководителю УКО либо пользователю с соответствующими полномочиями. В каждом кадровом кабинете видны только закреплённые за ним сотрудники.</p>
@@ -2160,6 +2168,7 @@ ${demoProfiles.map(profile => `<section class="panel form-panel"><h2>${html(demo
 
 async function demoHandle(request, env, url) {
   const path = url.pathname;
+  if(path==="/demo/enter/"){if(request.method!=="POST"||request.headers.get("Origin")!==url.origin)return problem("Запрос отклонён","Откройте главную страницу.",403);const role=(await readForm(request))?.get("role");if(!["hr","employee",...Object.keys(staffDuties).filter(k=>!demoRecordedDuties.has(k))].includes(role))return redirect("/demo/");return startDemo(env,request,{entryRole:role});}
   if (!["/demo/", "/demo/start/", "/demo/role/", "/demo/restart/", "/demo/empty/"].includes(path)) return null;
   const method = path === "/demo/" ? "GET" : "POST";
   if (request.method !== method) return problem("Действие недоступно", "Откройте демо-центр.", 405);
