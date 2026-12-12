@@ -1956,7 +1956,7 @@ function demoRoute(db, id, category, sex) {
 
 function cabinetChoice() {
   const form=(role,label)=>'<form method="post" action="/demo/enter/"><input type="hidden" name="role" value="'+role+'"><button class="button button-primary full">'+label+'</button></form>';
-  return '<div class="page-heading"><p class="kicker">Финансовый университет</p><h1>Выберите личный кабинет</h1><p class="muted">Демонстрационный вход без пароля</p></div><div class="demo-profile-grid"><section class="panel form-panel stack"><h2>НПР</h2><p>Персональный чек-лист, документы и статусы оформления.</p>'+form("employee","Войти в кабинет НПР")+'</section><section class="panel form-panel stack"><h2>УКО</h2><p>Карточки сотрудников, согласование, сроки и архив.</p>'+form("hr","Войти в кабинет УКО")+'</section><section class="panel form-panel stack"><h2>Инструктажники</h2><p>Выберите ответственное подразделение.</p><form method="post" action="/demo/enter/" class="stack"><select name="role" required>'+options(Object.fromEntries(Object.entries(staffDuties).filter(([k])=>!demoRecordedDuties.has(k)).map(([k,v])=>[k,v[0]])),"Выберите подразделение","")+'</select><button class="button button-primary full">Войти в кабинет</button></form></section></div>';
+  return '<div class="page-heading"><p class="kicker">Финансовый университет</p><h1>Кабинет онбординга</h1><p class="muted">Демонстрационный вход без пароля</p></div><div class="demo-profile-grid"><section class="panel form-panel stack"><h2>НПР</h2><p>Персональный чек-лист, документы и статусы оформления.</p>'+form("employee","Войти в кабинет НПР")+'</section><section class="panel form-panel stack"><h2>УКО</h2><p>Карточки сотрудников, согласование, сроки и архив.</p>'+form("hr","Войти в кабинет УКО")+'</section><section class="panel form-panel stack"><h2>Инструктажники</h2><p>Выберите ответственное подразделение.</p><form method="post" action="/demo/enter/" class="stack"><select name="role" required>'+options(Object.fromEntries(Object.entries(staffDuties).filter(([k])=>!demoRecordedDuties.has(k)).map(([k,v])=>[k,v[0]])),"Выберите подразделение","")+'</select><button class="button button-primary full">Войти в кабинет</button></form></section></div>';
 }
 async function selectCabinetSession(env,request,workspace,role,token){
  const db=env.DB; const profiles=await prepareDemoProfiles(env,workspace);
@@ -2135,7 +2135,7 @@ ${demoRoleForm(profile.role, "СТАТУС", profile.role === "employee", starte
 }
 
 function demoHome(workspace, account, taskLists = []) {
-  if (!account?.demo_access || account.role === "employee") return page("Выбор кабинета",cabinetChoice());
+  if (!account?.demo_access || account.role === "employee") return page("Кабинет онбординга",cabinetChoice());
   const displayAccount = workspace && currentDemoRole(account, workspace) ? account : null;
   const active = displayAccount ? currentDemoRole(account, workspace) : "";
   const content = `${cabinetChoice()}<section class="welcome-hero demo-hero"><div class="demo-hero-main">
