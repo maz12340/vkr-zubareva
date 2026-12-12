@@ -931,10 +931,6 @@ ${field("phone", "Телефон", { type: "tel", value: values.phone })}
 ${field("education", "Образование", { value: values.education })}`;
 }
 
-function psychDocumentField(required) {
-  return `<label class="check-option"><input type="checkbox" name="psych_required" value="yes"${required ? " checked" : ""}>Требуется подтверждение психиатрического освидетельствования</label>`;
-}
-
 function newEmployeePage(account, values = {}, message, status = 200) {
   return page("Новый сотрудник", `<a class="back" href="/staff/">К сотрудникам</a>
 <div class="page-heading"><p class="kicker">Кабинет УКО</p><h1>Новый сотрудник</h1>
@@ -942,7 +938,6 @@ function newEmployeePage(account, values = {}, message, status = 200) {
 <form action="/staff/new/" method="post" class="panel form-panel stack">${errorMessage(message)}
 <input type="hidden" name="submission_id" value="${html(values.id ?? crypto.randomUUID())}">
 ${employeeDetailsFields(values)}
-${psychDocumentField(values.psychRequired)}
 <div class="field"><label for="route_type">Категория и основание приёма</label><select required name="route_type" id="route_type">
 ${options(selectableCategories(account.category_labels ?? routes.labels), "Выберите категорию", values.routeType === "research" ? "faculty" : values.routeType)}</select></div>
 ${employeeSexFields(values.sex)}
@@ -1103,7 +1098,6 @@ function employeeDetailsValues(form) {
     email: formValue(form, "email"),
     phone: formValue(form, "phone"),
     education: formValue(form, "education"),
-    psychRequired: Number(form?.get("psych_required") === "yes"),
   };
 }
 
@@ -1137,9 +1131,9 @@ async function issueEmployee(db, account, form, origin) {
   const spec = await savedSpec(db, account.id, values.routeType);
   const statements = [
     db.prepare(`INSERT INTO accounts
-      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec, start_date, sex, psych_required)
-      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec), values.startDate, values.sex, values.psychRequired),
+      (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec, start_date, sex)
+      VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec), values.startDate, values.sex),
     db.prepare("INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone,education) VALUES (?,?,?,?,?,?)").bind(values.id,values.passportSeries,values.passportNumber,values.email,values.phone,values.education),
     ...tasks.map(task => db.prepare("INSERT INTO onboarding_tasks (employee_id, position, title, description, status, resources) VALUES (?, ?, ?, ?, ?, ?)").bind(
       values.id, task.position, task.title, task.description,
@@ -1485,7 +1479,7 @@ const actions = {
 function eventList(events, includeTask = false) {
   if (!events.length) return '<p class="muted">Действий пока нет.</p>';
   return `<ul class="events">${events.map(event => `<li><strong>${html(actions[event.action])}${includeTask ? ` · ${html(event.title)}` : ""}</strong>
-<small>${html(promptDate(event.occurred_at))} · ${html(event.full_name || "Кадровик УКО")}</small>
+<small>${html(promptDate(event.occurred_at))} · ${html(event.full_name || "УКО")}</small>
 ${event.from_status && event.to_status ? `<small>Статус изменён с «${html(statuses[event.from_status])}» на «${html(statuses[event.to_status])}»</small>` : ""}
 ${event.note ? `<p class="message-text">${html(event.note)}</p>` : ""}</li>`).join("")}</ul>`;
 }
@@ -1873,16 +1867,9 @@ async function updateEmployeeDetails(request, env, account, employee) {
     return staffRoute(env, account, employee, values, "Проверьте ФИО, кафедру, серию и номер паспорта и контактные данные.");
   }
   const db = env.DB;
-  const psychRequired = form.has("psych_editable") ? values.psychRequired : employee.psych_required;
-  const [, updated] = await db.batch([
-    db.prepare(`UPDATE onboarding_tasks SET revision=revision+1
-      WHERE employee_id=? AND position=1 AND status IN ('ready','returned')
-      AND EXISTS (SELECT 1 FROM accounts WHERE id=? AND issued_by=? AND psych_required<>?)`)
-      .bind(employee.id, employee.id, account.id, psychRequired),
-    db.prepare(`UPDATE accounts SET full_name=?, department=?, psych_required=CASE
-      WHEN EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id=accounts.id AND position=1 AND status IN ('ready','returned'))
-      THEN ? ELSE psych_required END WHERE id=? AND issued_by=?`)
-      .bind(values.fullName, values.department, psychRequired, employee.id, account.id),
+  const [updated] = await db.batch([
+    db.prepare("UPDATE accounts SET full_name=?, department=? WHERE id=? AND issued_by=?")
+      .bind(values.fullName, values.department, employee.id, account.id),
     db.prepare(`INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone,education)
       SELECT id,?,?,?,?,? FROM accounts WHERE id=? AND issued_by=?
       ON CONFLICT(employee_id) DO UPDATE SET passport_series=excluded.passport_series, passport_number=excluded.passport_number,
@@ -1901,10 +1888,9 @@ async function staffRoute(env, account, employee, submittedValues, message) {
   ]);
   const tasks = storedTasks.map(task => visibleMilitaryTask(employee, task));
   const progress = routeSummary(tasks, employee, account.demo_access);
-  const psychEditable = canEdit(tasks.find(task => task.position === 1)?.status);
   const values = submittedValues ?? { fullName: employee.full_name, department: employee.department,
     passportSeries: details.passport_series, passportNumber: details.passport_number,
-    email: details.email, phone: details.phone, education: details.education, psychRequired: employee.psych_required };
+    email: details.email, phone: details.phone, education: details.education };
   const pass = details.pass_state ?? "none";
   return page("Маршрут сотрудника", `${staffNavigation(account)}<div class="page-heading"><p class="kicker">Кабинет УКО</p>
 <h1>${html(employee.full_name)}</h1><p class="muted">${html(employee.department)} · ${html(employee.username)}</p>
@@ -1916,7 +1902,6 @@ async function staffRoute(env, account, employee, submittedValues, message) {
 <details${message ? " open" : ""}><summary>Редактировать карточку</summary>
 <form action="/staff/route/${employee.id}/details/" method="post" class="stack">${errorMessage(message)}
 ${employeeDetailsFields(values, employee.department)}
-${psychEditable ? '<input type="hidden" name="psych_editable" value="yes">' + psychDocumentField(values.psychRequired) : ""}
 <div><button class="button button-primary">Сохранить карточку</button></div></form></details></section>
 <section class="panel form-panel"><h2>Разовый пропуск</h2>${passStatus(pass)}
 ${pass === "requested" ? passAction(employee.id, "issued") : ""}</section>
@@ -2217,8 +2202,7 @@ ${Object.entries(routes.labels).map(([category, original]) => field(category, ht
 
 function employeeSexFields(sex, suffix = "new") {
   return `<div class="field"><label for="sex-${suffix}">Пол</label><select required name="sex" id="sex-${suffix}">
-${options({ M: "М", F: "Ж" }, "Выберите пол", sex)}</select>
-<p class="muted">Воинский учёт обязателен для мужчин. Для женщин этап получает статус «Не требуется».</p></div>`;
+${options({ M: "М", F: "Ж" }, "Выберите пол", sex)}</select></div>`;
 }
 
 function validSexChoice(sex) {
@@ -2319,11 +2303,11 @@ async function selectCabinetSession(env,request,workspace,role,token){
  return demoRedirect(landing(target),await startSession(db,target,old?await digest(old):null),token);
 }
 
-async function startDemo(env, request, { employee = false, fresh = false, seedProgress = true, entryRole = "" } = {}) {
+async function startDemo(env, request, { employee = false, entryRole = "" } = {}) {
   const db = env.DB;
   const account = await sessionFor(db, request);
   if (account?.role === "employee" && !entryRole) return demoEmployeeOnly(account);
-  let workspace = fresh ? null : await currentDemo(db, request);
+  let workspace = await currentDemo(db, request);
   let token;
   if (!workspace) {
     if (!(await checkLoginRate(db, request))) return problem("Попробуйте чуть позже", "Слишком много попыток запуска демонстрации.", 429);
@@ -2337,13 +2321,13 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
       demoAccount(db, example, ["employee", "", demoProfiles[0].name, "Кафедра экономики", "faculty", owner, "M"]),
       demoAccount(db, second, ["employee", "", demoProfiles[1].name, "Научное подразделение", "research", owner, "M"]),
       db.prepare("INSERT INTO demo_workspaces (owner_id, token_hash, example_id, second_id, expires_at, seed_progress, preset_version) VALUES (?, ?, ?, ?, ?, ?, 1)")
-        .bind(owner, await digest(token), example, second, Date.now() + demoDays * 86400000, Number(seedProgress)),
+        .bind(owner, await digest(token), example, second, Date.now() + demoDays * 86400000, 1),
       ...roleEntries.map(([role, [title]]) => demoAccount(db, crypto.randomUUID(), ["hr", role, title, title, "", owner])),
       ...demoRoute(db, example, "faculty", "M"),
       ...demoRoute(db, second, "research", "M"),
     ];
     await db.batch(seed);
-    workspace = { owner_id: owner, example_id: example, second_id: second, seed_progress: Number(seedProgress) };
+    workspace = { owner_id: owner, example_id: example, second_id: second, seed_progress: 1 };
   }
   if(entryRole) return selectCabinetSession(env,request,workspace,entryRole,token);
   const profiles = await prepareDemoProfiles(env, workspace);
@@ -2352,7 +2336,7 @@ async function startDemo(env, request, { employee = false, fresh = false, seedPr
     : workspace.owner_id;
   const previous = readToken(request);
   const session = await startSession(db, { id: targetId, session_version: 0 }, previous ? await digest(previous) : null);
-  return demoRedirect(employee ? "/employee/checklist/" : fresh ? "/demo/" : "/staff/", session, token);
+  return demoRedirect(employee ? "/employee/checklist/" : "/staff/", session, token);
 }
 
 const demoProfiles = [
@@ -2372,16 +2356,11 @@ const demoCompletedDuties = {
 };
 
 const demoRoles = {
-  hr: "Кадровик УКО",
+  hr: "УКО",
   ...Object.fromEntries(demoProfiles.map(profile => [profile.role, profile.title])),
   admin: "Администратор",
   ...Object.fromEntries(Object.entries(staffDuties).filter(([role]) => !demoRecordedDuties.has(role)).map(([key, [title]]) => [key, title])),
 };
-
-const demoMenuRoles = Object.fromEntries([
-  ...["hr", "employee", "teacher", "office", "support", "facilities"].map(role => [role, demoRoles[role]]),
-  ...Object.entries(demoRoles).filter(([role]) => role !== "hr" && !demoProfiles.some(profile => profile.role === role)),
-]);
 
 function currentDemoRole(account, workspace) {
   if (account?.id === workspace.owner_id) return "hr";
@@ -2396,12 +2375,6 @@ function quickEmployeeForm(buttonStyle = "button-primary") {
 <button class="button ${buttonStyle}">Попробовать без пароля</button></form>`;
 }
 
-function demoRoleForm(role, label, active = false, screen = "") {
-  return `<form action="/demo/role/" method="post">
-<input type="hidden" name="role" value="${html(role)}">${screen ? `<input type="hidden" name="screen" value="${html(screen)}">` : ""}
-<button class="button ${active ? "button-primary" : "button-outline"}">${html(label)}</button></form>`;
-}
-
 function demoEmployeeOnly(account) {
   return problem("Кабинет сотрудника", "Чтобы открыть кабинет кадровика или подразделения, выйдите из кабинета сотрудника и войдите под учебной учётной записью команды.", 403, account);
 }
@@ -2413,9 +2386,7 @@ function demoEmployeeRole(account) {
 function demoBanner(account) {
   if (account.role === "employee") return `<div class="demo-banner"><a href="/demo/">Главная</a><a href="/employee/checklist/">${html(demoEmployeeRole(account))}</a></div>`;
   return `<div class="demo-banner"><a href="/demo/">Главная</a><span>${html(demoRoles[account.duty || "hr"])}</span>
-<form action="/demo/role/" method="post"><label for="quick-role" class="sr-only">Переключить роль</label>
-<select id="quick-role" name="role" required>${options(demoMenuRoles, "Переключить роль", "")}</select>
-<button class="button button-outline">Открыть</button></form></div>`;
+</div>`;
 }
 
 
@@ -2471,13 +2442,11 @@ async function prepareDemoProfiles(env, workspace) {
 
 function demoStageSummary(profile, tasks) {
   const { count, done, percent } = routeProgress(tasks, true);
-  const started = Boolean(done || tasks[0]?.wizard_position);
   return `<article class="panel form-panel demo-sample">
 <p class="eyebrow">${html(demoRoles[profile.role])}</p><h3>${html(profile.name)}</h3>
 <div class="demo-profile-meta"><p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: Мария Соколова</p></div>
 <div class="sample-progress"><strong>${percent}%</strong><span>${done} из ${count} этапов выполнено</span></div>
 <progress max="100" value="${percent}" aria-label="Прогресс — ${profile.name}"></progress>
-${demoRoleForm(profile.role, "СТАТУС", profile.role === "employee", started ? "steps" : "welcome")}
 </article>`;
 }
 
@@ -2493,19 +2462,16 @@ ${quickEmployeeForm()}
 <a class="button button-outline" href="/sign-in/">Войти по логину</a></div>`}</div>
 <div class="welcome-date demo-hero-summary"><strong>${demoProfiles.length}</strong><span>учебных маршрутов</span></div></section>
 ${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
-<div class="actions">${active === "hr" ? '<a class="button button-primary" href="/staff/new/">Новый сотрудник</a>' : ""}
-${buttonForm("/demo/restart/", "Открыть новый сценарий", undefined, "", true)}</div></div>
+<div class="actions">${active === "hr" ? '<a class="button button-primary" href="/staff/new/">Новый сотрудник</a>' : ""}</div></div>
 <p class="muted demo-route-intro">Это общая витрина для защиты ВКР, а не рабочий реестр кадровика. В реальной работе общий обзор доступен руководителю УКО либо пользователю с соответствующими полномочиями. В каждом кадровом кабинете видны только закреплённые за ним сотрудники.</p>
-${workspace.preset_version === 0 ? `<p class="muted">В браузере сохранён предыдущий набор. Нажмите «Открыть новый сценарий», чтобы загрузить семь актуальных маршрутов.</p><details class="demo-reset"><summary>Карточки предыдущего набора</summary>` : ""}<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div>${workspace.preset_version === 0 ? "</details>" : ""}</section>
+<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div></section>
 <div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как сотрудник получает доступ</h2>
 <p>После подтверждения кандидатуры, до официального трудоустройства, ответственный кадровик УКО создаёт карточку в пределах назначенных категорий. Система формирует маршрут и данные для входа. Кадровик передаёт ссылку, логин и временный пароль; сотрудник меняет пароль при первом входе и начинает оформление. Самостоятельная регистрация не предусмотрена.</p><h3>Как пройти сценарий</h3>
 <ol><li>Открой маршрут с 0% и загрузи файлы по списку и отправь комплект.</li>
 <li>Выйди из кабинета сотрудника. Войди с логином masha и паролем 1234, открой кабинет УКО и согласуй комплект или верни его с комментарием.</li>
-<li>Для отметок об инструктажах открой нужный кабинет на главной странице. Остальные отметки доступны кадровику УКО.</li></ol></section>
+<li>Для отметок об инструктажах выйди и войди в нужный кабинет с главной страницы. Остальные отметки доступны кадровику УКО.</li></ol></section>
 <section class="panel form-panel"><h2>Действия команды</h2><p class="muted">В кабинете УКО создают карточки и проверяют комплекты всех категорий.</p>
-${demoRoleForm("hr", "Открыть кабинет УКО", active === "hr")}</section></div>
-<details class="demo-reset"><summary>Начать демонстрацию заново</summary><p>Откроется новый учебный сценарий.</p>
-${buttonForm("/demo/empty/", "Начать с нуля")}</details>` : `<div class="demo-profile-grid entry-profiles">
+${active === "hr" ? '<a class="button button-outline" href="/staff/">Открыть кабинет УКО</a>' : ""}</section></div>` : `<div class="demo-profile-grid entry-profiles">
 ${demoProfiles.map(profile => `<section class="panel form-panel"><h2>${html(demoRoles[profile.role])}</h2>
 <p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: Мария Соколова</p><ul class="entry-stages">${phaseDefinitions(profile.category).map(phase => `<li>${html(phase.title)}</li>`).join("")}</ul></section>`).join("")}</div>`}`;
   return page("Демонстрация", content, { account: displayAccount });
@@ -2514,7 +2480,7 @@ ${demoProfiles.map(profile => `<section class="panel form-panel"><h2>${html(demo
 async function demoHandle(request, env, url) {
   const path = url.pathname;
   if(path==="/demo/enter/"){if(request.method!=="POST"||request.headers.get("Origin")!==url.origin)return problem("Запрос отклонён","Откройте главную страницу.",403);const role=(await readForm(request))?.get("role");if(!["hr","employee",...Object.keys(staffDuties).filter(k=>!demoRecordedDuties.has(k))].includes(role))return redirect("/demo/");return startDemo(env,request,{entryRole:role});}
-  if (!["/demo/", "/demo/start/", "/demo/role/", "/demo/restart/", "/demo/empty/"].includes(path)) return null;
+  if (!["/demo/", "/demo/start/"].includes(path)) return null;
   const method = path === "/demo/" ? "GET" : "POST";
   if (request.method !== method) return problem("Действие недоступно", "Откройте демо-центр.", 405);
   if (method === "POST" && request.headers.get("Origin") !== url.origin) {
@@ -2527,36 +2493,13 @@ async function demoHandle(request, env, url) {
     if (account) return redirect(landing(account));
     return startDemo(env, request, { employee: true });
   }
-  if (method === "POST" && (!workspace || !account?.demo_access)) return redirect("/sign-in/");
-  if (["/demo/restart/", "/demo/empty/"].includes(path)) {
-    return startDemo(env, request, { fresh: true, seedProgress: path !== "/demo/empty/" });
-  }
-  if (workspace && account?.demo_access) workspace.profiles = await prepareDemoProfiles(env, workspace);
-  if (path === "/demo/") {
-    if (workspace && !account?.demo_access) return demoHome(workspace, account);
-    const taskLists = workspace ? await Promise.all(workspace.profiles.map(async ({id}) =>
-      (await env.DB.prepare(`SELECT t.position, t.status, a.wizard_position FROM onboarding_tasks t JOIN accounts a ON a.id = t.employee_id
-        WHERE t.employee_id = ? ORDER BY t.position`).bind(id).all()).results)) : [];
-    return demoHome(workspace, account, taskLists);
-  }
-  if (!workspace) return redirect("/demo/");
-  const form = await readForm(request);
-  const role = form?.get("role");
-  if (!Object.hasOwn(demoRoles, role ?? "")) return redirect("/demo/");
-  let target;
-  if (["hr", ...demoProfiles.map(profile => profile.role)].includes(role)) {
-    const id = role === "hr" ? workspace.owner_id : workspace.profiles.find(profile => profile.role === role).id;
-    target = await env.DB.prepare("SELECT * FROM accounts WHERE id = ?").bind(id).first();
-  } else {
-    target = await env.DB.prepare("SELECT * FROM accounts WHERE issued_by = ? AND duty = ? ORDER BY created_at LIMIT 1")
-      .bind(workspace.owner_id, role).first();
-  }
-  if (!target) return problem("Роль недоступна", "Запустите новый учебный сценарий.", 404);
-  const old = readToken(request);
-  const screen = { welcome: "/employee/checklist/", steps: "/employee/steps/" };
-  const requestedScreen = form.get("screen");
-  const destination = target.role === "employee" && Object.hasOwn(screen, requestedScreen) ? screen[requestedScreen] : landing(target);
-  return demoRedirect(destination, await startSession(env.DB, target, old ? await digest(old) : null));
+
+  if (!workspace || !account?.demo_access || account.role === "employee") return demoHome(workspace, account);
+  workspace.profiles = await prepareDemoProfiles(env, workspace);
+  const taskLists = await Promise.all(workspace.profiles.map(async ({id}) =>
+    (await env.DB.prepare("SELECT position, status FROM onboarding_tasks WHERE employee_id = ? ORDER BY position")
+      .bind(id).all()).results));
+  return demoHome(workspace, account, taskLists);
 }
 
 const preparation = { id: "preparation", title: "Документы", positions: [1] };
