@@ -3175,6 +3175,7 @@ function browserBindings(database) {
   const virtualOrigin = "https://onboarding.invalid";
   const entryPath = "/";
   const storageName = `staff-onboarding:${location.pathname.replace(/\/index\.html$/, "/")}`;
+  const backupKey = storageName + ":backup";
   const parser = new DOMParser();
   // Fetch strips cookie headers from browser requests and responses. These headers stay inside the demo.
   const worker = createWorker(class extends Response {
@@ -3218,7 +3219,7 @@ function browserBindings(database) {
     notice.className = "html-demo-info";
     notice.textContent = storage
       ? "HTML-демо · Прогресс хранится в этом браузере. Используйте учебные данные."
-      : "HTML-демо · Хранилище браузера недоступно. После закрытия или обновления страницы прогресс сбросится.";
+      : "Демо открыто во временной сессии. Изменения в этой вкладке сохраняются до её закрытия или обновления.";
     document.title = page.title;
     document.body.replaceChildren(...page.body.childNodes, notice);
     initializePageControls();
@@ -3238,18 +3239,40 @@ function browserBindings(database) {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
-  async function dispatch(path, method, data, navigation) {
-    if (storage) {
-      try {
-        const snapshot = await loadSnapshot(storage);
-        const loaded = openBrowserDatabase(SQL, snapshot?.data);
-        database?.close();
-        database = loaded;
-        cookies = snapshot?.cookies ?? {};
-      } catch (error) {
-        useTemporaryStorage(error);
-      }
+  function openBackup() {
+    const marker = backupKey + ":probe";
+    localStorage.setItem(marker, "1");
+    localStorage.removeItem(marker);
+    return {
+      async load() {
+        const saved = JSON.parse(localStorage.getItem(backupKey) ?? "null");
+        return saved && { data: Uint8Array.from(atob(saved.data), char => char.charCodeAt(0)), cookies: saved.cookies };
+      },
+      async save(snapshot) {
+        const chunks = [];
+        for (let offset = 0; offset < snapshot.data.length; offset += 16384) {
+          chunks.push(String.fromCharCode(...snapshot.data.subarray(offset, offset + 16384)));
+        }
+        localStorage.setItem(backupKey, JSON.stringify({ data: btoa(chunks.join("")), cookies: snapshot.cookies }));
+      },
+    };
+  }
+
+  async function loadDatabase() {
+    if (!storage) return;
+    try {
+      const snapshot = await storage.load();
+      const loaded = openBrowserDatabase(SQL, snapshot?.data);
+      database?.close();
+      database = loaded;
+      cookies = snapshot?.cookies ?? {};
+    } catch (error) {
+      if (useBackup(error)) await loadDatabase();
     }
+  }
+
+  async function dispatch(path, method, data, navigation) {
+    await loadDatabase();
     database ??= openBrowserDatabase(SQL);
     const bindings = browserBindings(database);
     let sessionChanged = false;
@@ -3272,10 +3295,14 @@ function browserBindings(database) {
         continue;
       }
       if (storage && (bindings.changed() || sessionChanged)) {
-        try {
-          await saveSnapshot(storage, { data: database.export(), cookies });
-        } catch (error) {
-          useTemporaryStorage(error);
+        const snapshot = { data: database.export(), cookies };
+        while (storage) {
+          try {
+            await storage.save(snapshot);
+            break;
+          } catch (error) {
+            useBackup(error);
+          }
         }
       }
       if (response.headers.has("Content-Disposition")) return download(response);
@@ -3291,10 +3318,19 @@ function browserBindings(database) {
     throw new Error("Too many redirects");
   }
 
-  function useTemporaryStorage(error) {
-    console.warn("Browser storage unavailable", error);
-    storage?.close();
+  function useBackup(error) {
+    console.warn("Browser storage error", error);
+    const alreadyUsingBackup = storage && !storage.close;
+    storage?.close?.();
     storage = undefined;
+    if (!alreadyUsingBackup) {
+      try {
+        storage = openBackup();
+      } catch (backupError) {
+        console.warn("Backup storage unavailable", backupError);
+      }
+    }
+    return Boolean(storage);
   }
 
   async function navigate(path, { method = "GET", data, navigation = "push" } = {}) {
@@ -3312,7 +3348,7 @@ function browserBindings(database) {
           });
         } catch (error) {
           if (entered) throw error;
-          useTemporaryStorage(error);
+          console.warn("Browser locks unavailable", error);
           await run();
         }
       } else {
@@ -3378,9 +3414,24 @@ function browserBindings(database) {
     SQL = await initSqlJs({ wasmBinary: Uint8Array.from(atob(databaseBinary), char => char.charCodeAt(0)) });
     if (new URL(location.href).searchParams.get("temporary") !== "1") {
       try {
-        storage = await openBrowserStorage(storageName);
+        let hasBackup = false;
+        try {
+          hasBackup = localStorage.getItem(backupKey) !== null;
+        } catch (error) {
+          console.warn("Backup storage unavailable", error);
+        }
+        if (hasBackup) {
+          storage = openBackup();
+        } else {
+          const primary = await openBrowserStorage(storageName);
+          storage = {
+            load: () => loadSnapshot(primary),
+            save: snapshot => saveSnapshot(primary, snapshot),
+            close: () => primary.close(),
+          };
+        }
       } catch (error) {
-        useTemporaryStorage(error);
+        useBackup(error);
       }
     }
     await navigate(pagePath(), { navigation: "replace" });
