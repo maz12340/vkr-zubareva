@@ -1482,6 +1482,7 @@ async function loadFile(request, env, account, id) {
 }
 
 async function taskEndpoint(request, env, account, employee, position, action) {
+  if (position === 2 && employee.sex === "F" && account.role === "employee") return redirect("/employee/checklist/");
   const storedTask = await taskFor(env.DB, employee.id, position);
   const task = storedTask && visibleMilitaryTask(employee, storedTask);
   if (!task || (account.duty && !["ready", "done"].includes(task.status))) {
@@ -1584,7 +1585,7 @@ async function staffRoute(env, account, employee) {
   return page("Маршрут сотрудника", `${staffNavigation(account)}<div class="page-heading"><p class="kicker">Кабинет УКО</p>
 <h1>${html(employee.full_name)}</h1><p class="muted">${html(employee.department)} · ${html(employee.username)}</p>
 <p><strong>${completed ? "Оформление завершено" : "Оформление продолжается"}</strong>${employee.due_date ? ` · Срок ${html(employee.due_date.split("-").reverse().join("."))}` : ""}</p></div>
-<div class="stack"><section class="panel form-panel"><h2>Сведения о сотруднике</h2><p>Паспорт: ${html(details.passport_series || "—")} ${html(details.passport_number || "")}</p><p>Почта: ${html(details.email || "—")}</p><p>Телефон: ${html(details.phone || "—")}</p><p>Образование: ${html(details.education || "—")}</p><p>Прогресс: ${routeProgress(tasks,account.demo_access).percent}%</p><p>Разовый пропуск: ${details.pass_state === "issued" ? "Заказан" : details.pass_state === "requested" ? "Запрошен сотрудником" : "Не заказан"}</p>${details.pass_state === "requested" ? buttonForm("/pass-request/"+employee.id+"/","Пропуск заказан",undefined,'<input type="hidden" name="state" value="issued">') : ""}</section><section class="panel form-panel"><h2>Этапы оформления</h2><ul class="staff-tasks">${tasks.map(task => `
+<div class="stack"><section class="panel form-panel"><h2>Сведения о сотруднике</h2><p>Паспорт: ${html(details.passport_series || "—")} ${html(details.passport_number || "")}</p><p>Почта: ${html(details.email || "—")}</p><p>Телефон: ${html(details.phone || "—")}</p><p>Образование: ${html(details.education || "—")}</p><p>Прогресс: ${routeProgress(tasks,account.demo_access).percent}%</p><p>Разовый пропуск: ${details.pass_state === "issued" ? "Заказан" : details.pass_state === "requested" ? "Запрошен сотрудником" : "Не заказан"}</p>${details.pass_state === "requested" ? buttonForm("/pass-request/"+employee.id+"/","Пропуск заказан",undefined,'<input type="hidden" name="state" value="issued">') : ""}</section><section class="panel form-panel"><h2>Этапы оформления</h2><ul class="staff-tasks">${tasks.filter(task => employee.sex !== "F" || task.position !== 2).map(task => `
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
 ${buttonForm(`/staff/route/${employee.id}/sex/`, "Сохранить пол", undefined,
@@ -2247,7 +2248,7 @@ function employeePhases(category, tasks) {
 }
 
 function orderedEmployeeTasks(account, tasks) {
-  return employeePhases(account.route_type, tasks).flatMap(phase => phase.tasks);
+  return employeePhases(account.route_type, tasks.filter(task => account.sex !== "F" || task.position !== 2)).flatMap(phase => phase.tasks);
 }
 
 function resumeTask(account, ordered) {
@@ -2386,6 +2387,7 @@ ${assets.length && task === current ? `<details class="task-resources"><summary>
 }
 
 function checklistPage(account, tasks, locations) {
+  tasks = tasks.filter(task => account.sex !== "F" || task.position !== 2);
   const phases = employeePhases(account.route_type, tasks);
   const ordered = phases.flatMap(phase => phase.tasks);
   const current = ordered.find(task => task.status === "returned") ?? ordered.find(task => task.status === "ready");
