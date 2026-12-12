@@ -824,7 +824,8 @@ function staffPage(account, employees, filters) {
 </tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
   return page("Кабинет УКО", `<div class="page-heading cabinet-heading"><div>
 <p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
-<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div>
+<div class="actions"><a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a>
+${account.demo_access ? '<a class="button button-outline" href="/staff/demo-routes/">Учебные маршруты</a>' : ""}</div></div>
 <div class="stack">
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
@@ -2366,14 +2367,6 @@ const demoRoles = {
   ...Object.fromEntries(Object.entries(staffDuties).filter(([role]) => !demoRecordedDuties.has(role)).map(([key, [title]]) => [key, title])),
 };
 
-function currentDemoRole(account, workspace) {
-  if (account?.id === workspace.owner_id) return "hr";
-  const profile = workspace.profiles.find(item => item.id === account?.id);
-  if (profile) return profile.role;
-  if (account?.issued_by === workspace.owner_id) return account.duty;
-  return "";
-}
-
 function quickEmployeeForm(buttonStyle = "button-primary") {
   return `<form action="/demo/start/" method="post">
 <button class="button ${buttonStyle}">Попробовать без пароля</button></form>`;
@@ -2454,56 +2447,46 @@ function demoStageSummary(profile, tasks) {
 </article>`;
 }
 
-function demoHome(workspace, account, taskLists = []) {
-  if (!account?.demo_access || account.role === "employee") return page("Кабинет онбординга",cabinetChoice());
-  const displayAccount = workspace && currentDemoRole(account, workspace) ? account : null;
-  const active = displayAccount ? currentDemoRole(account, workspace) : "";
-  const content = `${cabinetChoice()}<section class="welcome-hero demo-hero"><div class="demo-hero-main">
+function demoOverview(workspace, account, taskLists) {
+  return page("Учебные маршруты", `<a class="back" href="/staff/">К сотрудникам</a>
+<section class="welcome-hero demo-hero"><div class="demo-hero-main">
 <p class="kicker">Финансовый университет</p><h1>Онбординг сотрудника</h1>
 <p>Персональный план оформления: документы, согласование, подготовка к первому дню и доступы для работы.</p>
-${workspace ? '<a class="button button-primary" href="#demo-routes">Выбрать маршрут</a>' : `<div class="actions">
-${quickEmployeeForm()}
-<a class="button button-outline" href="/sign-in/">Войти по логину</a></div>`}</div>
-<div class="welcome-date demo-hero-summary"><strong>${demoProfiles.length}</strong><span>учебных маршрутов</span></div></section>
-${workspace ? `<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
-<div class="actions">${active === "hr" ? '<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a>' : ""}</div></div>
-<p class="muted demo-route-intro">Это общая витрина для защиты ВКР, а не рабочий реестр кадровика. В реальной работе общий обзор доступен руководителю УКО либо пользователю с соответствующими полномочиями. В каждом кадровом кабинете видны только закреплённые за ним сотрудники.</p>
-<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div></section>
-<div class="demo-support-grid"><section class="panel form-panel demo-steps"><h2>Как сотрудник получает доступ</h2>
-<p>После подтверждения кандидатуры, до официального трудоустройства, ответственный кадровик УКО создаёт карточку в пределах назначенных категорий. Система формирует маршрут и данные для входа. Кадровик передаёт ссылку, логин и временный пароль; сотрудник меняет пароль при первом входе и начинает оформление. Самостоятельная регистрация не предусмотрена.</p><h3>Как пройти сценарий</h3>
-<ol><li>Открой маршрут с 0% и загрузи файлы по списку и отправь комплект.</li>
-<li>Выйди из кабинета сотрудника. Войди с логином masha и паролем 1234, открой кабинет УКО и согласуй комплект или верни его с комментарием.</li>
-<li>Для отметок об инструктажах выйди и войди в нужный кабинет с главной страницы. Остальные отметки доступны кадровику УКО.</li></ol></section>
-<section class="panel form-panel"><h2>Действия команды</h2><p class="muted">В кабинете УКО создают карточки и проверяют комплекты всех категорий.</p>
-${active === "hr" ? '<a class="button button-outline" href="/staff/">Открыть кабинет УКО</a>' : ""}</section></div>` : `<div class="demo-profile-grid entry-profiles">
-${demoProfiles.map(profile => `<section class="panel form-panel"><h2>${html(demoRoles[profile.role])}</h2>
-<p class="muted">${html(profile.department)}</p><p class="muted">Пол: ${profile.sex === "M" ? "Мужской" : "Женский"}</p><p class="muted demo-owner">Кадровик: Мария Соколова</p><ul class="entry-stages">${phaseDefinitions(profile.category).map(phase => `<li>${html(phase.title)}</li>`).join("")}</ul></section>`).join("")}</div>`}`;
-  return page("Демонстрация", content, { account: displayAccount });
+<a class="button button-primary" href="#demo-routes">Посмотреть маршруты</a></div>
+<div class="welcome-date demo-hero-summary"><strong>${workspace.profiles.length}</strong><span>учебных маршрутов</span></div></section>
+<section class="demo-routes" id="demo-routes"><div class="page-heading heading-action"><h2>Демонстрационные маршруты</h2>
+<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div>
+<p class="muted demo-route-intro">Учебные карточки с прогрессом по этапам оформления.</p>
+<div class="demo-profile-grid">${workspace.profiles.map((profile, index) => demoStageSummary(profile, taskLists[index])).join("")}</div></section>`, { account });
 }
 
 async function demoHandle(request, env, url) {
   const path = url.pathname;
   if(path==="/demo/enter/"){if(request.method!=="POST"||request.headers.get("Origin")!==url.origin)return problem("Запрос отклонён","Откройте главную страницу.",403);const role=(await readForm(request))?.get("role");if(!["hr","employee",...Object.keys(staffDuties).filter(k=>!demoRecordedDuties.has(k))].includes(role))return redirect("/demo/");return startDemo(env,request,{entryRole:role});}
-  if (!["/demo/", "/demo/start/"].includes(path)) return null;
-  const method = path === "/demo/" ? "GET" : "POST";
-  if (request.method !== method) return problem("Действие недоступно", "Откройте демо-центр.", 405);
-  if (method === "POST" && request.headers.get("Origin") !== url.origin) {
-    return problem("Запрос отклонён", "Повторите действие из демо-центра.", 403);
-  }
-  const workspace = await currentDemo(env.DB, request);
+  if (!["/demo/", "/demo/start/", "/staff/demo-routes/"].includes(path)) return null;
+  const method = path === "/demo/start/" ? "POST" : "GET";
+  if (request.method !== method) return problem("Действие недоступно", "Откройте страницу входа.", 405);
+  if (path === "/demo/") return page("Кабинет онбординга", cabinetChoice());
+
   const account = await sessionFor(env.DB, request);
-  if (account?.role === "employee") return method === "GET" ? demoHome(workspace, account) : demoEmployeeOnly(account);
   if (path === "/demo/start/") {
+    if (request.headers.get("Origin") !== url.origin) {
+      return problem("Запрос отклонён", "Повторите действие со страницы входа.", 403);
+    }
+    if (account?.role === "employee") return demoEmployeeOnly(account);
     if (account) return redirect(landing(account));
     return startDemo(env, request, { employee: true });
   }
-
-  if (!workspace || !account?.demo_access || account.role === "employee") return demoHome(workspace, account);
+  if (!account) return redirect("/demo/");
+  const workspace = await currentDemo(env.DB, request);
+  if (!staffOnly(account) || !account.demo_access || workspace?.owner_id !== account.id) {
+    return problem("Учебные маршруты недоступны", "Откройте демонстрационный кабинет УКО.", 403, account);
+  }
   workspace.profiles = await prepareDemoProfiles(env, workspace);
   const taskLists = await Promise.all(workspace.profiles.map(async ({id}) =>
     (await env.DB.prepare("SELECT position, status FROM onboarding_tasks WHERE employee_id = ? ORDER BY position")
       .bind(id).all()).results));
-  return demoHome(workspace, account, taskLists);
+  return demoOverview(workspace, account, taskLists);
 }
 
 const preparation = { id: "preparation", title: "Документы", positions: [1] };
