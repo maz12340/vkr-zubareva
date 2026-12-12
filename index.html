@@ -493,8 +493,18 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .dash-panels .actions { margin-top: .75rem; }
 .dash-panels .queue-item a { overflow-wrap: anywhere; }
 .dash-activity time { color: var(--muted); font-size: .82rem; }
-.cabinet-guide { width: min(32rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; color: var(--ink); }
-.cabinet-guide::backdrop { background: rgb(20 46 36 / .42); }
+.cabinet-guide { position: fixed; inset: auto; z-index: 81; width: min(24rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem); margin: 0; padding: 0; color: var(--ink);
+  overflow: visible; box-shadow: 0 12px 36px #193a2f38; }
+.cabinet-guide > .stack { max-height: calc(100dvh - 1.5rem); overflow: auto; }
+.guide-spotlight { position: fixed; z-index: 80; pointer-events: none; border: 2px solid #e8ad53;
+  border-radius: 12px; box-shadow: 0 0 0 200vmax rgb(20 46 36 / .35); }
+.cabinet-guide[data-side]::before { content: ""; position: absolute; width: 12px; height: 12px;
+  background: white; transform: rotate(45deg); }
+.cabinet-guide[data-side="right"]::before { left: -6px; top: var(--guide-arrow); }
+.cabinet-guide[data-side="left"]::before { right: -6px; top: var(--guide-arrow); }
+.cabinet-guide[data-side="bottom"]::before { top: -6px; left: var(--guide-arrow); }
+.cabinet-guide[data-side="top"]::before { bottom: -6px; left: var(--guide-arrow); }
 .cabinet-guide .stack { padding: clamp(1rem, 4vw, 1.65rem); }
 .cabinet-guide form { margin: 0; }
 .cabinet-guide p { margin: 0; }
@@ -3218,11 +3228,12 @@ async function engagementHandle(request, env, url) {
 
 return worker; }
 const completedGuides = new Set();
+let clearGuideListeners;
 
 function initializeCabinetGuide() {
   const opener = document.querySelector("[data-open-guide]");
   const dialog = document.querySelector(".cabinet-guide");
-  if (!opener || !dialog || !dialog.showModal) return;
+  if (!opener || !dialog || !dialog.show) return;
 
   const key = "staff-onboarding:guide:" + dialog.dataset.guideKey;
   const steps = Array.from(dialog.querySelectorAll("[data-guide-step]"));
@@ -3231,6 +3242,63 @@ function initializeCabinetGuide() {
   const progress = dialog.querySelector("progress");
   let index = 0;
   let highlighted;
+  const spotlight = document.createElement("div");
+  spotlight.className = "guide-spotlight";
+  spotlight.hidden = true;
+  spotlight.setAttribute("aria-hidden", "true");
+  dialog.before(spotlight);
+
+  function stepTarget() {
+    return document.getElementById(steps[index].dataset.guideStep);
+  }
+  function positionGuide() {
+    if (!dialog.open) return;
+    const gutter = 12;
+    const gap = 16;
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = window.innerHeight;
+    const { width, height } = dialog.getBoundingClientRect();
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
+    const box = stepTarget()?.getBoundingClientRect();
+    const place = (left, top, side, arrow) => {
+      Object.assign(dialog.style, { left: `${left}px`, top: `${top}px` });
+      if (side) {
+        dialog.dataset.side = side;
+        dialog.style.setProperty("--guide-arrow", `${arrow}px`);
+      } else {
+        delete dialog.dataset.side;
+      }
+    };
+    if (!box || box.bottom <= 0 || box.top >= viewportHeight || box.right <= 0 || box.left >= viewportWidth) {
+      spotlight.hidden = true;
+      place(clamp((viewportWidth - width) / 2, gutter, viewportWidth - width - gutter),
+        clamp(viewportHeight - height - gutter, gutter, viewportHeight - height - gutter));
+      return;
+    }
+    const left = Math.max(2, box.left - 5);
+    const top = Math.max(2, box.top - 5);
+    const right = Math.min(viewportWidth - 2, box.right + 5);
+    const bottom = Math.min(viewportHeight - 2, box.bottom + 5);
+    const centerX = (right + left) / 2;
+    const centerY = (bottom + top) / 2;
+    Object.assign(spotlight.style, {
+      left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`,
+    });
+    spotlight.hidden = false;
+    const alignedTop = clamp(centerY - height / 2, gutter, viewportHeight - height - gutter);
+    const alignedLeft = clamp(centerX - width / 2, gutter, viewportWidth - width - gutter);
+    if (right + gap + width + gutter <= viewportWidth || left - gap - width >= gutter) {
+      const onRight = right + gap + width + gutter <= viewportWidth;
+      place(onRight ? right + gap : left - gap - width, alignedTop, onRight ? "right" : "left",
+        clamp(centerY - alignedTop - 6, 12, height - 24));
+    } else if (bottom + gap + height + gutter <= viewportHeight || top - gap - height >= gutter) {
+      const below = bottom + gap + height + gutter <= viewportHeight;
+      place(alignedLeft, below ? bottom + gap : top - gap - height, below ? "bottom" : "top",
+        clamp(centerX - alignedLeft - 6, 12, width - 24));
+    } else {
+      place(alignedLeft, centerY > viewportHeight / 2 ? gutter : viewportHeight - height - gutter);
+    }
+  }
   function showStep() {
     steps.forEach((step, position) => {
       step.hidden = position !== index;
@@ -3240,12 +3308,21 @@ function initializeCabinetGuide() {
     progress.value = index + 1;
     back.disabled = index === 0;
     next.textContent = index === steps.length - 1 ? "Готово" : "Далее";
+    if (dialog.open) {
+      const target = stepTarget();
+      const bounds = target?.getBoundingClientRect();
+      if (bounds && (bounds.top < 12 || bounds.bottom > window.innerHeight - 12)) {
+        target.scrollIntoView({ block: bounds.height > window.innerHeight / 2 ? "start" : "center", behavior: "instant" });
+      }
+      positionGuide();
+    }
   }
   function openGuide() {
     highlighted?.classList.remove("guide-focus");
     index = 0;
+    dialog.show();
     showStep();
-    dialog.showModal();
+    next.focus({ preventScroll: true });
   }
   opener.addEventListener("click", openGuide);
   back.addEventListener("click", () => { if (index > 0) { index--; showStep(); } });
@@ -3263,7 +3340,19 @@ function initializeCabinetGuide() {
     highlighted.focus({ preventScroll: true });
     highlighted.scrollIntoView({ block: "center" });
   });
+  const listeners = new AbortController();
+  clearGuideListeners = () => listeners.abort();
+  window.addEventListener("resize", positionGuide, { signal: listeners.signal });
+  window.addEventListener("scroll", positionGuide, { capture: true, signal: listeners.signal });
+  document.addEventListener("keydown", event => {
+    if (dialog.open && event.key === "Escape") {
+      event.preventDefault();
+      dialog.close();
+      opener.focus({ preventScroll: true });
+    }
+  }, { signal: listeners.signal });
   dialog.addEventListener("close", () => {
+    spotlight.hidden = true;
     completedGuides.add(key);
     try { localStorage.setItem(key, "1"); } catch {}
   });
@@ -3273,6 +3362,8 @@ function initializeCabinetGuide() {
 }
 
 function initializePageControls() {
+clearGuideListeners?.();
+clearGuideListeners = undefined;
 initializeCabinetGuide();
 const button = document.querySelector("#copy-credentials");
 
@@ -3468,9 +3559,9 @@ function browserBindings(database) {
       notice.textContent = "Временная сессия. Прогресс хранится до обновления или закрытия вкладки.";
       document.body.prepend(notice);
     }
-    initializePageControls();
     renderedPath = path;
     window.scrollTo(0, 0);
+    initializePageControls();
   }
 
   async function download(response) {
