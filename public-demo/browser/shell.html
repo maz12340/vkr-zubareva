@@ -49,7 +49,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.-->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Интерактивная демонстрация системы онбординга сотрудников Финансового университета">
-<title>Онбординг сотрудника · HTML-демо</title>
+<title>Онбординг ППС · Финансовый университет</title>
 <link rel="icon" href="data:,">
 <style>
 .analytics-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; align-items: end; }
@@ -557,6 +557,24 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .guide-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .guide-heading button { padding: .3rem .6rem; }
 .guide-focus { outline: 2px solid var(--primary); outline-offset: 4px; }
+
+.pps-welcome { text-align: left; margin-block: 0 1rem; }
+.pps-welcome p { margin: .35rem 0; }
+.pps-route .next-card { grid-row: 1; }
+.pps-secondary { margin-block: 1rem; }
+.phase-panel > summary { cursor: pointer; gap: .75rem; }
+.phase-panel > summary::before { content: "▸"; }
+.phase-panel[open] > summary::before { content: "▾"; }
+.document-submit { background: #f0f6ee; border-radius: .75rem; padding: 1rem; }
+.document-submit > p:first-child { margin-top: 0; font-weight: 700; }
+.dash-activity > summary { cursor: pointer; font-weight: 700; }
+#uko-roster .filter-form { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .pps-welcome h1 { font-size: clamp(1.7rem, 8vw, 2.45rem); }
+  .pps-route .next-card { padding: 1rem; }
+  .pps-route .next-card h2 { font-size: 1.3rem; }
+  .phase-panel > summary { flex-wrap: wrap; }
+}
 </style>
 </head>
 <body>
