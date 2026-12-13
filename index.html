@@ -1518,6 +1518,9 @@ async function handle(request, env) {
       const [contents, type] = scripts[path];
       return new Response(contents, { headers: { "Content-Type": type, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" } });
     }
+    if (env.browserDemo && (path === "/staff/" || path.startsWith("/staff/route/") || path.startsWith("/workflow/"))) {
+      await seedBelovaCompletion(env.DB, await currentDemo(env, request));
+    }
   }
 
   const extra = await extraCabinet(request, env, url); if (extra) return extra;
@@ -2654,10 +2657,10 @@ function demoToken(request) {
   return (request.headers.get("Cookie") ?? "").match(/(?:^|;\s*)__Host-pps-demo=([a-f0-9]{64})(?:;|$)/)?.[1];
 }
 
-async function currentDemo(db, request) {
+async function currentDemo(env, request) {
   const token = demoToken(request);
-  return token ? db.prepare("SELECT * FROM demo_workspaces WHERE token_hash = ? AND expires_at > ?")
-    .bind(await digest(token), Date.now()).first() : null;
+  return token ? env.DB.prepare("SELECT * FROM demo_workspaces WHERE token_hash = ? AND (expires_at > ? OR ?=1)")
+    .bind(await digest(token), Date.now(), env.browserDemo ? 1 : 0).first() : null;
 }
 
 function demoCookieHeader(token) {
@@ -2707,8 +2710,13 @@ async function startDemo(env, request, { employee = false, entryRole = "" } = {}
   const db = env.DB;
   const account = await sessionFor(db, request);
   if (account?.role === "employee" && !entryRole) return demoEmployeeOnly(account);
-  let workspace = await currentDemo(db, request);
+  let workspace = await currentDemo(env, request);
   let token;
+  if (env.browserDemo && workspace && workspace.expires_at <= Date.now()) {
+    await db.prepare("UPDATE demo_workspaces SET expires_at=? WHERE owner_id=?")
+      .bind(Date.now() + demoDays * 86400000, workspace.owner_id).run();
+    token = demoToken(request);
+  }
   if (!workspace) {
     if (!(await checkLoginRate(db, request))) return problem("Попробуйте чуть позже", "Слишком много попыток запуска демонстрации.", 429);
     token = randomHex(32);
@@ -2727,7 +2735,7 @@ async function startDemo(env, request, { employee = false, entryRole = "" } = {}
       ...demoRoute(db, second, "research", "M"),
     ];
     await db.batch(seed);
-    workspace = { owner_id: owner, example_id: example, second_id: second, seed_progress: 1 };
+    workspace = { owner_id: owner, example_id: example, second_id: second, seed_progress: 1, preset_version: 1 };
   }
   if(entryRole) return selectCabinetSession(env,request,workspace,entryRole,token);
   const profiles = await prepareDemoProfiles(env, workspace);
@@ -2789,6 +2797,37 @@ async function demoProfileId(workspace, profile) {
   return [key.slice(0, 8), key.slice(8, 12), key.slice(12, 16), key.slice(16, 20), key.slice(20)].join("-");
 }
 
+async function seedBelovaCompletion(db, workspace) {
+  if (!workspace || workspace.preset_version >= 2) return;
+  const id = await demoProfileId(workspace, { role: "office" });
+  const employee = await db.prepare("SELECT * FROM accounts WHERE id=? AND issued_by=? AND role='employee'")
+    .bind(id, workspace.owner_id).first();
+  if (!employee) return;
+
+  const { results } = await employeeTaskQuery(db, id).all();
+  const remaining = employee.archived_at ? []
+    : results.filter(task => !finalStatus(visibleMilitaryTask(employee, task).status));
+  const now = Date.now();
+  const changes = remaining.flatMap(task => [
+    db.prepare(`INSERT INTO workflow_events(employee_id, position, actor_id, action, note, occurred_at, from_status, to_status)
+      VALUES (?, ?, ?, 'done', 'Учебная отметка', ?, ?, 'done')`)
+      .bind(id, task.position, workspace.owner_id, now, task.status),
+    db.prepare(`UPDATE onboarding_tasks SET status='done', revision=revision+1,
+      employee_reported=CASE WHEN position IN (11,12) THEN 1 ELSE employee_reported END,
+      card_ready=CASE WHEN position=11 THEN 1 ELSE card_ready END WHERE employee_id=? AND position=?`)
+      .bind(id, task.position),
+  ]);
+  if (remaining.some(task => task.position === 10)) {
+    changes.push(db.prepare(`INSERT INTO onboarding_details(employee_id,work_login,work_password) VALUES (?,?,?)
+      ON CONFLICT(employee_id) DO UPDATE SET
+        work_login=COALESCE(NULLIF(work_login,''),excluded.work_login),
+        work_password=COALESCE(NULLIF(work_password,''),excluded.work_password)`)
+      .bind(id, "demo-" + employee.username.slice(-10), randomHex(8)));
+  }
+  await db.batch([...changes, db.prepare("UPDATE demo_workspaces SET preset_version=2 WHERE owner_id=?")
+    .bind(workspace.owner_id)]);
+}
+
 async function prepareDemoProfiles(env, workspace) {
   const db = env.DB;
   const owner = workspace.owner_id;
@@ -2841,6 +2880,7 @@ async function prepareDemoProfiles(env, workspace) {
     }
     profiles.push({ ...profile, id, name: employee.full_name, sex: employee.sex });
   }
+  if (env.browserDemo) await seedBelovaCompletion(db, workspace);
   return profiles;
 }
 
@@ -3734,7 +3774,7 @@ function browserBindings(database) {
     },
     delete: key => prepare("DELETE FROM browser_files WHERE key = ?").bind(key).run(),
   };
-  return { env: { DB, FILES }, changed: () => dirty };
+  return { env: { DB, FILES, browserDemo: true }, changed: () => dirty };
 }
 
 (() => {
