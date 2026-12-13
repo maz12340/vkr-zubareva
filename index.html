@@ -594,6 +594,7 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 @media (max-width: 620px) {
   #analytics-roster .attention-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+.fuDate select{max-width:min(275px,65vw)}.filter-form .field.chair-filter{flex:1 1 255px}.filter-form .chair-filter select{max-width:100%}.fuDate{margin:.5rem 0}#department{max-width:100%}
 .fuStats,.fuCharts{display:grid;gap:1rem;margin:1.15rem 0;grid-template-columns:repeat(4,minmax(0,1fr))}
 .fuCharts{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 .fuStats a,.fuCharts a,.fuPerson{color:inherit;text-decoration:none}
@@ -1107,6 +1108,7 @@ function staffPage(account, employees, filters, activity, justArchived) {
   const [, matchesView] = views[filters.view];
   const queryText = filters.q.toLocaleLowerCase("ru");
   let visible = all.filter(employee => matchesView(employee)
+    && (!filters.department || employee.department===filters.department)
     && (!queryText || (employee.full_name + " " + employee.department).toLocaleLowerCase("ru").includes(queryText))
     && (!filters.category || employee.route_type === filters.category || (filters.category === "faculty" && employee.route_type === "research")));
   const date = employee => (filters.view === "archive" && employee.archived_at) || employee.created_at;
@@ -1158,7 +1160,7 @@ ${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">П
 <section id="uko-attention" class="panel queue-panel"><h2>Ждут моего действия</h2>
 <nav class="actions attention-filters" aria-label="Фильтры задач УКО">${Object.entries(attentionViews).map(([key, [label, rows]]) => {
     const selected = key === filters.attention;
-    const query = new URLSearchParams({ ...filters, view: "active", category: "", q: "", attention: key });
+    const query = new URLSearchParams({ ...filters, view: "active", category: "", department: "", q: "", attention: key });
     return `<a class="button button-${selected ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${selected ? ' aria-current="true"' : ""}>${key === "all" ? "Все задачи" : label} · ${rows.length}</a>`;
   }).join("")}</nav>
 ${filters.attention ? `<p><a href="/staff/">Показать всех сотрудников</a></p>` : ""}
@@ -1176,6 +1178,7 @@ ${employee.lateStages.length ? stageDeadlines(employee, employee.lateStages) : "
 <section id="uko-roster" class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Сотрудники${filters.attention ? " · " + attentionViews[filters.attention][0] : ""}</h2>
 <form class="filter-form" action="/staff/" method="get">${hidden(["stats", "period", "from", "to"])}
 <div class="field"><label for="roster-search">Поиск по ФИО или кафедре</label><input id="roster-search" type="search" name="q" value="${html(filters.q)}"></div>
+<div class="field chair-filter"><label for="roster-chair">Кафедра</label><select id="roster-chair" name="department">${chairOptions(filters.department,"Все кафедры",[...fuDepartments,...all.map(p=>p.department)])}</select></div>
 <div class="field"><label for="roster-view">Список</label><select id="roster-view" name="view">${Object.entries(views).map(([view,[name, match]]) => `<option value="${view}"${view === filters.view ? " selected" : ""}>${name} (${all.filter(match).length})</option>`).join("")}</select></div>
 <div class="field"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
 <div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"От большего к меньшему",asc:"От меньшего к большему"},"Выберите",filters.order)}</select></div>
@@ -1188,7 +1191,7 @@ ${metrics.map(([label, total, description, href]) => {
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
 <div class="panel form-panel stack calendar-stats">
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "category", "attention", "q"])}
+<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "category", "department", "attention", "q"])}
 <input type="hidden" name="stats" value="1">
 <div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
 <div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
@@ -1210,7 +1213,7 @@ function options(values, placeholder, selected) {
 }
 
 const fuDepartments = [
-  "Административное подразделение",
+
   "Базовая кафедра Альфа-Банка",
   "Базовая кафедра «Банковская автоматизация и информационные технологии»",
   "Базовая кафедра «ВТБ: современная практика и технологии банковского бизнеса»",
@@ -1268,15 +1271,22 @@ const fuDepartments = [
   "Кафедра финансовых рынков и финансового инжиниринга",
   "Кафедра экономической безопасности и управления рисками",
   "Кафедра экономической теории",
-  "Колледж информатики и программирования",
-  "Лицей",
-  "Московский финансовый колледж",
-];
+
+
+
+].sort((a,b)=>a.localeCompare(b,"ru",{ignorePunctuation:true}));
+function chairOptions(selected,placeholder="Все кафедры",list=fuDepartments){
+  const values=[...new Set(list)].filter(Boolean);
+  return '<option value="">'+html(placeholder)+'</option>'+["Кафедры","Базовые кафедры","Ранее указанные подразделения"].map((label,i)=>{
+    const entries=values.filter(n=>(!fuDepartments.includes(n)?2:n.startsWith("Базовая")?1:0)===i);
+    return entries.length?`<optgroup label="${label}">${entries.map(n=>`<option value="${html(n)}"${n===selected?" selected":""}>${html(n)}</option>`).join("")}</optgroup>`:"";
+  }).join("");
+}
 function employeeDetailsFields(values, currentDepartment = "") {
   const available = currentDepartment && !fuDepartments.includes(currentDepartment)
     ? [currentDepartment, ...fuDepartments] : fuDepartments;
   return `${field("full_name", "Фамилия, имя и отчество", { value: values.fullName })}
-<div class="field"><label for="department">Кафедра или подразделение</label><select required name="department" id="department">${options(Object.fromEntries(available.map(name => [name, name])), "Выберите кафедру или подразделение", values.department)}</select>
+<div class="field"><label for="department">Кафедра</label><select required name="department" id="department">${chairOptions(values.department,"Выберите кафедру",available)}</select>
 </div>
 <div class="date-fields">${field("passport_series", "Серия паспорта", { max: 4, pattern: "[0-9]{4}", inputMode: "numeric", value: values.passportSeries })}
 ${field("passport_number", "Номер паспорта", { max: 6, pattern: "[0-9]{6}", inputMode: "numeric", value: values.passportNumber })}</div>
@@ -1581,7 +1591,7 @@ const moscowPassAddressSet = new Set(Object.values(moscowPassLocations).flat());
 
 function passLocationField(current = "") {
   const option = address => `<option value="${html(address)}"${address === current ? " selected" : ""}>${html(address)}</option>`;
-  return `<div class="field"><label for="location">Корпус или адрес в Москве</label>
+  return `<div class="field"><label for="location">Корпус или адрес</label>
 <select id="location" name="location" required>
 <option value="">Выберите адрес</option>
 ${Object.entries(moscowPassLocations).map(([group, addresses]) =>
@@ -1605,7 +1615,7 @@ function passStatus(state) {
 
 function passProfile(employee, details) {
   return {
-    "ФИО": employee.full_name, "Кафедра или подразделение": employee.department,
+    "ФИО": employee.full_name, "Кафедра": employee.department,
     "Телефон": details.phone, "Почта": details.email,
     "Серия паспорта": details.passport_series, "Номер паспорта": details.passport_number,
 
@@ -1621,6 +1631,12 @@ async function extraCabinet(request, env, url) {
   if (account.must_change) return redirect("/employee/password/");
   const hr = staffOnly(account);
   if (!hr && account.role !== "employee") return problem("Нет доступа", "Раздел доступен сотруднику и УКО.", 403, account);
+  if(hr&&!match[1]&&request.method==="GET"){
+    const {results}=await db.prepare("SELECT a.id,a.full_name,a.department,d.pass_state FROM accounts a LEFT JOIN onboarding_details d ON d.employee_id=a.id WHERE a.issued_by=? AND a.role='employee' AND a.archived_at IS NULL ORDER BY a.full_name").bind(account.id).all();
+    const chosen=new URL(request.url).searchParams.get("employee");
+    if(results.some(e=>e.id===chosen))return redirect("/pass-request/"+chosen+"/");
+    return page("Заказать пропуск",`<div class="workspace-heading"><h1>Заказать пропуск</h1></div><div class="stack"><section class="panel form-panel stack"><h2>Разовый пропуск</h2>${results.length?`<form action="/pass-request/" method="get" class="stack"><label>Сотрудник<select required name="employee">${options(Object.fromEntries(results.map(e=>[e.id,e.full_name+" · "+e.department])),"Выберите сотрудника","")}</select></label><div><button class="button button-primary">Перейти к заявке</button></div></form>`:"<p>Нет активных карточек.</p>"}</section><section class="panel form-panel"><h2>Заявки на пропуск</h2>${results.filter(e=>e.pass_state&&e.pass_state!=="none").map(e=>`<a class="fuPerson" href="/pass-request/${e.id}/"><strong class="fuName">${html(e.full_name)}</strong>${passStatus(e.pass_state)} ›</a>`).join("")||"<p>Заявок пока нет.</p>"}</section></div>`,{account});
+  }
   const employee = hr && match[1] ? await employeeFor(db, account, match[1]) : !hr && !match[1] ? account : null;
   if (!employee) return problem("Заявка недоступна", "Откройте раздел из своего кабинета.", 404, account);
 
@@ -1631,7 +1647,7 @@ async function extraCabinet(request, env, url) {
   const state = details.pass_state ?? "none";
   const collected = order?.profile ? JSON.parse(order.profile) : null;
   const profile = collected ?? passProfile(employee, details);
-  const next = hr ? { requested: "collected", collected: "issued", issued: "ready" }[state]
+  const next = hr ? { none:"requested", requested: "collected", collected: "issued", issued: "ready" }[state]
     : { none: "requested", ready: "received" }[state];
   const labels = {
     requested: "Заказать пропуск", collected: "Отметить «Данные забраны»",
@@ -1661,7 +1677,7 @@ async function extraCabinet(request, env, url) {
         ON CONFLICT(employee_id) DO UPDATE SET pass_state='requested' WHERE pass_state='none'`).bind(employee.id)
       : db.prepare("UPDATE onboarding_details SET pass_state=? WHERE employee_id=? AND pass_state=?").bind(next, employee.id, state);
     const recipient = hr ? employee.id : employee.issued_by;
-    const label = hr ? passStages.find(([code]) => code === next)[1] + " · Разовый пропуск"
+    const label = hr && next==="requested" ? "Создана заявка на разовый пропуск" : hr ? passStages.find(([code]) => code === next)[1] + " · Разовый пропуск"
       : next === "received" ? `Получение пропуска подтверждено · ${employee.full_name}` : `Заявка на разовый пропуск · ${employee.full_name}`;
     const now = Date.now();
     const [result] = await db.batch([
@@ -1797,6 +1813,7 @@ async function handle(request, env) {
     const to = query.get("to") ?? "";
     const filters = {
       q: (query.get("q") ?? "").trim().slice(0, 120),
+      department: (query.get("department")||"").slice(0,160),
       category: choice("category", Object.keys(routes.labels)).replace(/^research$/, "faculty"),
       sort: choice("sort", ["date", "deadline", "progress"], "progress"),
       order: choice("order", ["asc", "desc"], "desc"),
@@ -2579,14 +2596,14 @@ async function staffRoute(env, account, employee, submittedValues, message) {
     email: details.email, phone: details.phone };
   const pass = details.pass_state ?? "none";
   return page("Маршрут сотрудника", `<p><a class="back" href="/staff/">К сотрудникам</a></p><div class="workspace-heading"><div>
-<h1>${html(employee.full_name)}</h1><p class="muted">Кафедра или подразделение: ${html(employee.department)}</p>
+<h1>${html(employee.full_name)}</h1><p class="muted">Кафедра: ${html(employee.department)}</p>
 <p><strong class="status ${progress.finished ? "status-done" : progress.overdue ? "late" : "status-waiting"}">${employee.archived_at ? "В архиве" : progress.finished ? "Завершён · ожидает переноса в архив" : progress.overdue ? "Просрочено" : "Оформление продолжается"}</strong></p>
 </div><div class="panel fuClock">Сколько в работе<strong>${workDuration({...employee,...clock,finished:progress.finished})}</strong></div></div>
 <div class="stack">
 
 
-${pass !== "none" ? `<section class="panel pass-panel card-pass"><div><h2>Разовый пропуск</h2>${passStatus(pass)}</div>
-<a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a></section>` : ""}
+<section class="panel pass-panel card-pass"><div><h2>Разовый пропуск</h2>${passStatus(pass)}</div>
+<a class="button button-outline" href="/pass-request/${employee.id}/">${pass==="none"?"Заказать пропуск":"Открыть заявку"}</a></section>
 <section class="panel form-panel"><h2>Сведения о сотруднике</h2>
 <dl class="pass-data employee-data"><div><dt>Должность</dt><dd>ППС</dd></div><div><dt>Паспорт</dt><dd>${details.passport_series || details.passport_number ? `<details><summary><span aria-hidden="true">••••</span> Показать</summary>${html([details.passport_series, details.passport_number].filter(Boolean).join(" "))}</details>` : "—"}</dd></div>
 <div><dt>Почта</dt><dd>${html(details.email || "—")}</dd></div>
@@ -3022,8 +3039,8 @@ async function startDemo(env, request, { employee = false, entryRole = "" } = {}
     const roleEntries = [["admin", ["Администратор", 0]], ...Object.entries(staffDuties).filter(([role]) => !demoRecordedDuties.has(role))];
     const seed = [
       demoAccount(db, owner, ["hr", "", "Мария Соколова", "УКО", "", null]),
-      demoAccount(db, example, ["employee", "", demoProfiles[0].name, "Кафедра экономики", "faculty", owner, "M"]),
-      demoAccount(db, second, ["employee", "", demoProfiles[1].name, "Научное подразделение", "research", owner, "M"]),
+      demoAccount(db, example, ["employee", "", demoProfiles[0].name, "Кафедра экономической теории", "faculty", owner, "M"]),
+      demoAccount(db, second, ["employee", "", demoProfiles[1].name, "Кафедра математики и анализа данных", "research", owner, "M"]),
       db.prepare("INSERT INTO demo_workspaces (owner_id, token_hash, example_id, second_id, expires_at, seed_progress, preset_version) VALUES (?, ?, ?, ?, ?, ?, 1)")
         .bind(owner, await digest(token), example, second, Date.now() + demoDays * 86400000, 1),
       ...roleEntries.map(([role, [title]]) => demoAccount(db, crypto.randomUUID(), ["hr", role, title, title, "", owner])),
@@ -3044,13 +3061,13 @@ async function startDemo(env, request, { employee = false, entryRole = "" } = {}
 }
 
 const demoProfiles = [
-  { role: "employee", name: "Волков Андрей Сергеевич", category: "faculty", title: "Профессорско-преподавательский состав", department: "Кафедра экономики", sex: "M" },
-  { role: "researcher", name: "Морозов Павел Викторович", category: "research", title: "Профессорско-преподавательский состав", department: "Научное подразделение", sex: "M" },
-  { role: "office", name: "Белова Ирина Олеговна", category: "admin", title: "Административно-управленческий персонал", department: "Административное подразделение", sex: "F" },
-  { role: "teacher", name: "Смирнова Елена Андреевна", category: "teacher", title: "Педагог (колледжа или лицея)", department: "Колледж", sex: "F" },
-  { role: "support", name: "Кузнецова Анна Игоревна", category: "support", title: "Вспомогательный персонал", department: "Отдел сопровождения", sex: "F" },
-  { role: "facultyExtra", name: "Захарова Ольга Михайловна", category: "faculty", title: "Профессорско-преподавательский состав", department: "Кафедра управления", sex: "F" },
-  { role: "facilities", name: "Орлов Дмитрий Алексеевич", category: "facilities", title: "Административно-хозяйственный состав", department: "Хозяйственная служба", sex: "M" },
+  { role: "employee", name: "Волков Андрей Сергеевич", category: "faculty", title: "Профессорско-преподавательский состав", department: "Кафедра экономической теории", sex: "M" },
+  { role: "researcher", name: "Морозов Павел Викторович", category: "research", title: "Профессорско-преподавательский состав", department: "Кафедра математики и анализа данных", sex: "M" },
+  { role: "office", name: "Белова Ирина Олеговна", category: "admin", title: "Административно-управленческий персонал", department: "Кафедра «Государственное и муниципальное управление»", sex: "F" },
+  { role: "teacher", name: "Смирнова Елена Андреевна", category: "teacher", title: "Педагог (колледжа или лицея)", department: "Кафедра иностранных языков и межкультурной коммуникации", sex: "F" },
+  { role: "support", name: "Кузнецова Анна Игоревна", category: "support", title: "Вспомогательный персонал", department: "Кафедра информационных технологий", sex: "F" },
+  { role: "facultyExtra", name: "Захарова Ольга Михайловна", category: "faculty", title: "Профессорско-преподавательский состав", department: "Кафедра общего и проектного менеджмента", sex: "F" },
+  { role: "facilities", name: "Орлов Дмитрий Алексеевич", category: "facilities", title: "Административно-хозяйственный состав", department: "Кафедра логистики", sex: "M" },
 ];
 
 const demoCompletedDuties = {
@@ -3409,7 +3426,7 @@ ${actionable ? `<a class="button button-primary" href="${taskUrl(account, curren
 
 const employeeLinks = [
   ["/employee/checklist/", "Чек-лист"],
-  ["/employee/resources/", "Документы и контакты"], ["/visits/", "Визиты и встречи"],
+  ["/employee/resources/", "Документы и контакты"], ["/visits/", "Визиты и встречи"], ["/pass-request/","Заказать пропуск"],
 ];
 const configuredLinks = [
   ["/staff/duties/", "Ответственные"], ["/staff/directory/", "Справочник"],
@@ -3417,7 +3434,7 @@ const configuredLinks = [
 ];
 function cabinLinks(account) {
   if (account.role === "employee") return employeeLinks;
-  if (staffOnly(account)) return [["/staff/", "Сотрудники"], ["/staff/analytics/", "Аналитика"]];
+  if (staffOnly(account)) return [["/staff/", "Сотрудники"], ["/staff/analytics/", "Аналитика"], ["/pass-request/","Заказать пропуск"]];
   if (account.duty === "admin") return [["/demo-admin/", "Администрирование"], ...configuredLinks];
   return [["/duties/", instructorDuties.has(account.duty) ? "Задачи инструктора" : "Задачи подразделения"]];
 }
@@ -3489,8 +3506,8 @@ ${bins.map((bin, index) => `<li><div class="analytics-bars">${series.map(([key, 
 <p class="muted">Нажмите на столбик, чтобы увидеть сотрудников за этот период.</p></section>`;
 }
 
-function overview(rows,account,since,until,selected){
- const url='/staff/analytics/?since='+since+'&amp;until='+until, groups=new Map(),l=rows.length,today=moscowDay();
+function overview(rows,account,since,until,selected,chair,departments){
+ const url='/staff/analytics/?since='+since+'&amp;until='+until+"&amp;department="+encodeURIComponent(chair), groups=new Map(),l=rows.length,today=moscowDay();
  const fmt=n=>n.toFixed(1).replace('.',','),pct=(n,d)=>d?Math.round(n*100/d)+'%':'—'
  function href(key,label,items){groups.set(key,{label,items});return url+'&amp;group='+encodeURIComponent(key)}
  const tile=(key,label,value,note,items)=>`<a class="panel" href="${href(key,label,items)}">${label}<strong>${value}</strong><small>${note}</small></a>`
@@ -3517,7 +3534,7 @@ function overview(rows,account,since,until,selected){
  const charts=block('Воронка оформления',funnel)+block('Где задерживается оформление','<p class="muted">Среднее время на текущем шаге, в днях</p>'+delays+`<a class="button button-outline" href="${href('late','Просрочено',late)}">Просрочено · ${late.length}</a>`)+block('Инструктажи','<p class="muted">Зелёный — прошли, жёлтый — ещё нет</p>'+instruct+'<small>Нажмите на строку, чтобы увидеть, кто ещё не прошёл инструктаж.</small>')+block('Прогресс по кафедрам','<p class="muted">Количество сотрудников и средний прогресс</p>'+depts)+block('Эффективность онбординга',metric('К1 · Готовы к первому дню','start_date')+metric('К3 · Завершили в срок','target')+'<details><summary>Как рассчитаны показатели</summary><p>К1 — доля сотрудников, завершивших оформление к дате выхода, среди тех, у кого эта дата наступила. К3 — доля завершивших к контрольному сроку среди тех, чей срок наступил. Карточки без соответствующей даты исключаются. Прочерк означает, что данных нет.</p><p>Срок считается в календарных днях, включая первый день. Для текущего шага отсчёт идёт с последней смены статуса или с создания карточки, если смен не было.</p></details>')
  const group=groups.get(selected)
  if(group)return page('Аналитика',`<a class="back" href="${url}">К аналитике</a><div class="workspace-heading"><h1>${html(group.label)}</h1><span>Сотрудников · ${group.items.length}</span></div><section class="panel form-panel">${group.items.map(p=>`<a class="fuPerson" href="/staff/route/${p.id}/"><span class="fuAvatar">${html(p.full_name.split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span><span class="fuName"><strong>${html(p.full_name)}</strong><small>${html(p.department)} · ППС</small></span><span class="status status-${p.finished?'done':'waiting'}">${p.finished?'Завершено':analyticsStates[p.state]}</span><span>${p.percent}%<progress max="100" value="${p.percent}"></progress></span><span class="fuDay">${workDuration(p)} ›</span></a>`).join('')||'Сотрудников нет.'}</section>`,{account})
- return page('Аналитика',`<div class="fuHead"><h1>Аналитика</h1><form action="/staff/analytics/" method="get" class="fuDate"><label>С <input type="date" name="since" value="${since}"></label><label>по <input type="date" name="until" value="${until}"></label><button class="button button-primary">Применить</button><a class="button button-outline" href="/staff/analytics/">Сбросить</a></form></div><p class="muted">По дате создания карточки · Состояние на ${businessDay(today)}</p><nav class="actions"><a class="button button-primary" aria-current="page" href="${url}">Обзор</a><a class="button button-outline" href="${url}&amp;tab=detail">Динамика и маршруты</a><a class="button button-outline" href="/staff/analytics/export/?since=${since}&amp;until=${until}">Скачать CSV</a></nav>${l?`<div class="fuStats">${stats}</div><div class="fuCharts">${charts}</div>`:`<p class="panel form-panel">${since&&until&&since>until?'Дата начала должна быть не позже даты окончания.':'За указанный период нет карточек.'}</p>`}`,{account})
+ return page('Аналитика',`<div class="fuHead"><h1>Аналитика</h1><form action="/staff/analytics/" method="get" class="fuDate"><label>Кафедра<select name="department">${chairOptions(chair,"Все кафедры",departments)}</select></label><label>С <input type="date" name="since" value="${since}"></label><label>по <input type="date" name="until" value="${until}"></label><button class="button button-primary">Применить</button><a class="button button-outline" href="/staff/analytics/">Сбросить</a></form></div><p class="muted">По дате создания карточки</p><nav class="actions"><a class="button button-primary" aria-current="page" href="${url}">Обзор</a><a class="button button-outline" href="${url}&amp;tab=detail">Динамика и маршруты</a></nav>${l?`<div class="fuStats">${stats}</div><div class="fuCharts">${charts}</div>`:`<p class="panel form-panel">${since&&until&&since>until?'Дата начала должна быть не позже даты окончания.':'За указанный период нет карточек.'}</p>`}`,{account})
 }
 async function analytics(request, env, account, exportMode) {
   const query = new URL(request.url).searchParams;
@@ -3537,7 +3554,7 @@ async function analytics(request, env, account, exportMode) {
       WHERE employee_id=a.id AND (to_status='done' OR (action='military_skipped' AND a.military_required=0))) AS completed_at
     FROM accounts a LEFT JOIN onboarding_details d ON d.employee_id=a.id
     WHERE a.issued_by=? AND a.role='employee' ORDER BY a.created_at DESC`).bind(account.id).all();
-  const departments = [...new Set(results.map(row => row.department).filter(Boolean))].sort((a,b) => a.localeCompare(b, "ru"));
+  const departments=[...new Set([...fuDepartments,...results.map(p=>p.department).filter(Boolean)])];
   const people = results.filter(row => (!since||moscowDay(new Date(row.created_at))>=since)&&(!until||moscowDay(new Date(row.created_at))<=until)&& (!selectedDepartment || row.department === selectedDepartment)
     && (!search || row.full_name.toLowerCase().includes(search.toLowerCase()))).map(row => {
     const tasks = parseTaskStates(row.task_states).map(task => visibleMilitaryTask(row, task));
@@ -3556,7 +3573,7 @@ async function analytics(request, env, account, exportMode) {
   });
   const analyticsLink = (params, label, active = false) => `<a class="button button-${active ? "primary" : "outline"}"
     href="${html(withQuery("/staff/analytics/", params))}"${active ? ' aria-current="true"' : ""}>${label}</a>`;
-  const employeeHeaders = ["Сотрудник", "Кафедра или подразделение", "Прогресс", "Этапы", "Срок", "Статус"];
+  const employeeHeaders = ["Сотрудник", "Кафедра", "Прогресс", "Этапы", "Срок", "Статус"];
   if (exportMode) {
     const stages = new Map([...routes.tasks.faculty, localRulesTask].filter(task => task.position !== 13)
       .map(task => [task.position, { title: task.title, counts: new Map(), late: 0 }]));
@@ -3584,19 +3601,19 @@ async function analytics(request, env, account, exportMode) {
   const kpis = [["Сотрудников", people.length], ["Завершили оформление", counts.archive + counts.finished], ["Средний прогресс", average], ["Просрочены", counts.overdue]];
   const tag = state => state === "overdue" ? "late" : ["archive", "finished"].includes(state) ? "status-done" : "status-waiting";
   const headings = headers => headers.map(label => `<th scope="col">${html(label)}</th>`).join("");
-  if(query.get("tab")!=="detail"&&!query.has("state")&&!query.has("period")&&!query.has("series")) return overview(people,account,since,until,query.get("group"));
+  if(query.get("tab")!=="detail"&&!query.has("state")&&!query.has("period")&&!query.has("series")) return overview(people,account,since,until,query.get("group"),selectedDepartment,departments);
   return page("Аналитика", `<header class="workspace-heading"><h1>Динамика и маршруты</h1>
-<a class="button button-outline" href="${html(withQuery("/staff/analytics/export/"))}">Скачать CSV</a></header>
+</header>
 <div class="stack">
-<nav class="actions"><a class="button button-outline" href="/staff/analytics/?since=${since}&amp;until=${until}">Обзор</a><a class="button button-primary" aria-current="page" href="/staff/analytics/?tab=detail">Динамика и маршруты</a></nav>
+<nav class="actions"><a class="button button-outline" href="/staff/analytics/?since=${since}&amp;until=${until}&amp;department=${encodeURIComponent(selectedDepartment)}">Обзор</a><a class="button button-primary" aria-current="page" href="/staff/analytics/?tab=detail">Динамика и маршруты</a></nav>
 <form class="panel form-panel analytics-filters" action="/staff/analytics/" method="get">
 <input type="hidden" name="period" value="${period}"><input type="hidden" name="state" value="${selectedState}">
 <input type="hidden" name="tab" value="detail"><input type="hidden" name="since" value="${since}"><input type="hidden" name="until" value="${until}">${since||until?`<p>Дата создания · ${businessDay(since)||"с начала"} — ${businessDay(until)||"сегодня"}</p>`:""}
 ${selectedBin ? `<input type="hidden" name="series" value="${selectedSeries}"><input type="hidden" name="from" value="${selectedBin.from}">` : ""}
 <div class="field"><label for="analytics-search">Поиск по ФИО</label>
 <input id="analytics-search" name="q" type="search" value="${html(search)}" maxlength="120"></div>
-<div class="field"><label for="analytics-department">Кафедра или подразделение</label>
-<select id="analytics-department" name="department">${options(Object.fromEntries(departments.map(name => [name, name])), "Все подразделения", selectedDepartment)}</select></div>
+<div class="field"><label for="analytics-department">Кафедра</label>
+<select id="analytics-department" name="department">${chairOptions(selectedDepartment,"Все кафедры",departments)}</select></div>
 <div class="actions"><button class="button button-primary">Применить</button><a href="/staff/analytics/?tab=detail">Сбросить</a></div></form>
 <section class="panel dash-metrics uko-metrics" aria-label="Сводка аналитики">
 ${kpis.map(([label, count]) => `<div class="dash-metric"><span>${label}</span><strong>${count}</strong></div>`).join("")}</section>
@@ -3819,7 +3836,7 @@ ${!isEmployee ? `<p class="muted">Подтвердили участие: ${meeti
   return page("Кафедра и встречи", `${sectionHeader(isEmployee ? "Онлайн-встречи" : "Кафедра и онлайн-встречи", isEmployee ? "Приглашения вашего подразделения." : "Планирование встреч и прогресс сотрудников подразделения.")}
 <div class="stack">${!isEmployee ? `<section class="panel form-panel"><h2>Назначить онлайн-встречу</h2>
 ${roster.length ? buttonForm("/department/publish/", "Опубликовать встречу", undefined,
-  (isHr ? `<div class="field"><label for="department">Кафедра или подразделение</label><select required name="department" id="department">${options(Object.fromEntries(names.map(name => [name, name])), "Выберите подразделение")}</select></div>` : "")
+  (isHr ? `<div class="field"><label for="department">Кафедра</label><select required name="department" id="department">${chairOptions("","Выберите кафедру",names)}</select></div>` : "")
   + field("title", "Название встречи") + formTime() + field("meeting_url", "Ссылка на встречу", { type: "url", max: 500 }) + textarea("agenda", "Повестка"))
   : '<p class="muted">Встречу можно создать, когда в подразделении есть сотрудники.</p>'}</section>
 <section class="panel form-panel"><h2>Сотрудники</h2>${roster.length ? `<ul class="staff-tasks">${roster.map(row => `<li><strong>${html(row.full_name)}</strong> · ${html(row.department)} · ${row.done} из ${row.total} этапов выполнено</li>`).join("")}</ul>` : '<p class="muted">Сотрудников ещё нет.</p>'}</section>` : ""}
@@ -4187,6 +4204,16 @@ function openBrowserDatabase(SQL, snapshot) {
         CREATE TABLE browser_pps_tz (applied INTEGER);
         COMMIT;`);
       database.needsSave = true;
+    }
+    if(!database.exec("SELECT 1 FROM sqlite_master WHERE name='fu_chairs_v1'").length){
+      database.run("BEGIN");
+      for(const [oldName,newName] of Object.entries({"Кафедра экономики":"Кафедра экономической теории","Кафедра управления":"Кафедра общего и проектного менеджмента","Научное подразделение":"Кафедра математики и анализа данных","Административное подразделение":"Кафедра «Государственное и муниципальное управление»","Колледж":"Кафедра иностранных языков и межкультурной коммуникации","Отдел сопровождения":"Кафедра информационных технологий","Хозяйственная служба":"Кафедра логистики"})){
+        database.run("UPDATE accounts SET department=? WHERE role='employee' AND username='demo-' || id AND department=?",[newName,oldName]);
+        database.run("UPDATE department_meetings SET department=? WHERE department=? AND NOT EXISTS(SELECT 1 FROM accounts WHERE issued_by=department_meetings.owner_id AND department=?)",[newName,oldName,oldName]);
+        database.run("UPDATE pass_orders SET profile=replace(profile,?,?) WHERE profile IS NOT NULL AND employee_id IN (SELECT id FROM accounts WHERE username='demo-' || id AND department=?)",[JSON.stringify(oldName),JSON.stringify(newName),newName]);
+      }
+      database.run("CREATE TABLE fu_chairs_v1(applied INTEGER); COMMIT;");
+      database.needsSave=true;
     }
     if (version < migrations.length) database.needsSave = true;
     return database;
