@@ -894,10 +894,22 @@ function shiftDay(day, offset) {
   return date.toISOString().slice(0, 10);
 }
 
-function stageDue(employee, position) {
+const ppsRoute = employee => ["faculty", "research"].includes(employee.route_type);
+
+function stageDue(employee, task) {
+  if (ppsRoute(employee)) {
+    if (!["ready", "returned"].includes(task.status)) return "";
+    if ([11, 12].includes(task.position) && task.employee_reported === 1) return "";
+    const openedAt = task.clock_started_at || employee.created_at;
+    if (!openedAt) return "";
+    const days = task.status !== "returned" && [1, 2, 3, 4, 5, 6, 7].includes(task.position) ? 7 : 5;
+    return shiftDay(moscowDay(new Date(openedAt)), days);
+  }
   const offsets = { 1: -5, 2: -3, 3: -2, 4: -1, 5: -1, 6: -1, 7: -1, 14: -1, 8: -1, 9: 0, 10: 2, 11: 3, 12: 5 };
-  return shiftDay(employee.start_date, offsets[position] ?? 0);
+  return shiftDay(employee.start_date, offsets[task.position] ?? 0);
 }
+
+const deadlinePassed = (day, today = moscowDay()) => Boolean(day && day < today);
 
 function deadlineText(day) {
   if (!day) return "";
@@ -907,6 +919,10 @@ function deadlineText(day) {
   const count = number + " " + ({ one: "день", few: "дня", many: "дней", other: "дня" })[unit];
   const note = remaining === 0 ? "сегодня" : remaining < 0 ? "просрочено на " + count : "осталось " + count;
   return "до " + businessDay(day) + " · " + note;
+}
+
+function deadlineBadge(day) {
+  return `<span class="status ${deadlinePassed(day) ? "late" : "status-waiting"}">Срок: ${deadlineText(day)}</span>`;
 }
 
 function stageTitle(employee, task) {
@@ -929,7 +945,7 @@ function nextStage(employee, tasks) {
     ?? steps.find(task => task.status === "review") ?? steps.find(task => task.status === "ready")
     ?? steps.find(task => task.status === "waiting");
   const task = pick(ordered);
-  return task && { task, title: stageTitle(employee, task), actor: stageActor(task), due: stageDue(employee, task.position) };
+  return task && { task, title: stageTitle(employee, task), actor: stageActor(task), due: stageDue(employee, task) };
 }
 
 function blockedTaskNames(employee, position, tasks) {
@@ -943,10 +959,23 @@ function blockedTaskNames(employee, position, tasks) {
 function routeSummary(tasks, employee, demo) {
   const progress = routeProgress(tasks.map(task => visibleMilitaryTask(employee, task)), demo);
   const finished = progress.count > 0 && progress.done === progress.count;
-  const outstanding = tasks.filter(task => !["done", "skipped", "waiting"].includes(visibleMilitaryTask(employee, task).status));
-  const firstDeadline = outstanding.map(task => stageDue(employee, task.position)).filter(Boolean).sort()[0];
-  const due_date = [employee.due_date, firstDeadline].filter(Boolean).sort()[0] || "";
-  return { ...progress, finished, due_date, overdue: !finished && Boolean(due_date && due_date < moscowDay()) };
+  const today = moscowDay();
+  const dueStages = tasks.map(task => visibleMilitaryTask(employee, task))
+    .filter(task => !["done", "skipped", "waiting"].includes(task.status))
+    .map(task => ({ ...task, due: stageDue(employee, task) }))
+    .filter(task => task.due)
+    .sort((a, b) => a.due.localeCompare(b.due) || a.position - b.position);
+  const overallDue = ppsRoute(employee) ? "" : employee.due_date;
+  const due_date = [overallDue, dueStages[0]?.due].filter(Boolean).sort()[0] || "";
+  const lateStages = finished || employee.archived_at ? [] : dueStages.filter(task => deadlinePassed(task.due, today));
+  return { ...progress, finished, due_date, lateStages,
+    overdue: Boolean(lateStages.length) || (!finished && !employee.archived_at && deadlinePassed(overallDue, today)) };
+}
+
+function stageDeadlines(employee, stages) {
+  return `<ul class="queue-items">${stages.map(task => `<li class="queue-item">
+<a href="${taskUrl(employee, task.position)}">${html(stageTitle(employee, task))}</a>
+<span class="status late">${deadlineText(task.due)}</span></li>`).join("")}</ul>`;
 }
 
 function calendarStats(employees, filters) {
@@ -1016,10 +1045,7 @@ async function staffRecentActivity(db, owner) {
 function staffPage(account, employees, filters, activity, justArchived) {
   const labels = account.category_labels ?? routes.labels;
   const all = employees.map(employee => {
-    const tasks = employee.task_states.split(",").map(entry => {
-      const [position, status, contractReady, cardReady, reported] = entry.split(":");
-      return { position: Number(position), status, contract_ready: Number(contractReady), card_ready: Number(cardReady), employee_reported: Number(reported) };
-    });
+    const tasks = parseTaskStates(employee.task_states);
     return { ...employee, ...routeSummary(tasks, employee, account.demo_access),
       next: nextStage(employee, tasks.map(task => visibleMilitaryTask(employee, task))), started: tasks.some(task => ["done", "review", "returned"].includes(task.status)) };
   });
@@ -1045,7 +1071,7 @@ function staffPage(account, employees, filters, activity, justArchived) {
   const active = all.filter(employee => !employee.archived_at);
   const cutoff = Date.now() - 7 * 86400000;
   const attentionGroups = {
-    overdue: ["Просрочен срок", active.filter(employee => employee.overdue)],
+    overdue: ["Просрочки", active.filter(employee => employee.overdue)],
     review: ["Документы на проверке", active.filter(employee => employee.package_status === "review")],
     passes: ["Разовые пропуска", pending],
     idle: ["Не начали больше недели", active.filter(employee => !employee.started && employee.created_at < cutoff)],
@@ -1067,7 +1093,8 @@ function staffPage(account, employees, filters, activity, justArchived) {
     const focus = filters.view === "archive" && employee.id === justArchived;
     return `<tr class="${employee.overdue ? "route-overdue" : employee.finished ? "route-completed" : ""}"${focus ? ' data-archived-row tabindex="-1"' : ""}>
 <td><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a><small>${html(employee.department)}${employee.position_title ? " · " + html(employee.position_title) : ""}</small></td>
-<td>${employee.next && !employee.finished ? html(employee.next.title) : "—"}</td>
+<td>${employee.next && !employee.finished ? html(employee.next.title) : "—"}
+${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">Просроченные этапы: ${employee.lateStages.length}</a></small>` : ""}</td>
 <td>${employee.next && !employee.finished ? html(employee.next.actor) : "—"}</td><td><strong>${employee.percent}%</strong><progress max="100" value="${employee.percent}" aria-label="Прогресс ${html(employee.full_name)}"></progress></td>
 <td>${employee.archived_at ? `<span class="status status-done">В архиве</span><small>${businessDay(moscowDay(new Date(employee.archived_at)))}</small>`
   : employee.finished ? '<span class="status status-done">Ожидает переноса в архив</span>' : `${employee.due_date ? deadlineText(employee.due_date) : "—"}${employee.overdue ? '<br><span class="status late">Просрочено</span>' : ""}`}</td>
@@ -1087,10 +1114,12 @@ ${attentionRows.length ? `<ul class="queue-items">${attentionRows.map(employee =
     const reason = Object.entries(attentionGroups).filter(([, [, rows]]) => rows.includes(employee)).map(([, [label]]) => label);
     const href = filters.attention === "passes" ? `/pass-request/${employee.id}/`
       : filters.attention === "review" ? `/workflow/${employee.id}/1/` : `/staff/route/${employee.id}/`;
-    return `<li class="queue-item"><div><a href="${href}"><strong>${html(employee.full_name)}</strong></a>
+    return `<li><div class="queue-item"><div><a href="${href}"><strong>${html(employee.full_name)}</strong></a>
 <p class="muted">${html(employee.department)}</p></div><div class="actions">
-${employee.overdue ? `<span class="status late">Срок ${businessDay(employee.due_date)}</span>` : ""}
-<span class="muted">${html(reason.join(" · "))}</span></div></li>`;
+${employee.lateStages.length ? `<span class="status late">Просроченные этапы: ${employee.lateStages.length}</span>`
+  : employee.overdue ? `<span class="status late">Срок ${businessDay(employee.due_date)}</span>` : ""}
+<span class="muted">${html(reason.join(" · "))}</span></div></div>
+${employee.lateStages.length ? stageDeadlines(employee, employee.lateStages) : ""}</li>`;
   }).join("")}</ul>` : '<p class="muted">По выбранному фильтру задач нет.</p>'}</section>
 <section id="uko-roster" class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Сотрудники</h2>
 <form class="filter-form" action="/staff/" method="get">${hidden(["stats", "period", "from", "to", "attention"])}
@@ -1728,7 +1757,7 @@ async function handle(request, env) {
     };
     const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.sex, a.military_required, a.start_date, a.position_title,
       a.must_change, a.created_at, a.due_date, a.archived_at, t.status AS package_status, d.pass_state,
-      (SELECT group_concat(position || ':' || status || ':' || coalesce(d.contract_ready,0) || ':' || coalesce(card_ready,0) || ':' || coalesce(employee_reported,0)) FROM onboarding_tasks WHERE employee_id=a.id) AS task_states,
+      ${taskStatesSql} AS task_states,
       (SELECT MAX(occurred_at) FROM workflow_events
         WHERE employee_id=a.id AND (to_status='done' OR (action='military_skipped' AND a.military_required=0))) AS completed_at
       FROM accounts a JOIN onboarding_tasks t ON t.employee_id=a.id AND t.position=1
@@ -1743,7 +1772,7 @@ async function handle(request, env) {
   }
   if (path === "/employee/progress/") return redirect("/employee/checklist/");
   const [{ results }, locations] = await Promise.all([
-    env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(account.id).all(),
+    employeeTaskQuery(env.DB, account.id).all(),
     directoryFor(env.DB, account.issued_by),
   ]);
   if (path === "/employee/welcome/") return redirect("/employee/checklist/");
@@ -1880,8 +1909,30 @@ ${location?.instructions ? `<p>${html(location.instructions)}</p>` : ""}
 ${guideSteps.has(position) || !location?.address ? `<p class="muted"><a href="${guideSteps.has(position) ? officialOnboardingGuide : officialInstructions}">Адреса и контакты на сайте университета</a></p>` : ""}</div>`;
 }
 
+const taskClockSql = `COALESCE(
+  (SELECT MAX(e.occurred_at) FROM workflow_events e
+   WHERE e.employee_id = onboarding_tasks.employee_id AND e.position = onboarding_tasks.position
+     AND (e.to_status IN ('ready', 'returned') OR e.action IN ('contract_ready', 'card_ready'))),
+  CASE WHEN onboarding_tasks.position=14 THEN
+    (SELECT MAX(e.occurred_at) FROM workflow_events e WHERE e.employee_id=onboarding_tasks.employee_id
+      AND e.position IN (1,3) AND e.to_status='done')
+  END)`;
+const taskStatesSql = `(SELECT group_concat(position || ':' || status || ':' || COALESCE(d.contract_ready,0)
+    || ':' || COALESCE(card_ready,0) || ':' || COALESCE(employee_reported,0) || ':' || COALESCE(${taskClockSql},0))
+  FROM onboarding_tasks WHERE employee_id=a.id)`;
+
+function parseTaskStates(value) {
+  return (value ?? "").split(",").filter(Boolean).map(entry => {
+    const [position, status, contractReady, cardReady, reported, startedAt] = entry.split(":");
+    return { position: Number(position), status, contract_ready: Number(contractReady),
+      contract_ready: "Трудовой договор готов",
+  card_ready: Number(cardReady), employee_reported: Number(reported), clock_started_at: Number(startedAt) };
+  });
+}
+
 async function taskFor(db, id, position) {
-  return db.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? AND position = ?").bind(id, position).first();
+  return db.prepare(`SELECT *, ${taskClockSql} AS clock_started_at FROM onboarding_tasks WHERE employee_id = ? AND position = ?`)
+    .bind(id, position).first();
 }
 
 async function employeeFor(db, user, id) {
@@ -2045,6 +2096,7 @@ function taskPage(user, employee, task, files, events, location, routeTasks, mes
   const correction = task.status === "returned" ? events.find(event => event.action === "return") : null;
   const requiredRepairs = new Map(JSON.parse(correction?.corrections ?? "[]").map(item => [item.slot, item.version]));
   const isEmployee = user.role === "employee";
+  const deadline = stageDue(employee, task);
   const canUpload = isEmployee && canEdit(task.status);
   const documents = spec.map((item, index) => {
     const slot = String(index);
@@ -2086,7 +2138,8 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
   return page(task.title, `${wizard?.header ?? `<a class="back" href="${backlink}">${user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>`}
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
-${!["done", "skipped"].includes(task.status) ? `<p class="muted">Ожидаем: ${html(stageActor(task))}${stageDue(employee, task.position) ? " · " + deadlineText(stageDue(employee, task.position)) : ""}</p>` : ""}
+${!["done", "skipped"].includes(task.status) ? `<p class="muted">Ожидаем: ${html(stageActor(task))}</p>
+${deadline && task.status !== "waiting" ? `<p>${deadlineBadge(deadline)}</p>` : ""}` : ""}
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && militaryRequired(employee) == null ? "УКО уточнит необходимость воинского учёта." :
     "Сначала завершите: " + (blockedTaskNames(employee, task.position, routeTasks).join(", ") || "предыдущий обязательный этап") + ".")}</p>` : ""}</div>
 ${isEmployee && task.position > 1 && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
@@ -2317,8 +2370,13 @@ async function taskEndpoint(request, env, account, employee, position, action) {
   }
 
   if (action === "contract-ready" && staffOnly(account) && position === 8 && task.status === "ready") {
-    await env.DB.prepare(`INSERT INTO onboarding_details(employee_id,contract_ready) VALUES (?,1)
-      ON CONFLICT(employee_id) DO UPDATE SET contract_ready=1`).bind(employee.id).run();
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO onboarding_details(employee_id,contract_ready)
+        SELECT employee_id,1 FROM onboarding_tasks WHERE employee_id=? AND position=8 AND status='ready' AND revision=?
+        ON CONFLICT(employee_id) DO UPDATE SET contract_ready=1 WHERE contract_ready=0`).bind(employee.id, task.revision),
+      env.DB.prepare(`INSERT INTO workflow_events(employee_id,position,actor_id,action,occurred_at)
+        SELECT ?,8,?,'contract_ready',? WHERE changes()=1`).bind(employee.id, account.id, Date.now()),
+    ]);
     return redirect(url);
   }
   if (action === "card-ready") {
@@ -2437,7 +2495,7 @@ const proceduresHiddenInStaffRoute = [3, 4, 5, 6, 7];
 
 async function staffRoute(env, account, employee, submittedValues, message) {
   const [{ results: storedTasks }, events, details] = await Promise.all([
-    env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(employee.id).all(),
+    employeeTaskQuery(env.DB, employee.id).all(),
     eventsFor(env.DB, employee.id, null, proceduresHiddenInStaffRoute),
     detailsFor(env.DB, employee.id),
   ]);
@@ -2456,6 +2514,8 @@ async function staffRoute(env, account, employee, submittedValues, message) {
 <p><strong class="status ${progress.finished ? "status-done" : progress.overdue ? "late" : "status-waiting"}">${employee.archived_at ? "В архиве" : progress.finished ? "Завершён · ожидает переноса в архив" : progress.overdue ? "Просрочено" : "Оформление продолжается"}</strong>${employee.start_date ? ` · Выход ${businessDay(employee.start_date)}` : ""}</p>
 ${next && !progress.finished ? `<p><strong>${html(next.title)}</strong> · ${html(next.actor)}${next.due ? " · " + deadlineText(next.due) : ""}</p>` : ""}</div></div>
 <div class="stack">
+${progress.lateStages.length ? `<section class="panel form-panel" aria-labelledby="overdue-stages">
+<h2 id="overdue-stages">Просроченные этапы</h2>${stageDeadlines(employee, progress.lateStages)}</section>` : ""}
 <section class="panel pass-panel card-pass"><div><h2>Разовый пропуск</h2>${passStatus(pass)}</div>
 ${pass !== "none" ? `<a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a>` : ""}</section>
 <section class="panel form-panel"><h2>Сведения о сотруднике</h2>
@@ -2471,9 +2531,12 @@ ${employeeDetailsFields(values, employee.department)}
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
 <ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && !proceduresHiddenInStaffRoute.includes(task.position)
-  && (militaryRequired(employee) !== 0 || task.position !== 2)).map(task => `
-<li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span>
-${employeeReportStatus(task)}</li>`).join("")}</ul></section>
+  && (militaryRequired(employee) !== 0 || task.position !== 2)).map(task => {
+    const deadline = stageDue(employee, task);
+    return `<li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span>
+${employeeReportStatus(task)}
+${!finalStatus(task.status) && task.status !== "waiting" && deadline ? deadlineBadge(deadline) : ""}</li>`;
+  }).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
 <p class="muted">При выдаче нового пароля текущий пароль и активные сеансы сотрудника будут сброшены.</p>
 ${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}</section>
@@ -3101,7 +3164,7 @@ function resumeTask(account, ordered) {
 }
 
 function employeeTaskQuery(db, id) {
-  return db.prepare("SELECT position, status FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(id);
+  return db.prepare(`SELECT *, ${taskClockSql} AS clock_started_at FROM onboarding_tasks WHERE employee_id = ? ORDER BY position`).bind(id);
 }
 
 async function employeeResume(db, account) {
@@ -3206,10 +3269,11 @@ ${next !== "/employee/checklist/" ? '<a href="/employee/checklist/" class="butto
 function taskSummary(account, task, locations, current, routeTasks) {
   const assets = JSON.parse(task.resources);
   const detail = locations[task.position];
+  const deadline = stageDue(account, task);
   return `<li class="task-row${task === current ? " task-current" : ""}" data-position="${task.position}">
 <span class="task-mark task-mark-${html(task.status)}" aria-hidden="true">${task.status === "done" ? "✓" : task.status === "returned" ? "!" : ""}</span>
 <div class="task-body"><h3><a href="${taskUrl(account, task.position)}">${html(task.title)}</a></h3>
-<p class="task-owner">${html(stageActor(task))}${stageDue(account, task.position) ? " · " + deadlineText(stageDue(account, task.position)) : ""}${detail?.address && task.status !== "skipped" ? " · " + html(detail.address) : ""}</p>
+<p class="task-owner">${html(stageActor(task))}${deadline && !finalStatus(task.status) && task.status !== "waiting" ? " · " + deadlineBadge(deadline) : ""}${detail?.address && task.status !== "skipped" ? " · " + html(detail.address) : ""}</p>
 ${task.status === "waiting" ? `<p class="muted">Откроется после: ${html(blockedTaskNames(account, task.position, routeTasks).join(", ") || "подтверждения предыдущего этапа")}.</p>` : ""}
 ${task === current ? `<p>${html(taskDescription(task))}</p>` : ""}
 ${assets.length && task === current ? `<details class="task-resources"><summary>Бланки и ссылки</summary><ul class="resource-list">${assets.map(asset => `<li><a href="${html(asset.url)}">${html(asset.label)}</a></li>`).join("")}</ul></details>` : ""}
@@ -3255,7 +3319,7 @@ ${account.start_date ? `<p>Дата выхода <strong>${businessDay(account.s
 <div class="route-overview pps-route"><section id="employee-next" class="panel form-panel next-card">${finished ? completed : current ?
   `<p class="eyebrow">${actionable ? "Следующее действие" : current.status === "review" ? "На проверке УКО" : "Ожидает предыдущих этапов"}</p>
 <h2>${html(next.title)}</h2>
-<p class="muted">${html(next.actor)}${next.due ? " · " + deadlineText(next.due) : ""}</p>
+<p class="muted">${html(next.actor)}${next.due && current.status !== "waiting" ? " · " + deadlineBadge(next.due) : ""}</p>
 ${current.position === 1 && actionable ? '<p>После отправки документы проверит УКО.</p>' : ""}
 ${actionable ? `<a class="button button-primary" href="${taskUrl(account, current.position)}">${label}</a>`
     : `<a href="${taskUrl(account, current.position)}">Посмотреть этап</a>`}` : "<h2>Маршрут пока не назначен</h2>"}</section>
@@ -3363,17 +3427,15 @@ async function analytics(request, env, account, exportMode) {
   const selectedSeries = Object.hasOwn(analyticsSeries, query.get("series")) ? query.get("series") : "";
   const selectedBin = selectedSeries ? bins.find(bin => bin.from === query.get("from")) : null;
   const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.start_date, a.due_date, a.sex, a.military_required, a.created_at, a.archived_at,
-    (SELECT group_concat(position || ':' || status) FROM onboarding_tasks WHERE employee_id=a.id) AS task_states,
+    ${taskStatesSql} AS task_states,
     (SELECT MAX(occurred_at) FROM workflow_events
       WHERE employee_id=a.id AND (to_status='done' OR (action='military_skipped' AND a.military_required=0))) AS completed_at
-    FROM accounts a WHERE a.issued_by=? AND a.role='employee' ORDER BY a.created_at DESC`).bind(account.id).all();
+    FROM accounts a LEFT JOIN onboarding_details d ON d.employee_id=a.id
+    WHERE a.issued_by=? AND a.role='employee' ORDER BY a.created_at DESC`).bind(account.id).all();
   const departments = [...new Set(results.map(row => row.department).filter(Boolean))].sort((a,b) => a.localeCompare(b, "ru"));
   const people = results.filter(row => (!selectedDepartment || row.department === selectedDepartment)
     && (!search || row.full_name.toLowerCase().includes(search.toLowerCase()))).map(row => {
-    const tasks = (row.task_states ?? "").split(",").filter(Boolean).map(entry => {
-      const [position, status] = entry.split(":");
-      return visibleMilitaryTask(row, { position: Number(position), status });
-    });
+    const tasks = parseTaskStates(row.task_states).map(task => visibleMilitaryTask(row, task));
     const progress = routeSummary(tasks, row, account.demo_access);
     const state = row.archived_at ? "archive" : progress.finished ? "finished" : progress.overdue ? "overdue"
       : tasks.some(task => ["done", "review", "returned"].includes(task.status)) ? "active" : "pending";
@@ -3389,14 +3451,15 @@ async function analytics(request, env, account, exportMode) {
   });
   const analyticsLink = (params, label, active = false) => `<a class="button button-${active ? "primary" : "outline"}"
     href="${html(withQuery("/staff/analytics/", params))}"${active ? ' aria-current="true"' : ""}>${label}</a>`;
-  const stages = new Map(routes.tasks.faculty.filter(task => task.position !== 13)
+  const stages = new Map([...routes.tasks.faculty, localRulesTask].filter(task => task.position !== 13)
     .map(task => [task.position, { title: task.title, counts: new Map(), late: 0 }]));
   for (const employee of visible) {
+    const latePositions = new Set(employee.lateStages.map(task => task.position));
     for (const task of employee.tasks) {
       const stage = stages.get(task.position);
       if (!stage) continue;
       stage.counts.set(task.status, (stage.counts.get(task.status) ?? 0) + 1);
-      if (employee.overdue && !finalStatus(task.status)) stage.late++;
+      if (latePositions.has(task.position)) stage.late++;
     }
   }
   const statusPairs = Object.entries(routes.statuses);
