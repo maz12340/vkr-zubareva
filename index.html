@@ -1130,7 +1130,6 @@ function employeeDetailsFields(values, currentDepartment = "") {
   return `${field("full_name", "Фамилия, имя и отчество", { value: values.fullName })}
 <div class="field"><label for="department">Кафедра или подразделение</label><select required name="department" id="department">${options(Object.fromEntries(available.map(name => [name, name])), "Выберите кафедру или подразделение", values.department)}</select>
 <small><a href="https://www.fa.ru/university/structure/scientific-educational-departments/">Научно-образовательные подразделения</a> · <a href="https://www.fa.ru/university/structure/">Организационная структура</a></small></div>
-<p class="muted">Используйте учебные сведения.</p>
 <div class="date-fields">${field("passport_series", "Серия паспорта", { max: 4, pattern: "[0-9]{4}", inputMode: "numeric", value: values.passportSeries })}
 ${field("passport_number", "Номер паспорта", { max: 6, pattern: "[0-9]{6}", inputMode: "numeric", value: values.passportNumber })}</div>
 ${field("email", "Электронная почта", { type: "email", value: values.email })}
@@ -2319,7 +2318,7 @@ ${employeeReportStatus(task)}</li>`).join("")}</ul></section>
 <p class="muted">При выдаче нового пароля текущий пароль и активные сеансы сотрудника будут сброшены.</p>
 ${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}</section>
 ${progress.finished || employee.archived_at ? `<section class="panel form-panel stack" aria-labelledby="archive-route-heading">
-<h2 id="archive-route-heading">Архив маршрута</h2>
+<h2 id="archive-route-heading">Архив карточки</h2>
 ${employee.archived_at ? '<p class="status status-done" role="status">Маршрут в архиве УКО</p>'
   : buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив")}
 </section>` : ""}
@@ -2696,13 +2695,35 @@ function demoRoute(db, id, category, sex) {
     .bind(id, task.position, task.title, task.description, task.code === "military" && sex === "F" ? "skipped" : task.status, JSON.stringify(task.resources)));
 }
 
+const demoEmployeeEntries = {
+  "employee-female": { profile: "facultyExtra", label: "Ольга Захарова · старт 0%" },
+  employee: { profile: "employee", label: "Андрей Волков · старт 20%" },
+};
+
 function cabinetChoice() {
-  const form=(role,label)=>'<form method="post" action="/demo/enter/"><input type="hidden" name="role" value="'+role+'"><button class="button button-primary full">'+label+'</button></form>';
-  return '<div class="page-heading"><p class="kicker">Финансовый университет</p><h1>Кабинет онбординга</h1><p class="muted">Демонстрационный вход без пароля</p></div><div class="demo-profile-grid"><section class="panel form-panel stack"><h2>НПР</h2><p>Персональный чек-лист, документы и статусы оформления.</p>'+form("employee","Войти в кабинет НПР")+'</section><section class="panel form-panel stack"><h2>УКО</h2><p>Карточки сотрудников, согласование, сроки и архив.</p>'+form("hr","Войти в кабинет УКО")+'</section><section class="panel form-panel stack"><h2>Инструктажники</h2><p>Выберите ответственное подразделение.</p><form method="post" action="/demo/enter/" class="stack"><select name="role" required>'+options(Object.fromEntries(Object.entries(staffDuties).filter(([k])=>!demoRecordedDuties.has(k)).map(([k,v])=>[k,v[0]])),"Выберите подразделение","")+'</select><button class="button button-primary full">Войти в кабинет</button></form></section></div>';
+  const employeeOptions = Object.fromEntries(Object.entries(demoEmployeeEntries).map(([role, entry]) => [role, entry.label]));
+  const dutyOptions = Object.fromEntries(Object.entries(staffDuties)
+    .filter(([role]) => !demoRecordedDuties.has(role)).map(([role, [label]]) => [role, label]));
+  return `<div class="page-heading"><p class="kicker">Финансовый университет</p><h1>Кабинет онбординга</h1>
+<p class="muted">Демонстрационный вход без пароля</p></div>
+<div class="demo-profile-grid">
+<section class="panel form-panel stack"><h2>НПР</h2><p>Персональный чек-лист, документы и статусы оформления.</p>
+<form method="post" action="/demo/enter/" class="stack">
+<div class="field"><label for="demo-employee">Учебный профиль сотрудника</label>
+<select id="demo-employee" name="role" required>${options(employeeOptions, "Выберите сотрудника", "")}</select></div>
+<button class="button button-primary full">Войти в кабинет НПР</button></form></section>
+<section class="panel form-panel stack"><h2>УКО</h2><p>Карточки сотрудников, согласование, сроки и архив.</p>
+<form method="post" action="/demo/enter/"><input type="hidden" name="role" value="hr">
+<button class="button button-primary full">Войти в кабинет УКО</button></form></section>
+<section class="panel form-panel stack"><h2>Инструктажники</h2><p>Выберите ответственное подразделение.</p>
+<form method="post" action="/demo/enter/" class="stack"><select name="role" aria-label="Ответственное подразделение" required>
+${options(dutyOptions, "Выберите подразделение", "")}</select><button class="button button-primary full">Войти в кабинет</button></form></section></div>`;
 }
+
 async function selectCabinetSession(env,request,workspace,role,token){
  const db=env.DB; const profiles=await prepareDemoProfiles(env,workspace);
- let targetId=role==="hr"?workspace.owner_id:role==="employee"?profiles.find(p=>p.role==="employee").id:null;
+ const profile = Object.hasOwn(demoEmployeeEntries, role) ? demoEmployeeEntries[role].profile : null;
+ let targetId = role === "hr" ? workspace.owner_id : profiles.find(item => item.role === profile)?.id;
  if(!targetId){
   let target=await db.prepare("SELECT id FROM accounts WHERE issued_by=? AND duty=? LIMIT 1").bind(workspace.owner_id,role).first();
   if(!target){const id=crypto.randomUUID();await demoAccount(db,id,["hr",role,staffDuties[role][0],staffDuties[role][0],"",workspace.owner_id]).run();target={id};}
@@ -2893,7 +2914,15 @@ async function prepareDemoProfiles(env, workspace) {
 
 async function demoHandle(request, env, url) {
   const path = url.pathname;
-  if(path==="/demo/enter/"){if(request.method!=="POST"||request.headers.get("Origin")!==url.origin)return problem("Запрос отклонён","Откройте главную страницу.",403);const role=(await readForm(request))?.get("role");if(!["hr","employee",...Object.keys(staffDuties).filter(k=>!demoRecordedDuties.has(k))].includes(role))return redirect("/demo/");return startDemo(env,request,{entryRole:role});}
+  if (path === "/demo/enter/") {
+    if (request.method !== "POST" || request.headers.get("Origin") !== url.origin) {
+      return problem("Запрос отклонён", "Откройте главную страницу.", 403);
+    }
+    const role = (await readForm(request))?.get("role");
+    const duty = Object.hasOwn(staffDuties, role) && !demoRecordedDuties.has(role);
+    if (role !== "hr" && !Object.hasOwn(demoEmployeeEntries, role) && !duty) return redirect("/demo/");
+    return startDemo(env, request, { entryRole: role });
+  }
   if (path === "/staff/demo-routes/" && request.method === "GET") return redirect("/staff/");
   if (!["/demo/", "/demo/start/"].includes(path)) return null;
   const method = path === "/demo/start/" ? "POST" : "GET";
