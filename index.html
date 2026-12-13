@@ -2310,12 +2310,6 @@ ${employeeDetailsFields(values, employee.department)}
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span>
 ${employeeReportStatus(task)}</li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
-${buttonForm(`/staff/route/${employee.id}/sex/`, "Сохранить пол", undefined,
-  employeeSexFields(employee.sex, "edit"), true)}
-${buttonForm(`/staff/route/${employee.id}/schedule/`, "Сохранить срок", undefined,
-`<div class="date-fields">
-<div class="field"><label for="schedule-due">Срок оформления</label><input id="schedule-due" type="date" name="due_date" value="${html(employee.due_date)}"></div></div>`, true)}
-${tasks[0]?.status === "done" ? buttonForm(`/staff/route/${employee.id}/export/`, "Скачать демонстрационную выгрузку для 1С", undefined, "", true) : '<p class="muted">Выгрузка станет доступна после согласования комплекта.</p>'}
 <details><summary>Выдать новый временный пароль</summary><p class="muted">Текущий пароль и активные сеансы сотрудника будут сброшены.</p>
 ${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}</details></section>
 <section class="panel form-panel"><h2>История маршрута</h2>${eventList(events, true)}</section></div>`, { account, status: message ? 400 : 200 });
