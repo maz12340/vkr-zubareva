@@ -55,7 +55,6 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.-->
 body:has(.cabinet-switcher) { padding-bottom: 5rem; }
 .cabinet-switcher { position: fixed; inset: auto max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) auto; z-index: 20; padding: .3rem; background: #fff; border: 1px solid #c9d8cd; border-radius: .9rem; box-shadow: 0 5px 20px #15362625; }
 .cabinet-switcher-expanded, .cabinet-switcher-form { display: flex; align-items: center; gap: .2rem; }
-.cabinet-switcher [hidden] { display: none; }
 .cabinet-switcher .role-choice.switcher-close { font-size: 1.15rem; min-width: 2rem; text-align: center; }
 @media (max-width: 400px) {
   .cabinet-switcher .role-choice { padding-inline: .5rem; }
@@ -71,6 +70,8 @@ body:has(.cabinet-switcher) { padding-bottom: 5rem; }
 .cabinet-switcher summary.role-choice { display: list-item; }
 .cabinet-switcher .role-choice:hover { background: #e0eee4; }
 .cabinet-switcher .role-choice[aria-current], .cabinet-switcher .current-role { background: #235b45; color: #fff; }
+.cabinet-switcher .role-choice[hidden],
+.cabinet-switcher .cabinet-switcher-expanded[hidden] { display: none; }
 .cabinet-switcher .role-choice:focus-visible { outline: 2px solid #235b45; outline-offset: 2px; }
 .cabinet-switcher-menu { position: absolute; inset: auto 0 calc(100% + .4rem) auto; display: grid; gap: .2rem; padding: .3rem; background: white; border: 1px solid #c9d8cd; border-radius: .65rem; box-shadow: 0 5px 20px #15362625; }
 :root {
@@ -796,7 +797,7 @@ ${choice("employee", "НПР")}${choice("hr", "УКО")}
   .filter(([value]) => !demoRecordedDuties.has(value))
   .map(([value, [label]]) => choice(value, label)).join("")}</div></details>
 </form><button type="button" class="role-choice switcher-close" data-collapse-roles aria-label="Свернуть переключатель ролей" aria-controls="cabinet-switcher-expanded">×</button></div>
-<button type="button" class="role-choice" data-expand-roles aria-controls="cabinet-switcher-expanded" aria-expanded="false" hidden>Роли</button></aside>`;
+<button type="button" class="role-choice switcher-close" data-expand-roles aria-label="Открыть переключатель ролей" aria-controls="cabinet-switcher-expanded" aria-expanded="false" hidden><span aria-hidden="true">⇄</span></button></aside>`;
 }
 
 function page(title, content, { account, layout = "", status = 200, headers = {} } = {}) {
