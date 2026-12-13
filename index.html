@@ -999,7 +999,7 @@ function calendarStats(employees, filters) {
 
 const cabinetGuides = {
   hr: [
-    ["Сводка кабинета", "Здесь видны количество сотрудников, активные маршруты, архив и средний прогресс оформления.", "uko-overview"],
+    ["Сводка кабинета", "Здесь видны количество сотрудников, активные онбординги, архив и средний прогресс оформления.", "uko-overview"],
     ["Требует внимания", "Выберите причину, чтобы увидеть сотрудников: просрочки, документы на проверке, заявки на пропуск или маршруты без начала больше недели.", "uko-attention"],
     ["Последние события", "Здесь появляются действия по документам, завершённые этапы и входящие уведомления.", "uko-activity"],
     ["Список сотрудников", "Откройте карточку, чтобы увидеть этапы, документы и сроки. Новый маршрут создаётся кнопкой «Добавить нового сотрудника».", "uko-roster"],
@@ -1050,7 +1050,7 @@ function staffPage(account, employees, filters, activity, justArchived) {
       next: nextStage(employee, tasks.map(task => visibleMilitaryTask(employee, task))), started: tasks.some(task => ["done", "review", "returned"].includes(task.status)) };
   });
   const views = {
-    active: ["Активные маршруты", employee => !employee.archived_at],
+    active: ["Активные онбординги", employee => !employee.archived_at],
     overdue: ["Просроченные маршруты", employee => employee.overdue],
     archive: ["Архив завершённых", employee => Boolean(employee.archived_at)],
   };
@@ -1082,7 +1082,7 @@ function staffPage(account, employees, filters, activity, justArchived) {
   const average = all.length ? Math.round(all.reduce((sum, employee) => sum + employee.percent, 0) / all.length) + "%" : "—";
   const metrics = [
     ["Сотрудники", all.length, "Всего в кабинете"],
-    ["Активные маршруты", active.length, "Включая ожидающие архивации", "/staff/?view=active"],
+    ["Активные онбординги", active.length, "Включая ожидающие архивации", "/staff/?view=active"],
     ["В архиве", all.length - active.length, "Перенесены сотрудниками", "/staff/?view=archive"],
     ["Средний прогресс", average, "По всем маршрутам"],
   ];
@@ -1802,6 +1802,7 @@ const staffDuties = {
   civil: ["Гражданская оборона", 7],
 };
 const demoRecordedDuties = new Set(["medical", "military"]);
+const instructorDuties = new Set(["safety", "fire", "info", "civil"]);
 const ukoTaskDescriptions = {
   10: "Кадровик УКО подтверждает готовность рабочей учётной записи.",
   11: "Кадровик УКО отмечает готовность кампусной карты.",
@@ -2594,7 +2595,8 @@ ${items.length ? `<ul class="staff-tasks">${items.map(task => `<li><a href="${ta
 <span class="status ${done ? "status-done" : "status-waiting"}">${done ? "Пройдено" : "Не пройдено"}</span>
 ${buttonForm(taskUrl(task, position) + (done ? "reopen/" : "complete/"), done ? "Отметить «Не пройдено»" : "Отметить «Пройдено»",
     task.revision, '<input type="hidden" name="return_to" value="queue">', done)}</li>`).join("")}</ul>` : '<p class="muted">Список пуст.</p>'}</section>`;
-  return page("Задачи подразделения", `<div class="page-heading"><h1>${html(label)}</h1></div>
+  return page(instructorDuties.has(account.duty) ? "Кабинет инструктора" : "Задачи подразделения",
+    `<div class="page-heading">${instructorDuties.has(account.duty) ? '<p class="kicker">Кабинет инструктора</p>' : ""}<h1>${html(label)}</h1></div>
 <div class="stack"><section class="panel form-panel"><h2>Статистика подразделения</h2>
 <div class="analytics-grid"><p>Прошли за неделю <strong>${within(week)}</strong></p>
 <p>Прошли за месяц <strong>${within(month)}</strong></p><p>В очереди <strong>${waiting.length}</strong></p></div></section>
@@ -2910,9 +2912,9 @@ ${browserDemo ? `<aside aria-labelledby="public-uko-title">
 <button class="button button-outline">Войти как преподаватель</button></form>
 <form method="post" action="/demo/enter/" class="stack"><div><strong>Мария Соколова</strong><p>Кадровик УКО</p></div>
 <button class="button button-outline" name="role" value="hr">Войти в кабинет УКО</button></form>
-<form method="post" action="/demo/enter/" class="stack"><div class="field"><label for="demo-duty">Ответственный за инструктаж</label>
+<form method="post" action="/demo/enter/" class="stack"><div class="field"><label for="demo-duty">Инструкторы</label>
 <select id="demo-duty" name="role" required>${options(dutyOptions, "Выберите подразделение", "")}</select></div>
-<button class="button button-outline">Войти как ответственный</button></form>
+<button class="button button-outline">Войти как инструктор</button></form>
 </div></div></details><p><a href="./previous/#/demo/">Открыть прежнюю версию</a></p>`, { layout: "narrow", status, headers });
 }
 
@@ -3347,7 +3349,7 @@ function cabinLinks(account) {
   if (account.role === "employee") return employeeLinks;
   if (staffOnly(account)) return [["/staff/", "Сотрудники"], ["/staff/analytics/", "Аналитика"], ["/visits/", "Визиты и пропуска"], ["/department/", "Кафедры и встречи"], ...configuredLinks];
   if (account.duty === "admin") return [["/demo-admin/", "Администрирование"], ...configuredLinks];
-  return [["/duties/", "Задачи подразделения"]];
+  return [["/duties/", instructorDuties.has(account.duty) ? "Задачи инструктора" : "Задачи подразделения"]];
 }
 
 function cabinNavigation(account) {
