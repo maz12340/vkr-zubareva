@@ -2073,7 +2073,14 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       work_due_at: order?.completed_at ? order.completed_at + 2 * 86400000 : null },
     task, hideFiles ? [] : files, events, locations[position], routeTasks.map(item => visibleMilitaryTask(employee, item)), reason, status);
   };
-  if (request.method === "GET" && !action) return show();
+  if (request.method === "GET" && !action) {
+    if (account.role === "employee" && !account.wizard_position
+        && ["ready", "review", "returned", "done"].includes(task.status)) {
+      await env.DB.prepare("UPDATE accounts SET wizard_position = ? WHERE id = ? AND wizard_position IS NULL")
+        .bind(task.position, account.id).run();
+    }
+    return show();
+  }
   if (request.method !== "POST" || !action) return problem("Действие недоступно", "Вернитесь в карточку этапа.", 405, account);
 
   const employeeRole = account.role === "employee";
@@ -2931,12 +2938,13 @@ function checklistPage(account, tasks, locations) {
   const finished = count > 0 && done === count;
   const saved = ordered.find(task => task.position === account.wizard_position);
   const resume = resumeTask(account, ordered);
+  const started = percent > 0 || Boolean(saved || review) || ordered.some(task => task.status === "returned");
   const stepButton = resume && !finished ? `<div class="overview-wizard"><a class="button button-primary" href="/employee/steps/">
-${saved ? "Продолжить пошагово" : "Начать пошагово"}</a>
+${started ? "Продолжить" : "Начать оформление"}</a>
 ${saved && resume === saved ? `<span>Последний открытый этап: ${html(saved.title)}</span>` : ""}</div>` : "";
   const deadline = account.due_date ? `Срок оформления — ${businessDay(account.due_date)}${!finished && account.due_date < moscowDay() ? " · Просрочено" : ""}` : "";
   const next = current ? `<p class="eyebrow">${current.status === "returned" ? "Требуется исправление" : "Следующий шаг"}</p><h2>${html(current.title)}</h2>
-<p class="muted">${done === 0 && current.position === 1 && current.status === "ready" ? "Оформление ещё не началось. Открой первый этап, скачай бланки и загрузи комплект." : html(current.description)}</p>
+<p class="muted">${!started && current.position === 1 && current.status === "ready" ? "Оформление ещё не началось. Открой первый этап, скачай бланки и загрузи комплект." : html(current.description)}</p>
 <a class="button button-outline" href="${taskUrl(account, current.position)}">${current.status === "returned" ? "Исправить документы" : current.position === 1 ? "Открыть документы" : "Перейти к этапу"}</a>`
     : review ? `<h2>Документы на проверке</h2><p class="muted">УКО проверяет комплект. Здесь появится решение или комментарий о том, что исправить.</p>
 <a class="button button-outline" href="${taskUrl(account, review.position)}">Посмотреть отправленный комплект</a>`
