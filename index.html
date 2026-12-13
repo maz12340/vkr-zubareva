@@ -2142,7 +2142,7 @@ ${employeeDetailsFields(values, employee.department)}
 <section class="panel form-panel"><h2>Этапы оформления</h2>
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
-<ul class="staff-tasks">${tasks.filter(task => employee.sex !== "F" || task.position !== 2).map(task => `
+<ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && (employee.sex !== "F" || task.position !== 2)).map(task => `
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
 ${buttonForm(`/staff/route/${employee.id}/sex/`, "Сохранить пол", undefined,
@@ -3425,6 +3425,20 @@ function openBrowserDatabase(SQL, snapshot) {
       employee_id TEXT PRIMARY KEY REFERENCES accounts(id), visit_date TEXT, location TEXT, profile TEXT,
       collection_at INTEGER, order_ref TEXT, pickup TEXT, updated_at INTEGER NOT NULL
     )`);
+    const wasFacultyFlow = database.exec("SELECT 1 FROM sqlite_master WHERE name='browser_faculty_flow'");
+    const rollbackApplied = database.exec("SELECT 1 FROM sqlite_master WHERE name='browser_faculty_flow_reverted'");
+    if (wasFacultyFlow.length && !rollbackApplied.length) {
+      // Retain the meeting records and audit history while restoring the previous route.
+      database.run(`BEGIN;
+        UPDATE onboarding_tasks SET status='skipped', revision=revision+1 WHERE position=13 AND status<>'skipped';
+        UPDATE onboarding_tasks SET status='ready', revision=revision+1
+          WHERE position IN (8,9) AND status='waiting' AND EXISTS (
+            SELECT 1 FROM onboarding_tasks document
+            WHERE document.employee_id=onboarding_tasks.employee_id AND document.position=1 AND document.status='done');
+        CREATE TABLE browser_faculty_flow_reverted (applied INTEGER);
+        COMMIT;`);
+      database.needsSave = true;
+    }
     const cleanupApplied = database.exec("SELECT 1 FROM sqlite_master WHERE name = 'browser_removed_fixture_pdfs'");
     if (!cleanupApplied.length) {
       database.run(`BEGIN;
