@@ -1458,6 +1458,57 @@ async function detailsFor(db, id) {
   return await db.prepare("SELECT * FROM onboarding_details WHERE employee_id=?").bind(id).first() ?? {};
 }
 
+const moscowPassLocations = {
+  "Корпуса и подразделения": [
+    "Ленинградский проспект, 49/2",
+    "Ленинградский проспект, 51, корп. 1",
+    "Ленинградский проспект, 51, стр. 4",
+    "Ленинградский проспект, 53",
+    "Ленинградский проспект, 55",
+    "4-й Вешняковский проезд, 4",
+    "Малый Златоустинский переулок, 7, стр. 1",
+    "Настасьинский переулок, 3, стр. 1",
+    "проспект Мира, 101, стр. 1",
+    "проспект Мира, 101, стр. 2",
+    "Кронштадтский бульвар, 37Б",
+    "ул. Верхняя Масловка, 15",
+    "ул. Верхняя Масловка, 15, стр. 1",
+    "ул. Касаткина, 15, стр. 1",
+    "ул. Касаткина, 17, стр. 1",
+    "ул. Кибальчича, 1, стр. 1",
+    "ул. Кибальчича, 1, стр. 2",
+    "ул. Кусковская, 45",
+    "ул. Михалковская, 36, стр. 1",
+    "ул. Олеко Дундича, 23",
+    "ул. Щербаковская, 38",
+  ],
+  "Спортивные объекты": ["ул. Большая Филёвская, 20"],
+  "Общежития": [
+    "Ленинградский проспект, 51, корп. 2",
+    "Ленинградский проспект, 51, корп. 3",
+    "Коломенский проезд, 17",
+    "ул. Балтийская, 10, корп. 2",
+    "ул. Балтийская, 10, корп. 3",
+    "ул. Бориса Галушкина, 11",
+    "ул. Бутырская, 79",
+    "ул. Керченская, 1А, корп. 2",
+    "ул. Керченская, 1А, корп. 3",
+    "ул. Новопесчаная, 15А",
+  ],
+};
+const moscowPassAddressSet = new Set(Object.values(moscowPassLocations).flat());
+
+function passLocationField(current = "") {
+  const option = address => `<option value="${html(address)}"${address === current ? " selected" : ""}>${html(address)}</option>`;
+  return `<div class="field"><label for="location">Корпус или адрес в Москве</label>
+<select id="location" name="location" required>
+<option value="">Выберите адрес</option>
+${Object.entries(moscowPassLocations).map(([group, addresses]) =>
+    `<optgroup label="${html(group)}">${addresses.map(option).join("")}</optgroup>`).join("")}
+${current && !moscowPassAddressSet.has(current) ? `<optgroup label="Адрес из заявки">${option(current)}</optgroup>` : ""}
+</select></div>`;
+}
+
 const passStages = [
   ["requested", "Заявка отправлена"],
   ["collected", "УКО забрало данные"],
@@ -1514,8 +1565,11 @@ async function extraCabinet(request, env, url) {
     const visitDate = formValue(form, "visit_date");
     const location = formValue(form, "location");
     const pickup = formValue(form, "pickup");
-    if (["requested", "issued"].includes(next) && (!validDay(visitDate) || visitDate < moscowDay() || !location || location.length > 150)) {
-      return problem("Проверьте данные визита", "Укажите дату визита и корпус или адрес.", 400, account);
+    if (["requested", "issued"].includes(next)) {
+      const knownAddress = moscowPassAddressSet.has(location) || (next === "issued" && location && location === order?.location);
+      if (!validDay(visitDate) || visitDate < moscowDay() || !knownAddress) {
+        return problem("Проверьте данные визита", "Укажите дату визита и выберите адрес из списка.", 400, account);
+      }
     }
     if (next === "ready" && (!pickup || pickup.length > 150)) {
       return problem("Укажите место получения", "Напишите, где сотрудник сможет получить разовый пропуск.", 400, account);
@@ -1555,7 +1609,9 @@ async function extraCabinet(request, env, url) {
   const step = passStages.findIndex(([code]) => code === state);
   const visitFields = ["requested", "issued"].includes(next) ? `<div class="date-fields">
 <div class="field"><label for="visit_date">Дата визита</label><input id="visit_date" name="visit_date" type="date" min="${moscowDay()}" value="${html(order?.visit_date ?? "")}" required></div>
-${field("location", "Корпус или адрес", { value: order?.location ?? "" })}</div>` : "";
+${passLocationField(order?.location)}</div>
+<small><a href="https://www.fa.ru/upload/iblock/4a8/n6e9jy6fhlkdk4h13a1l5eiydw9zk4as.pdf">Адреса в лицензии</a> ·
+<a href="https://www.fa.ru/university/dormitories/">Адреса общежитий</a></small>` : "";
   const form = next ? buttonForm(path, labels[next], undefined, `<input type="hidden" name="state" value="${next}">
 ${visitFields}${next === "ready" ? field("pickup", "Где получить пропуск", { value: order?.location ?? "" }) : ""}`) : "";
   const visit = [
