@@ -757,6 +757,7 @@ const migrations = ["CREATE TABLE IF NOT EXISTS accounts (\n    id TEXT PRIMARY 
 migrations.push("ALTER TABLE accounts ADD COLUMN psych_required INTEGER NOT NULL DEFAULT 0 CHECK (psych_required IN (0, 1))");
 migrations.push("ALTER TABLE accounts ADD COLUMN archived_at INTEGER");
 migrations.push("ALTER TABLE onboarding_tasks ADD COLUMN employee_reported INTEGER CHECK (employee_reported IN (0, 1))");
+migrations.push("ALTER TABLE onboarding_tasks ADD COLUMN card_ready INTEGER NOT NULL DEFAULT 0 CHECK (card_ready IN (0, 1))");
 
 function createWorker(Response) {
 /* The deployment build substitutes the route data and the two static assets. */
@@ -1637,7 +1638,7 @@ const ukoTaskDescriptions = {
   12: "Кадровик УКО отмечает оформление получения заработной платы.",
 };
 const employeeReports = {
-  11: { yes: "Карта получена", no: "Карта не получена", button: "Отметить получение карты",
+  11: { yes: "Карта получена", no: "Карта не получена", button: "Карту получил",
     instruction: "Когда получите кампусную карту, отметьте получение в этом этапе." },
   12: { yes: "Заявление подано", no: "Заявление не подано", button: "Отметить подачу заявления",
     instruction: "После подачи заявления на оформление получения заработной платы отметьте это в данном этапе." },
@@ -1768,7 +1769,7 @@ async function eventsFor(db, employeeId, position) {
 }
 
 const actions = {
-  employee_report: "Обновлён статус от НПР",
+  employee_report: "Обновлён статус от НПР", card_ready: "Карта готова к выдаче",
   submit: "Отправлено на проверку", return: "Возвращено", approve: "Согласовано",
   ready: "Этап открыт", reopen: "Отмечено как непройденное", waiting: "Этап ждёт выполнения обязательной процедуры", military_required: "Воинский учёт требуется", military_skipped: "Воинский учёт не требуется", done: "Выполнено", export: "Сформирована выгрузка для 1С",
 };
@@ -1813,10 +1814,18 @@ function waitingReason(position) {
 }
 
 
+function campusCardReady(task) {
+  return Boolean(task && (task.card_ready || task.employee_reported === 1 || task.status === "done"));
+}
+
 function employeeReportStatus(task) {
   const report = employeeReports[task.position];
   if (!report) return "";
   const { employee_reported: recorded, status } = task;
+  if (task.position === 11 && status !== "done" && recorded !== 1) {
+    return campusCardReady(task) ? '<span class="status status-done">Готова — заберите</span>'
+      : '<span class="status status-waiting">Не готова</span>';
+  }
   const label = recorded === 1 ? report.yes : status === "done" && recorded == null ? "Отметки НПР нет" : report.no;
   return `<span class="status status-${recorded === 1 ? "done" : "waiting"}">${label}</span>`;
 }
@@ -1845,7 +1854,7 @@ ${canAcknowledge ? buttonForm(url + "complete/", "Ознакомился с пр
   }
   if (task.position === 10) {
     const completed = task.status === "done";
-    const cardReady = employee.card_status === "done";
+    const cardReady = employee.card_ready;
     return section(`<h2>Рабочая учётная запись</h2>
 <p class="status ${completed ? "status-done" : task.status === "ready" ? "status-review status-loading" : "status-waiting"}">${completed ? "Оформлено" : task.status === "ready" ? "В оформлении" : "Ожидает ознакомления с приказом"}</p>
 ${employeeRole ? `<p>Срок оформления — до двух дней после ознакомления с приказом.${!completed && employee.work_due_at ? ` До ${html(promptDate(employee.work_due_at))} по московскому времени.` : ""}</p>` : ""}
@@ -1856,14 +1865,21 @@ ${employeeRole ? `<h3>Кампусная карта</h3><p class="status ${emplo
   const report = employeeReports[task.position];
   if (report) {
     const recorded = task.employee_reported === 1;
-    const update = employeeRole && task.status === "ready" ? buttonForm(url + "employee-report/",
+    const isCard = task.position === 11;
+    const mayReport = task.status === "ready" && (!isCard || campusCardReady(task));
+    const update = employeeRole && mayReport ? buttonForm(url + "employee-report/",
       recorded ? "Отменить отметку" : report.button, task.revision,
       `<input type="hidden" name="reported" value="${recorded ? "0" : "1"}">`, recorded) : "";
-    const confirm = staffOnly(user) && task.status === "ready"
+    const staffCanAct = staffOnly(user) && task.status === "ready";
+    const markReady = staffCanAct && !mayReport
+      ? buttonForm(url + "card-ready/", "Карта готова", task.revision) : "";
+    const confirm = staffCanAct && mayReport
       ? recorded ? buttonForm(url + "complete/", "Подтвердить выполнение", task.revision)
         : '<button type="button" class="button button-outline" disabled>Подтвердить выполнение</button>'
       : "";
-    return section(`<h2>Статус от НПР</h2><p>${employeeReportStatus(task)}</p>${update}${confirm}`);
+    const awaitingPickup = staffCanAct && isCard && mayReport && !recorded
+      ? '<p class="muted">Ожидает отметки НПР о получении.</p>' : "";
+    return section(`<h2>${isCard ? "Выдача карты" : "Статус от НПР"}</h2><p>${employeeReportStatus(task)}</p>${awaitingPickup}${update}${markReady}${confirm}`);
   }
   return "";
 }
@@ -2097,7 +2113,7 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       position === 10 ? env.DB.prepare(`SELECT MAX(occurred_at) AS completed_at FROM workflow_events
         WHERE employee_id=? AND position=9 AND to_status='done'`).bind(employee.id).first() : null,
     ]);
-    return taskPage(account, { ...employee, details, card_status: card?.status, card_received: card?.employee_reported === 1,
+    return taskPage(account, { ...employee, details, card_ready: campusCardReady(card), card_received: card?.employee_reported === 1,
       work_due_at: order?.completed_at ? order.completed_at + 2 * 86400000 : null },
     task, hideFiles ? [] : files, events, locations[position], routeTasks.map(item => visibleMilitaryTask(employee, item)), reason, status);
   };
@@ -2133,10 +2149,26 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       ON CONFLICT(employee_id) DO UPDATE SET contract_ready=1`).bind(employee.id).run();
     return redirect(url);
   }
+  if (action === "card-ready") {
+    if (!staffOnly(account) || position !== 11 || task.status !== "ready") {
+      return problem("Действие недоступно", "Готовность карты отмечает УКО на открытом этапе.", 403, account);
+    }
+    if (campusCardReady(task)) return redirect(url);
+    const [result] = await env.DB.batch([
+      env.DB.prepare(`UPDATE onboarding_tasks SET card_ready=1, revision=revision+1
+        WHERE employee_id=? AND position=11 AND revision=? AND status='ready' AND card_ready=0`)
+        .bind(employee.id, task.revision),
+      env.DB.prepare(`INSERT INTO workflow_events(employee_id, position, actor_id, action, occurred_at)
+        SELECT ?, 11, ?, 'card_ready', ? WHERE changes()=1`)
+        .bind(employee.id, account.id, Date.now()),
+    ]);
+    return result.meta.changes ? redirect(url) : show("Данные обновились. Проверьте карточку и повторите действие.", 409);
+  }
   if (action === "employee-report") {
     const report = employeeReports[position];
     const value = form.get("reported");
-    if (!employeeRole || !report || task.status !== "ready" || !["0", "1"].includes(value)) {
+    if (!employeeRole || !report || task.status !== "ready" || !["0", "1"].includes(value)
+        || (position === 11 && !campusCardReady(task))) {
       return problem("Действие недоступно", "Статус доступно отметить сотруднику на открытом этапе.", 403, account);
     }
     const recorded = Number(value);
@@ -2454,7 +2486,7 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
   const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule|sex|details)\/)?$/.exec(path);
-  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|navigate|contract-ready|reopen|employee-report)\/)?$/.exec(path);
+  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|navigate|contract-ready|reopen|employee-report|card-ready)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
   const basic = [...setup, "/demo-admin/", "/duties/", "/employee/history/", "/employee/steps/"].includes(path);
