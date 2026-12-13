@@ -1344,8 +1344,7 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
   return page(task.title, `${wizard?.header ?? `<a class="back" href="${backlink}">${user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>`}
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
-${!["done", "skipped"].includes(task.status) ? `${isEmployee && stageActor(task) === "Сотрудник" ? "" : `<p class="muted">Ожидаем: ${html(stageActor(task))}</p>`}
-${deadline && task.status !== "waiting" ? `<p>${deadlineBadge(deadline)}</p>` : ""}` : ""}
+${!finalStatus(task.status) && task.status !== "waiting" && deadline ? `<p>${deadlineBadge(deadline)}</p>` : ""}
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && militaryRequired(employee) == null ? "УКО уточнит необходимость воинского учёта." :
     "Сначала завершите: " + (blockedTaskNames(employee, task.position, routeTasks).join(", ") || "предыдущий обязательный этап") + ".")}</p>` : ""}</div>
 ${isEmployee && task.position > 1 && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
