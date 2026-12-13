@@ -52,6 +52,26 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.-->
 <title>Онбординг сотрудника · HTML-демо</title>
 <link rel="icon" href="data:,">
 <style>
+.analytics-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; align-items: end; }
+.analytics-filters .actions { justify-content: flex-start; }
+.analytics-charts { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 1rem; }
+.analytics-charts h2 { margin: 0; }
+.analytics-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; font-size: .85rem; }
+.analytics-legend span::before { content: ""; display: inline-block; width: .75rem; height: .75rem; border-radius: .2rem; margin-right: .4rem; background: var(--chart-color); }
+.analytics-created { --chart-color: #709b87; }
+.analytics-completed { --chart-color: #235b45; }
+.analytics-trend { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); align-items: end; list-style: none; gap: .2rem; padding: 0; margin: .25rem 0 0; }
+.analytics-trend li { text-align: center; min-width: 0; }
+.analytics-day { display: block; margin-top: .35rem; font-size: .72rem; color: var(--muted); }
+.analytics-bars { display: flex; gap: .25rem; align-items: end; height: 8rem; justify-content: center; border-bottom: 1px solid var(--line); }
+.analytics-bar { width: min(38%, 1.4rem); height: var(--bar-height); position: relative; background: var(--chart-color); border-radius: .3rem .3rem 0 0; }
+.analytics-bar span { position: absolute; bottom: calc(100% + .12rem); left: 50%; transform: translateX(-50%); font-size: .72rem; font-weight: 700; }
+.analytics-status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.analytics-status-list a { display: flex; justify-content: space-between; gap: .5rem; }
+.analytics-status-list progress { display: block; width: 100%; margin-top: .15rem; }
+.analytics-charts .panel-heading { align-items: start; gap: .6rem; }
+@media (max-width: 900px) { .analytics-charts { grid-template-columns: 1fr; } }
+
 [data-archived-row]:focus { outline: 2px solid #235b45; outline-offset: -2px; }
 
 body:has(.cabinet-switcher) { padding-bottom: 5rem; }
@@ -760,6 +780,9 @@ migrations.push("ALTER TABLE accounts ADD COLUMN psych_required INTEGER NOT NULL
 migrations.push("ALTER TABLE accounts ADD COLUMN archived_at INTEGER");
 migrations.push("ALTER TABLE onboarding_tasks ADD COLUMN employee_reported INTEGER CHECK (employee_reported IN (0, 1))");
 migrations.push("ALTER TABLE onboarding_tasks ADD COLUMN card_ready INTEGER NOT NULL DEFAULT 0 CHECK (card_ready IN (0, 1))");
+migrations.push(`UPDATE workflow_events SET note='Отметка при заполнении примера'
+  WHERE note='Демонстрационная отметка'
+  AND employee_id IN (SELECT id FROM accounts WHERE username='demo-' || id)`);
 
 function createWorker(Response) {
 /* The deployment build substitutes the route data and the two static assets. */
@@ -1782,7 +1805,6 @@ const actions = {
 };
 
 function eventList(events, includeTask = false) {
-  if (!events.length) return '<p class="muted">Действий пока нет.</p>';
   return `<ul class="events">${events.map(event => `<li><strong>${html(actions[event.action])}${includeTask ? ` · ${html(event.title)}` : ""}</strong>
 <small>${html(promptDate(event.occurred_at))} · ${html(event.full_name || "УКО")}</small>
 ${event.from_status && event.to_status ? `<small>Статус изменён с «${html(statuses[event.from_status])}» на «${html(statuses[event.to_status])}»</small>` : ""}
@@ -1954,8 +1976,7 @@ ${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Э
 ${task.position > 1 ? taskLinks(task) : ""}
 ${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть направление</a></p>' : ""}</section>` : ""}
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${documents}${submit}</section>` : ""}
-${review}${confirm}${specialTaskControls(user,employee,task,routeTasks)}${payrollRouteCompletion(user, employee, task, routeTasks)}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
-  : `<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section>`}</div>${wizard?.footer ?? ""}`,
+${review}${confirm}${specialTaskControls(user,employee,task,routeTasks)}${payrollRouteCompletion(user, employee, task, routeTasks)}</div>${wizard?.footer ?? ""}`,
   { account: user, status, layout: wizard ? "wizard-layout" : "" });
 }
 
@@ -2322,7 +2343,7 @@ ${progress.finished || employee.archived_at ? `<section class="panel form-panel 
 ${employee.archived_at ? '<p class="status status-done" role="status">Маршрут в архиве УКО</p>'
   : buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив")}
 </section>` : ""}
-<section class="panel form-panel"><h2>История маршрута</h2>${eventList(events, true)}</section></div>`, { account, status: message ? 400 : 200 });
+${events.length ? `<section class="panel form-panel"><h2>История маршрута</h2>${eventList(events, true)}</section>` : ""}</div>`, { account, status: message ? 400 : 200 });
 }
 
 async function staffExport(env, account, employee) {
@@ -2337,7 +2358,7 @@ async function staffExport(env, account, employee) {
   };
   const rows = [
     ["Сотрудник", "Подразделение", "Категория", "Логин", "Статус комплекта", "Тип выгрузки"],
-    [employee.full_name, employee.department, routes.labels[employee.route_type], employee.username, "Согласовано", "Демонстрационная"],
+    [employee.full_name, employee.department, routes.labels[employee.route_type], employee.username, "Согласовано", "Для проверки"],
   ].map(row => row.map(csvCell).join(";")).join("\r\n");
   return new Response("\uFEFF" + rows + "\r\n", { headers: {
     ...sharedHeaders, "Content-Type": "text/csv; charset=utf-8",
@@ -2705,7 +2726,7 @@ function cabinetChoice() {
   const dutyOptions = Object.fromEntries(Object.entries(staffDuties)
     .filter(([role]) => !demoRecordedDuties.has(role)).map(([role, [label]]) => [role, label]));
   return `<div class="page-heading"><p class="kicker">Финансовый университет</p><h1>Кабинет онбординга</h1>
-<p class="muted">Демонстрационный вход без пароля</p></div>
+<p class="muted">Выберите кабинет для входа</p></div>
 <div class="demo-profile-grid">
 <section class="panel form-panel stack"><h2>НПР</h2><p>Персональный чек-лист, документы и статусы оформления.</p>
 <form method="post" action="/demo/enter/" class="stack">
@@ -2838,7 +2859,7 @@ async function seedBelovaCompletion(db, workspace) {
   const now = Date.now();
   const changes = remaining.flatMap(task => [
     db.prepare(`INSERT INTO workflow_events(employee_id, position, actor_id, action, note, occurred_at, from_status, to_status)
-      VALUES (?, ?, ?, 'done', 'Демонстрационная отметка', ?, ?, 'done')`)
+      VALUES (?, ?, ?, 'done', 'Отметка при заполнении примера', ?, ?, 'done')`)
       .bind(id, task.position, workspace.owner_id, now, task.status),
     db.prepare(`UPDATE onboarding_tasks SET status='done', revision=revision+1,
       employee_reported=CASE WHEN position IN (11,12) THEN 1 ELSE employee_reported END,
@@ -2902,7 +2923,7 @@ async function prepareDemoProfiles(env, workspace) {
         for (const step of preset) {
           const [actor, position] = Number.isInteger(step) ? [hr, step] : [demoRecordedDuties.has(step) ? hr : actors.get(step), staffDuties[step][1]];
           const task = await taskFor(db, id, position);
-          if (actor && task.status === "ready") await changeTask(db, actor, employee, task, "done", "done", "Демонстрационная отметка");
+          if (actor && task.status === "ready") await changeTask(db, actor, employee, task, "done", "done", "Отметка при заполнении примера");
         }
       }
     }
@@ -3205,41 +3226,124 @@ function reportCsv(name, rows) {
   return new Response("\uFEFF" + csv + "\r\n", { headers: { ...sharedHeaders, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"` } });
 }
 
+const analyticsStates = {
+  all: "Все маршруты", archive: "В архиве", finished: "Ожидают архивации",
+  active: "В процессе", pending: "Не начаты", overdue: "Просрочены",
+};
+
+function analyticsTrend(people, period, nav) {
+  const dayMs = 86400000;
+  const today = Date.parse(moscowDay() + "T00:00:00+03:00");
+  const until = today + dayMs;
+  const width = period === 7 ? 1 : period === 30 ? 5 : 15;
+  const bins = Array.from({ length: Math.ceil(period / width) }, (_, index) => {
+    const start = until - (period - index * width) * dayMs;
+    const end = Math.min(until, start + width * dayMs);
+    const inside = time => time >= start && time < end;
+    return { day: moscowDay(new Date(start)).slice(5).split("-").reverse().join("."),
+      created: people.filter(employee => inside(employee.created_at)).length,
+      completed: people.filter(employee => employee.finished && inside(employee.completed_at)).length };
+  });
+  const peak = Math.max(1, ...bins.flatMap(bin => [bin.created, bin.completed]));
+  const bar = (count, kind, label) => `<div class="analytics-bar analytics-${kind}" style="--bar-height:${count / peak * 80}%">
+<span aria-label="${label}: ${count}">${count}</span></div>`;
+  return `<section class="panel form-panel stack"><div class="panel-heading"><h2>Динамика оформления</h2>${nav}</div>
+<p class="analytics-legend"><span class="analytics-created">Создано</span><span class="analytics-completed">Завершено</span></p>
+<ol class="analytics-trend" style="--columns:${bins.length}" aria-label="Созданные и завершённые маршруты по периодам">
+${bins.map(bin => `<li><div class="analytics-bars">${bar(bin.created, "created", "Создано")}${bar(bin.completed, "completed", "Завершено")}</div>
+<span class="analytics-day">${bin.day}</span></li>`).join("")}</ol>
+<p class="muted">${width === 1 ? "Столбцы показывают результат за день." : `Под столбцами указана дата начала каждого интервала в ${width} дней.`}</p></section>`;
+}
+
 async function analytics(request, env, account, exportMode) {
-  const [roster, statusesByStage] = await Promise.all([
-    env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.due_date,
-      COUNT(t.position) AS total, SUM(CASE WHEN t.status IN ('done','skipped') THEN 1 ELSE 0 END) AS closed,
-      SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END) AS done,
-      SUM(CASE WHEN t.status <> 'skipped' THEN 1 ELSE 0 END) AS applicable
-      FROM accounts a JOIN onboarding_tasks t ON t.employee_id=a.id
-      WHERE a.issued_by=? AND a.role='employee' GROUP BY a.id ORDER BY a.created_at DESC`).bind(account.id).all(),
-    env.DB.prepare(`SELECT t.position, t.status, COUNT(*) AS quantity,
-      SUM(CASE WHEN a.due_date <> '' AND a.due_date < ? AND t.status NOT IN ('done','skipped') THEN 1 ELSE 0 END) AS overdue
-      FROM onboarding_tasks t JOIN accounts a ON a.id=t.employee_id
-      WHERE a.issued_by=? AND a.role='employee' GROUP BY t.position,t.status`).bind(moscowDay(), account.id).all(),
-  ]);
-  const isComplete = row => row.closed === row.total;
-  const isOverdue = row => !isComplete(row) && row.due_date && row.due_date < moscowDay();
-  const people = roster.results;
-  const done = people.filter(isComplete).length;
-  const overdue = people.filter(isOverdue);
-  const completedTasks = people.reduce((sum, row) => sum + row.done, 0);
-  const applicable = people.reduce((sum, row) => sum + row.applicable, 0);
-  const stageRows = routes.tasks.faculty.map(task => ({
-    ...task, late: statusesByStage.results.filter(row => row.position === task.position).reduce((sum, row) => sum + row.overdue, 0), counts: Object.fromEntries(statusesByStage.results.filter(row => row.position === task.position).map(row => [row.status, row.quantity])),
-  }));
+  const query = new URL(request.url).searchParams;
+  const search = (query.get("q") ?? "").trim().slice(0, 120);
+  const selectedDepartment = (query.get("department") ?? "").slice(0, 160);
+  const period = [7, 30, 90].includes(Number(query.get("period"))) ? Number(query.get("period")) : 30;
+  const selectedState = Object.hasOwn(analyticsStates, query.get("state")) ? query.get("state") : "all";
+  const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.due_date, a.sex, a.created_at, a.archived_at,
+    (SELECT group_concat(position || ':' || status) FROM onboarding_tasks WHERE employee_id=a.id) AS task_states,
+    (SELECT MAX(occurred_at) FROM workflow_events
+      WHERE employee_id=a.id AND (to_status='done' OR (action='military_skipped' AND a.sex='F'))) AS completed_at
+    FROM accounts a WHERE a.issued_by=? AND a.role='employee' ORDER BY a.created_at DESC`).bind(account.id).all();
+  const departments = [...new Set(results.map(row => row.department).filter(Boolean))].sort((a,b) => a.localeCompare(b, "ru"));
+  const people = results.filter(row => (!selectedDepartment || row.department === selectedDepartment)
+    && (!search || row.full_name.toLowerCase().includes(search.toLowerCase()))).map(row => {
+    const tasks = (row.task_states ?? "").split(",").filter(Boolean).map(entry => {
+      const [position, status] = entry.split(":");
+      return visibleMilitaryTask(row, { position: Number(position), status });
+    });
+    const progress = routeSummary(tasks, row, account.demo_access);
+    const state = row.archived_at ? "archive" : progress.finished ? "finished" : progress.overdue ? "overdue"
+      : tasks.some(task => ["done", "review", "returned"].includes(task.status)) ? "active" : "pending";
+    return { ...row, ...progress, tasks, state };
+  });
+  const counts = Object.fromEntries(Object.keys(analyticsStates).map(key =>
+    [key, key === "all" ? people.length : people.filter(row => row.state === key).length]));
+  const visible = selectedState === "all" ? people : people.filter(row => row.state === selectedState);
+  const withQuery = (path, params = {}) => path + "?" + new URLSearchParams({
+    q: search, department: selectedDepartment, period, state: selectedState, ...params,
+  });
+  const analyticsLink = (params, label, active = false) => `<a class="button button-${active ? "primary" : "outline"}"
+    href="${html(withQuery("/staff/analytics/", params))}"${active ? ' aria-current="true"' : ""}>${label}</a>`;
+  const stages = new Map(routes.tasks.faculty.filter(task => task.position !== 13)
+    .map(task => [task.position, { title: task.title, counts: new Map(), late: 0 }]));
+  for (const employee of visible) {
+    for (const task of employee.tasks) {
+      const stage = stages.get(task.position);
+      if (!stage) continue;
+      stage.counts.set(task.status, (stage.counts.get(task.status) ?? 0) + 1);
+      if (employee.overdue && !finalStatus(task.status)) stage.late++;
+    }
+  }
   const statusPairs = Object.entries(routes.statuses);
-  if (exportMode) return reportCsv("onboarding-analytics.csv", [
-    ["Сотрудник", "Подразделение", "Срок", "Выполнено", "Обязательных этапов", "Статус"],
-    ...people.map(row => [row.full_name, row.department, row.due_date, row.done, row.applicable, isComplete(row) ? "Завершён" : isOverdue(row) ? "Просрочен" : "В работе"]),
-    [], ["Этап", ...statusPairs.map(([, title]) => title), "Просрочено"],
-    ...stageRows.map(stage => [stage.title, ...statusPairs.map(([code]) => stage.counts[code] ?? 0), stage.late]),
+  const employeeHeaders = ["Сотрудник", "Кафедра или подразделение", "Прогресс", "Этапы", "Срок", "Статус"];
+  const stageHeaders = ["Этап", ...statusPairs.map(([, title]) => title), "Просрочено"];
+  const stageRows = Array.from(stages.values(), stage => [
+    stage.title, ...statusPairs.map(([code]) => stage.counts.get(code) ?? 0), stage.late,
   ]);
-  return page("Аналитика", `${sectionHeader("Аналитика оформления", "Маршруты сотрудников, просрочки и распределение задач по статусам.")}
-<div class="analytics-grid">${[["Сотрудников", people.length], ["Завершили оформление", done], ["В работе", people.length - done], ["Просрочено", overdue.length]].map(([label, count]) => `<div class="panel form-panel"><p class="eyebrow">${label}</p><div class="metric"><strong>${count}</strong></div></div>`).join("")}</div>
-<div class="stack"><section class="panel form-panel"><h2>Общий прогресс</h2><p>${completedTasks} из ${applicable} обязательных этапов выполнено</p><progress aria-label="Общий прогресс" max="${applicable || 1}" value="${completedTasks}"></progress><p><a class="button button-outline" href="/staff/analytics/export/">Скачать отчёт CSV</a></p></section>
-<section class="panel form-panel"><h2>Просроченные маршруты</h2>${overdue.length ? `<ul class="staff-tasks">${overdue.map(row => `<li><a href="/staff/route/${row.id}/">${html(row.full_name)}</a> · срок ${html(businessDay(row.due_date))} <small class="muted">${row.done} из ${row.applicable}</small></li>`).join("")}</ul>` : '<p class="muted">Просроченных маршрутов нет.</p>'}</section>
-<section class="panel form-panel"><h2>Состояние этапов</h2><div class="table-wrap"><table><thead><tr><th scope="col">Этап</th>${statusPairs.map(([, label]) => `<th scope="col">${html(label)}</th>`).join("")}<th scope="col">Просрочено</th></tr></thead><tbody>${stageRows.map(stage => `<tr><th scope="row">${html(stage.title)}</th>${statusPairs.map(([code]) => `<td>${stage.counts[code] ?? 0}</td>`).join("")}<td>${stage.late}</td></tr>`).join("")}</tbody></table></div></section></div>`, { account });
+  if (exportMode) return reportCsv("onboarding-analytics.csv", [
+    employeeHeaders,
+    ...visible.map(row => [row.full_name, row.department, row.percent + "%", row.done + " / " + row.count, row.due_date, analyticsStates[row.state]]),
+    [], stageHeaders, ...stageRows,
+  ]);
+  const average = people.length ? Math.round(people.reduce((sum, row) => sum + row.percent, 0) / people.length) + "%" : "—";
+  const kpis = [["Сотрудников", people.length], ["Завершили оформление", counts.archive + counts.finished], ["Средний прогресс", average], ["Просрочены", counts.overdue]];
+  const tag = state => state === "overdue" ? "late" : ["archive", "finished"].includes(state) ? "status-done" : "status-waiting";
+  const headings = headers => headers.map(label => `<th scope="col">${html(label)}</th>`).join("");
+  return page("Аналитика", `<header class="workspace-heading"><h1>Аналитика оформления</h1>
+<a class="button button-outline" href="${html(withQuery("/staff/analytics/export/"))}">Скачать CSV</a></header>
+<div class="stack">
+<form class="panel form-panel analytics-filters" action="/staff/analytics/" method="get">
+<input type="hidden" name="period" value="${period}"><input type="hidden" name="state" value="${selectedState}">
+<div class="field"><label for="analytics-search">Поиск по ФИО</label>
+<input id="analytics-search" name="q" type="search" value="${html(search)}" maxlength="120"></div>
+<div class="field"><label for="analytics-department">Кафедра или подразделение</label>
+<select id="analytics-department" name="department">${options(Object.fromEntries(departments.map(name => [name, name])), "Все подразделения", selectedDepartment)}</select></div>
+<div class="actions"><button class="button button-primary">Применить</button><a href="/staff/analytics/">Сбросить</a></div></form>
+<section class="panel dash-metrics uko-metrics" aria-label="Сводка аналитики">
+${kpis.map(([label, count]) => `<div class="dash-metric"><span>${label}</span><strong>${count}</strong></div>`).join("")}</section>
+<div class="analytics-charts">
+${analyticsTrend(people, period, `<nav class="actions" aria-label="Период графика">${[7, 30, 90].map(days =>
+  analyticsLink({ period: days }, days + " дней", days === period)).join("")}</nav>`)}
+<section class="panel form-panel stack"><h2>Статусы маршрутов</h2><ul class="analytics-status-list">
+${Object.entries(analyticsStates).filter(([key]) => key !== "all").map(([key, label]) => `<li>
+<a href="${html(withQuery("/staff/analytics/", { state: key }))}"><span>${label}</span><strong>${counts[key]}</strong></a>
+<progress max="${people.length || 1}" value="${counts[key]}" aria-label="${label}"></progress></li>`).join("")}</ul></section>
+</div>
+<section class="panel form-panel" id="analytics-roster"><div class="panel-heading"><h2>Сотрудники</h2><span>${visible.length} из ${people.length}</span></div>
+<nav class="actions attention-filters" aria-label="Статус сотрудников">${Object.entries(analyticsStates).map(([key, label]) =>
+  analyticsLink({ state: key }, label, key === selectedState)).join("")}</nav>
+${visible.length ? `<div class="table-wrap"><table><thead><tr>${headings(employeeHeaders)}</tr></thead><tbody>
+${visible.map(row => `<tr><td><a href="/staff/route/${row.id}/">${html(row.full_name)}</a></td><td>${html(row.department)}</td>
+<td>${row.percent}%</td><td>${row.done} / ${row.count}</td><td>${row.due_date ? businessDay(row.due_date) : "—"}</td>
+<td><span class="status ${tag(row.state)}">${analyticsStates[row.state]}</span></td></tr>`).join("")}</tbody></table></div>`
+  : '<p class="muted">По выбранным условиям сотрудников нет.</p>'}</section>
+${visible.length ? `<details class="panel form-panel"><summary>Состояние этапов</summary>
+<div class="table-wrap"><table><thead><tr>${headings(stageHeaders)}</tr></thead><tbody>
+${stageRows.map(row => `<tr><th scope="row">${html(row[0])}</th>${row.slice(1).map(value => `<td>${value}</td>`).join("")}</tr>`).join("")}
+</tbody></table></div></details>` : ""}
+</div>`, { account });
 }
 
 async function inbox(request, env, account) {
@@ -3754,7 +3858,7 @@ function openBrowserDatabase(SQL, snapshot) {
     }
     if (!database.exec("SELECT 1 FROM sqlite_master WHERE name='browser_demo_copy_updated'").length) {
       database.run(`BEGIN;
-        UPDATE workflow_events SET note='Демонстрационная отметка' WHERE note='Учебная отметка'
+        UPDATE workflow_events SET note='Отметка при заполнении примера' WHERE note='Учебная отметка'
           AND employee_id IN (SELECT id FROM accounts WHERE username='demo-' || id);
         UPDATE onboarding_details SET education='Высшее' WHERE education='Высшее (учебные данные)'
           AND employee_id IN (SELECT id FROM accounts WHERE username='demo-' || id);
