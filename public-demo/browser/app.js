@@ -995,7 +995,7 @@ const worker = {
 
 const maxFileSize = 5 * 1024 * 1024;
 const staffDuties = {
-  military: ["Второй отдел", 2],
+  military: ["Воинский учёт", 2],
   medical: ["Медорганизация", 3],
   safety: ["Охрана труда", 4],
   fire: ["Пожарная безопасность", 5],
@@ -1021,6 +1021,7 @@ const owners = Object.fromEntries(Object.values(staffDuties).map(([label, positi
 const ukoContact = "+7 (499) 943-93-52 (УКО)";
 const defaultDirectory = {
   1: { contact: ukoContact, instructions: "Часы, адрес и кабинет указываются при подтверждении визита." },
+  2: { instructions: "Для работников — пост № 1 военно-учётного стола Финуниверситета (Второй отдел)." },
   3: {
     address: "Москва, ул. Зюзинская, 3",
     hours: "Понедельник — пятница, 10:00–17:30",
@@ -1049,7 +1050,8 @@ const allDuties = { ...staffDuties, admin: ["Администратор спра
 const ownerLabel = position => owners[position] ?? "Управление кадрового обеспечения";
 const officialInstructions = "https://www.fa.ru/employee/applying/npr/";
 const officialOnboardingGuide = "https://www.fa.ru/employee/applying/guide/";
-const guideSteps = new Set([2, 4, 5, 6, 7, 11]);
+const officialMilitaryGuide = "https://www.fa.ru/university/structure/university/2otdel/new-employees/";
+const guideSteps = new Set([4, 5, 6, 7, 11]);
 
 function defaultSpec(category, legacy = false) {
   const links = routes.tasks[category][0].resources;
@@ -1108,7 +1110,8 @@ ${location?.address ? `<p>${html(location.address)}</p>` : ""}
 ${location?.hours ? `<p>${html(location.hours)}</p>` : ""}
 ${location?.contact ? `<p>${html(location.contact)}</p>` : ""}
 ${location?.instructions ? `<p>${html(location.instructions)}</p>` : ""}
-${guideSteps.has(position) || !location?.address ? `<p class="muted"><a href="${guideSteps.has(position) ? officialOnboardingGuide : officialInstructions}">Адреса и контакты на сайте университета</a></p>` : ""}</div>`;
+${position === 2 ? `<p><a href="${officialMilitaryGuide}">Порядок воинского учёта для новых сотрудников на сайте Финуниверситета</a></p>`
+  : guideSteps.has(position) || !location?.address ? `<p class="muted"><a href="${guideSteps.has(position) ? officialOnboardingGuide : officialInstructions}">Адреса и контакты на сайте университета</a></p>` : ""}</div>`;
 }
 
 const taskClockSql = `COALESCE(
@@ -1841,7 +1844,7 @@ ${field("full_name", "Имя ответственного")}
 ${options(Object.fromEntries(Object.entries(availableRoles).map(([key, [title]]) => [key, title])), "Выберите подразделение")}</select></div>
 <div><button class="button button-primary">Выдать доступ</button></div></form></section>
 <section class="panel form-panel"><h2>Действующие учётные записи</h2>
-${operators.length ? `<ul class="staff-tasks">${operators.map(user => `<li>${html(user.full_name)} · ${html(user.department)} · <code>${html(user.username)}</code></li>`).join("")}</ul>` : '<p class="muted">Учётных записей пока нет.</p>'}</section></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
+${operators.length ? `<ul class="staff-tasks">${operators.map(user => `<li>${html(user.full_name)} · ${html(availableRoles[user.duty][0])} · <code>${html(user.username)}</code></li>`).join("")}</ul>` : '<p class="muted">Учётных записей пока нет.</p>'}</section></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
 }
 
 async function directoryPage(request, env, account, url) {
