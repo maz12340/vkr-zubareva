@@ -1,0 +1,8 @@
+{
+  "name": "pps-onboarding",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:html": "node browser/build.mjs"
+  }
+}
