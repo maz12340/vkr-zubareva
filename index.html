@@ -64,7 +64,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.-->
 .analytics-trend li { text-align: center; min-width: 0; }
 .analytics-day { display: block; margin-top: .35rem; font-size: .72rem; color: var(--muted); }
 .analytics-bars { display: flex; gap: .25rem; align-items: end; height: 8rem; justify-content: center; border-bottom: 1px solid var(--line); }
-.analytics-bar { width: min(38%, 1.4rem); height: var(--bar-height); position: relative; background: var(--chart-color); border-radius: .3rem .3rem 0 0; }
+.analytics-segment { display: block; position: relative; width: min(45%, 2rem); height: 100%; border-radius: .35rem; }
+.analytics-segment:hover, .analytics-segment[aria-current] { background: #e8f2eb; }
+.analytics-segment:focus-visible { outline: 2px solid #235b45; outline-offset: 1px; }
+.analytics-bar { width: 75%; height: var(--bar-height); position: absolute; inset: auto auto 0 12.5%; background: var(--chart-color); border-radius: .3rem .3rem 0 0; }
+.analytics-selection { scroll-margin-block-start: 1rem; }
 .analytics-bar span { position: absolute; bottom: calc(100% + .12rem); left: 50%; transform: translateX(-50%); font-size: .72rem; font-weight: 700; }
 .analytics-status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .analytics-status-list a { display: flex; justify-content: space-between; gap: .5rem; }
@@ -2332,7 +2336,8 @@ ${employeeDetailsFields(values, employee.department)}
 <section class="panel form-panel"><h2>Этапы оформления</h2>
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
-<ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && (employee.sex !== "F" || task.position !== 2)).map(task => `
+<ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && ![3,4,5,6,7].includes(task.position)
+  && (employee.sex !== "F" || task.position !== 2)).map(task => `
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span>
 ${employeeReportStatus(task)}</li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
@@ -3231,28 +3236,49 @@ const analyticsStates = {
   active: "В процессе", pending: "Не начаты", overdue: "Просрочены",
 };
 
-function analyticsTrend(people, period, nav) {
+const analyticsSeries = {
+  created: { label: "Создано", date: employee => employee.created_at },
+  completed: { label: "Завершено", date: employee => employee.finished ? employee.completed_at : null },
+};
+
+function analyticsBins(period) {
   const dayMs = 86400000;
   const today = Date.parse(moscowDay() + "T00:00:00+03:00");
   const until = today + dayMs;
   const width = period === 7 ? 1 : period === 30 ? 5 : 15;
-  const bins = Array.from({ length: Math.ceil(period / width) }, (_, index) => {
+  return Array.from({ length: Math.ceil(period / width) }, (_, index) => {
     const start = until - (period - index * width) * dayMs;
     const end = Math.min(until, start + width * dayMs);
-    const inside = time => time >= start && time < end;
-    return { day: moscowDay(new Date(start)).slice(5).split("-").reverse().join("."),
-      created: people.filter(employee => inside(employee.created_at)).length,
-      completed: people.filter(employee => employee.finished && inside(employee.completed_at)).length };
+    const from = moscowDay(new Date(start));
+    const to = moscowDay(new Date(end - 1));
+    return { start, end, from, day: businessDay(from).slice(0, 5),
+      label: from === to ? businessDay(from) : `${businessDay(from)} — ${businessDay(to)}` };
   });
-  const peak = Math.max(1, ...bins.flatMap(bin => [bin.created, bin.completed]));
-  const bar = (count, kind, label) => `<div class="analytics-bar analytics-${kind}" style="--bar-height:${count / peak * 80}%">
-<span aria-label="${label}: ${count}">${count}</span></div>`;
+}
+
+function inAnalyticsBin(employee, bin, series) {
+  const date = analyticsSeries[series].date(employee);
+  return date != null && date >= bin.start && date < bin.end;
+}
+
+function analyticsTrend(people, bins, nav, selectedBin, selectedSeries, urlFor) {
+  const series = Object.entries(analyticsSeries);
+  const counts = bins.map(bin => series.map(([key]) => people.filter(row => inAnalyticsBin(row, bin, key)).length));
+  const peak = Math.max(1, ...counts.flat());
+  const bar = (count, key, label, bin) => {
+    const active = selectedBin === bin && selectedSeries === key;
+    const href = urlFor("/staff/analytics/", { series: key, from: bin.from, state: "all" });
+    const text = `${label} · ${bin.label} · ${count}`;
+    return `<a class="analytics-segment" href="${html(href)}" title="${html(text)}" aria-label="${html(text)}"${active ? ' aria-current="true"' : ""}>
+<span aria-hidden="true" class="analytics-bar analytics-${key}" style="--bar-height:${count / peak * 80}%">
+<span>${count}</span></span></a>`;
+  };
   return `<section class="panel form-panel stack"><div class="panel-heading"><h2>Динамика оформления</h2>${nav}</div>
 <p class="analytics-legend"><span class="analytics-created">Создано</span><span class="analytics-completed">Завершено</span></p>
 <ol class="analytics-trend" style="--columns:${bins.length}" aria-label="Созданные и завершённые маршруты по периодам">
-${bins.map(bin => `<li><div class="analytics-bars">${bar(bin.created, "created", "Создано")}${bar(bin.completed, "completed", "Завершено")}</div>
-<span class="analytics-day">${bin.day}</span></li>`).join("")}</ol>
-<p class="muted">${width === 1 ? "Столбцы показывают результат за день." : `Под столбцами указана дата начала каждого интервала в ${width} дней.`}</p></section>`;
+${bins.map((bin, index) => `<li><div class="analytics-bars">${series.map(([key, { label }], column) =>
+  bar(counts[index][column], key, label, bin)).join("")}</div><span class="analytics-day">${bin.day}</span></li>`).join("")}</ol>
+<p class="muted">Нажмите на столбик, чтобы увидеть сотрудников за этот период.</p></section>`;
 }
 
 async function analytics(request, env, account, exportMode) {
@@ -3261,6 +3287,9 @@ async function analytics(request, env, account, exportMode) {
   const selectedDepartment = (query.get("department") ?? "").slice(0, 160);
   const period = [7, 30, 90].includes(Number(query.get("period"))) ? Number(query.get("period")) : 30;
   const selectedState = Object.hasOwn(analyticsStates, query.get("state")) ? query.get("state") : "all";
+  const bins = analyticsBins(period);
+  const selectedSeries = Object.hasOwn(analyticsSeries, query.get("series")) ? query.get("series") : "";
+  const selectedBin = selectedSeries ? bins.find(bin => bin.from === query.get("from")) : null;
   const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.due_date, a.sex, a.created_at, a.archived_at,
     (SELECT group_concat(position || ':' || status) FROM onboarding_tasks WHERE employee_id=a.id) AS task_states,
     (SELECT MAX(occurred_at) FROM workflow_events
@@ -3280,9 +3309,11 @@ async function analytics(request, env, account, exportMode) {
   });
   const counts = Object.fromEntries(Object.keys(analyticsStates).map(key =>
     [key, key === "all" ? people.length : people.filter(row => row.state === key).length]));
-  const visible = selectedState === "all" ? people : people.filter(row => row.state === selectedState);
+  const cohort = selectedBin ? people.filter(row => inAnalyticsBin(row, selectedBin, selectedSeries)) : people;
+  const visible = selectedState === "all" ? cohort : cohort.filter(row => row.state === selectedState);
+  const chartParams = selectedBin ? { series: selectedSeries, from: selectedBin.from } : {};
   const withQuery = (path, params = {}) => path + "?" + new URLSearchParams({
-    q: search, department: selectedDepartment, period, state: selectedState, ...params,
+    q: search, department: selectedDepartment, period, state: selectedState, ...chartParams, ...params,
   });
   const analyticsLink = (params, label, active = false) => `<a class="button button-${active ? "primary" : "outline"}"
     href="${html(withQuery("/staff/analytics/", params))}"${active ? ' aria-current="true"' : ""}>${label}</a>`;
@@ -3316,6 +3347,7 @@ async function analytics(request, env, account, exportMode) {
 <div class="stack">
 <form class="panel form-panel analytics-filters" action="/staff/analytics/" method="get">
 <input type="hidden" name="period" value="${period}"><input type="hidden" name="state" value="${selectedState}">
+${selectedBin ? `<input type="hidden" name="series" value="${selectedSeries}"><input type="hidden" name="from" value="${selectedBin.from}">` : ""}
 <div class="field"><label for="analytics-search">Поиск по ФИО</label>
 <input id="analytics-search" name="q" type="search" value="${html(search)}" maxlength="120"></div>
 <div class="field"><label for="analytics-department">Кафедра или подразделение</label>
@@ -3324,14 +3356,17 @@ async function analytics(request, env, account, exportMode) {
 <section class="panel dash-metrics uko-metrics" aria-label="Сводка аналитики">
 ${kpis.map(([label, count]) => `<div class="dash-metric"><span>${label}</span><strong>${count}</strong></div>`).join("")}</section>
 <div class="analytics-charts">
-${analyticsTrend(people, period, `<nav class="actions" aria-label="Период графика">${[7, 30, 90].map(days =>
-  analyticsLink({ period: days }, days + " дней", days === period)).join("")}</nav>`)}
+${analyticsTrend(people, bins, `<nav class="actions" aria-label="Период графика">${[7, 30, 90].map(days =>
+  analyticsLink({ period: days, series: "", from: "" }, days + " дней", days === period)).join("")}</nav>`, selectedBin, selectedSeries, withQuery)}
 <section class="panel form-panel stack"><h2>Статусы маршрутов</h2><ul class="analytics-status-list">
 ${Object.entries(analyticsStates).filter(([key]) => key !== "all").map(([key, label]) => `<li>
 <a href="${html(withQuery("/staff/analytics/", { state: key }))}"><span>${label}</span><strong>${counts[key]}</strong></a>
 <progress max="${people.length || 1}" value="${counts[key]}" aria-label="${label}"></progress></li>`).join("")}</ul></section>
 </div>
-<section class="panel form-panel" id="analytics-roster"><div class="panel-heading"><h2>Сотрудники</h2><span>${visible.length} из ${people.length}</span></div>
+<section class="panel form-panel analytics-selection" id="analytics-roster"${selectedBin ? ' data-analytics-selection tabindex="-1" aria-labelledby="analytics-roster-heading"' : ""}>
+<div class="panel-heading"><h2 id="analytics-roster-heading">Сотрудники</h2><span>${visible.length} из ${cohort.length}</span></div>
+${selectedBin ? `<p class="actions"><strong>${analyticsSeries[selectedSeries].label} · ${selectedBin.label}</strong>
+${analyticsLink({ series: "", from: "" }, "Сбросить период")}</p>` : ""}
 <nav class="actions attention-filters" aria-label="Статус сотрудников">${Object.entries(analyticsStates).map(([key, label]) =>
   analyticsLink({ state: key }, label, key === selectedState)).join("")}</nav>
 ${visible.length ? `<div class="table-wrap"><table><thead><tr>${headings(employeeHeaders)}</tr></thead><tbody>
@@ -3993,10 +4028,10 @@ function browserBindings(database) {
     }
     renderedPath = path;
     initializePageControls();
-    const archivedRow = document.querySelector("[data-archived-row]");
-    if (archivedRow) {
-      archivedRow.focus({ preventScroll: true });
-      archivedRow.scrollIntoView({ block: "center", inline: "nearest" });
+    const selectedResult = document.querySelector("[data-archived-row], [data-analytics-selection]");
+    if (selectedResult) {
+      selectedResult.focus({ preventScroll: true });
+      selectedResult.scrollIntoView({ block: selectedResult.hasAttribute("data-archived-row") ? "center" : "start", inline: "nearest" });
     } else {
       window.scrollTo(0, 0);
     }
