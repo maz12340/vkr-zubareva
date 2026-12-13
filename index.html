@@ -1804,6 +1804,7 @@ const staffDuties = {
 };
 const demoRecordedDuties = new Set(["medical", "military"]);
 const instructorDuties = new Set(["safety", "fire", "info", "civil"]);
+const instructorStages = new Set([...instructorDuties].map(duty => staffDuties[duty][1]));
 const ukoTaskDescriptions = {
   10: "Кадровик УКО подтверждает готовность рабочей учётной записи.",
   11: "Кадровик УКО отмечает готовность кампусной карты.",
@@ -1838,7 +1839,10 @@ const defaultDirectory = {
 const statuses = routes.statuses;
 const canEdit = status => ["ready", "returned"].includes(status);
 const finalStatus = status => ["done", "skipped"].includes(status);
-const hasUploads = position => [1, 2, 4, 5, 6, 7, 8, 9].includes(position);
+const hasUploads = position => [1, 2, 8, 9].includes(position);
+const taskStatusLabel = task => instructorStages.has(task.position)
+  ? (task.status === "done" ? "Пройдено" : "Не пройдено")
+  : statuses[task.status];
 const staffOnly = user => user.role === "hr" && !user.duty;
 const canConfirmTask = (user, position) => user.duty
   ? staffDuties[user.duty]?.[1] === position
@@ -2142,11 +2146,11 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
   const backlink = user.duty ? "/duties/" : `/staff/route/${employee.id}/`;
   return page(task.title, `${wizard?.header ?? `<a class="back" href="${backlink}">${user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>`}
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
-<p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
+<p><span class="status status-${html(task.status)}">${html(taskStatusLabel(task))}</span></p>
 ${!finalStatus(task.status) && task.status !== "waiting" && deadline ? `<p>${deadlineBadge(deadline)}</p>` : ""}
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && militaryRequired(employee) == null ? "УКО уточнит необходимость воинского учёта." :
     "Сначала завершите: " + (blockedTaskNames(employee, task.position, routeTasks).join(", ") || "предыдущий обязательный этап") + ".")}</p>` : ""}</div>
-${isEmployee && task.position > 1 && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
+${isEmployee && task.position > 1 && !instructorStages.has(task.position) && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
 ${isEmployee ? `<p><a href="/pass-request/">Разовый пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
 <div class="stack">${!staffOnly(user) ? `<section class="panel form-panel"><h2>Инструкция</h2>
@@ -3211,7 +3215,7 @@ function wizardLayout(account, task, tasks) {
 <div class="wizard-progress-top"><div><p class="eyebrow">${html(phase?.title)}</p><strong>${positionLabel}</strong></div>
 <a href="/employee/checklist/">Общий обзор</a></div>
 <progress max="100" value="${percent}" aria-label="Прогресс оформления ${percent}%"></progress><p class="muted">${done} из ${count} обязательных этапов выполнено</p></section>`,
-    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? "Переход сохраняет позицию. Выполнение подтверждает кадровик или ответственный за этап." : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
+    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? (instructorStages.has(task.position) ? "Переход сохраняет позицию." : "Переход сохраняет позицию. Выполнение подтверждает кадровик или ответственный за этап.") : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
 <form action="${taskUrl(account, task.position)}navigate/" method="post" class="wizard-actions">
 <button class="button button-outline" name="direction" value="back"${hasPrevious ? "" : ' aria-label="Назад к общему обзору"'}>Назад</button>
 <button class="button button-primary" name="direction" value="next"${hasNext ? "" : ' aria-label="Продолжить к общему обзору"'}>${task.position === 1 && hasNext && canEdit(task.status) ? "Следующий этап (без отправки)" : "Продолжить"}</button>
@@ -3283,7 +3287,7 @@ function taskSummary(account, task, locations, current, routeTasks) {
 ${task.status === "waiting" ? `<p class="muted">Откроется после: ${html(blockedTaskNames(account, task.position, routeTasks).join(", ") || "подтверждения предыдущего этапа")}.</p>` : ""}
 ${task === current ? `<p>${html(taskDescription(task))}</p>` : ""}
 ${assets.length && task === current ? `<details class="task-resources"><summary>Бланки и ссылки</summary><ul class="resource-list">${assets.map(asset => `<li><a href="${html(asset.url)}">${html(asset.label)}</a></li>`).join("")}</ul></details>` : ""}
-</div><div class="task-status"><span class="status status-${html(task.status)}">${html(routes.statuses[task.status])}</span></div></li>`;
+</div><div class="task-status"><span class="status status-${html(task.status)}">${html(taskStatusLabel(task))}</span></div></li>`;
 }
 
 function archiveCompletedRoute(db, id) {
