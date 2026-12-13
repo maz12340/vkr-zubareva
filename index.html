@@ -1566,7 +1566,7 @@ async function handle(request, env) {
   const appropriate = path.startsWith("/staff/") ? staffOnly(account) : account.role === "employee";
   if (!appropriate) return problem("Нет доступа", "Эта страница недоступна для вашей роли.", 403, account);
   if (account.must_change) return redirect("/employee/password/");
-  if (path === "/employee/archive/") return archiveEmployeeRoute(env.DB, account);
+  if (path === "/employee/archive/") return archiveEmployeeRoute(env.DB, account, account, "/employee/checklist/");
   if (path === "/staff/") {
     const query = url.searchParams;
     const choice = (name, allowed, fallback = "") => allowed.includes(query.get(name)) ? query.get(name) : fallback;
@@ -1884,6 +1884,18 @@ ${employeeRole ? `<h3>Кампусная карта</h3><p class="status ${emplo
   return "";
 }
 
+function payrollRouteCompletion(user, employee, task, routeTasks) {
+  if (task.position !== 12 || !staffOnly(user)) return "";
+  const { count, done, percent, finished } = routeSummary(routeTasks, employee, user.demo_access);
+  return `<section class="panel form-panel stack"><h2>Прогресс маршрута</h2>
+<p class="metric"><strong>${percent}%</strong><span>Выполнено ${done} из ${count} обязательных этапов</span></p>
+<progress max="100" value="${percent}" aria-label="Прогресс маршрута"></progress>
+${employee.archived_at ? '<p class="status status-done" role="status">Маршрут в архиве УКО</p>'
+  : finished ? buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив")
+    : '<p class="muted">Перенос станет доступен после выполнения всех обязательных этапов.</p>'}
+</section>`;
+}
+
 function taskPage(user, employee, task, files, events, location, routeTasks, message, status = 200) {
   const spec = [8,9].includes(task.position) ? [] : task.position === 2 && employee.sex !== "M" ? [] : documentSpec(employee, task.position);
   const url = taskUrl(employee, task.position);
@@ -1935,7 +1947,7 @@ ${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Э
 ${task.position > 1 ? taskLinks(task) : ""}
 ${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть учебное направление</a></p>' : ""}</section>` : ""}
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${documents}${submit}</section>` : ""}
-${review}${confirm}${specialTaskControls(user,employee,task,routeTasks)}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
+${review}${confirm}${specialTaskControls(user,employee,task,routeTasks)}${payrollRouteCompletion(user, employee, task, routeTasks)}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
   : `<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section>`}</div>${wizard?.footer ?? ""}`,
   { account: user, status, layout: wizard ? "wizard-layout" : "" });
 }
@@ -2104,7 +2116,8 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     const [files, events, locations, routeTasks] = await Promise.all([
       filesFor(env.DB, employee.id, position), eventsFor(env.DB, employee.id, position),
       directoryFor(env.DB, employee.issued_by),
-      account.role === "employee" ? Promise.resolve(employeeTaskQuery(env.DB, employee.id).all()).then(result => result.results) : [],
+      account.role === "employee" || (position === 12 && staffOnly(account))
+        ? Promise.resolve(employeeTaskQuery(env.DB, employee.id).all()).then(result => result.results) : [],
     ]);
     const hideFiles = position === 2 && employee.sex !== "M";
     const [details, card, order] = await Promise.all([
@@ -2485,7 +2498,7 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
-  const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule|sex|details)\/)?$/.exec(path);
+  const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule|sex|details|archive)\/)?$/.exec(path);
   const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|navigate|contract-ready|reopen|employee-report|card-ready)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
@@ -2517,6 +2530,9 @@ async function workflowHandle(request, env, url) {
     if (!employee) return problem("Маршрут недоступен", "Проверьте ссылку и права доступа.", 404, account);
     if (routeMatch) {
       if (!match[2] && request.method === "GET") return staffRoute(env, account, employee);
+      if (match[2] === "archive" && request.method === "POST") {
+        return archiveEmployeeRoute(env.DB, account, employee, taskUrl(employee, 12));
+      }
       if (match[2] === "export" && request.method === "POST") return staffExport(env, account, employee);
       if (match[2] === "reset" && request.method === "POST") return resetEmployee(env, account, employee, url.origin);
       if (match[2] === "sex" && request.method === "POST") return updateEmployeeSex(request, env, account, employee);
@@ -2996,8 +3012,8 @@ ${assets.length && task === current ? `<details class="task-resources"><summary>
 </div><div class="task-status"><span class="status status-${html(task.status)}">${html(routes.statuses[task.status])}</span></div></li>`;
 }
 
-async function archiveEmployeeRoute(db, account) {
-  if (account.archived_at) return redirect("/employee/checklist/");
+async function archiveEmployeeRoute(db, account, employee, returnPath) {
+  if (employee.archived_at) return redirect(returnPath);
   const { meta } = await db.prepare(`UPDATE accounts SET archived_at = ?
     WHERE id = ? AND archived_at IS NULL
       AND EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id = accounts.id
@@ -3005,8 +3021,10 @@ async function archiveEmployeeRoute(db, account) {
       AND NOT EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id = accounts.id
         AND (position <> 2 OR accounts.sex <> 'F')
         AND (status NOT IN ('done', 'skipped') OR (position = 2 AND accounts.sex <> 'M')))`)
-    .bind(Date.now(), account.id).run();
-  return meta.changes ? redirect("/employee/checklist/") :
+    .bind(Date.now(), employee.id).run();
+  const archived = meta.changes || (await db.prepare("SELECT archived_at FROM accounts WHERE id=?")
+    .bind(employee.id).first())?.archived_at;
+  return archived ? redirect(returnPath) :
     problem("Маршрут ещё не завершён", "Перенести его в архив можно после выполнения всех обязательных этапов.", 409, account);
 }
 
