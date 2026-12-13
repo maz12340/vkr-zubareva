@@ -985,7 +985,6 @@ function staffPage(account, employees, filters, activity, justArchived) {
   };
   const [title, matchesView] = views[filters.view];
   const visible = all.filter(employee => matchesView(employee)
-    && (!filters.status || employee.package_status === filters.status)
     && (!filters.category || employee.route_type === filters.category || (filters.category === "faculty" && employee.route_type === "research")));
   const date = employee => (filters.view === "archive" && employee.archived_at) || employee.created_at;
   const order = filters.order === "asc" ? 1 : -1;
@@ -1057,7 +1056,7 @@ ${activity.length ? `<ul class="queue-items">${activity.map(event => `<li class=
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
 <div class="panel form-panel stack calendar-stats">
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "status", "category", "attention"])}
+<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "category", "attention"])}
 <input type="hidden" name="stats" value="1">
 <div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
 <div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
@@ -1075,9 +1074,6 @@ ${pending.length ? `<ul class="queue-items">${pending.map(employee => `<li class
 <form class="filter-form" action="/staff/" method="get">${hidden(["view", "stats", "period", "from", "to", "attention"])}
 <div class="field"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
 <div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"По убыванию",asc:"По возрастанию"},"Выберите",filters.order)}</select></div>
-<div class="field"><label for="filter_status">Статус комплекта</label><select id="filter_status" name="status">${options({
-  ready: statuses.ready, review: statuses.review, returned: statuses.returned, done: statuses.done,
-}, "Все статусы", filters.status)}</select></div>
 <div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(selectableCategories(labels), "Все доступные категории", filters.category)}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>${roster}</section></div>`, { account });
 }
@@ -1606,7 +1602,6 @@ async function handle(request, env) {
     const from = query.get("from") ?? "";
     const to = query.get("to") ?? "";
     const filters = {
-      status: choice("status", ["ready", "review", "returned", "done"]),
       category: choice("category", Object.keys(routes.labels)).replace(/^research$/, "faculty"),
       sort: choice("sort", ["date", "deadline", "progress"], "date"),
       order: choice("order", ["asc", "desc"], "desc"),
