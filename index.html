@@ -2312,12 +2312,13 @@ ${employeeDetailsFields(values, employee.department)}
 ${employeeReportStatus(task)}</li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
 <p class="muted">При выдаче нового пароля текущий пароль и активные сеансы сотрудника будут сброшены.</p>
-<div class="actions">
-${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}
-${employee.archived_at ? '<span class="status status-done">Маршрут в архиве УКО</span>'
-  : progress.finished ? buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив", undefined,
-    '<input type="hidden" name="return_to" value="route">') : ""}
-</div></section>
+${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}</section>
+${progress.finished || employee.archived_at ? `<section class="panel form-panel stack" aria-labelledby="archive-route-heading">
+<h2 id="archive-route-heading">Архив маршрута</h2>
+${employee.archived_at ? '<p class="status status-done" role="status">Маршрут в архиве УКО</p>'
+  : buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив", undefined,
+    '<input type="hidden" name="return_to" value="route">')}
+</section>` : ""}
 <section class="panel form-panel"><h2>История маршрута</h2>${eventList(events, true)}</section></div>`, { account, status: message ? 400 : 200 });
 }
 
