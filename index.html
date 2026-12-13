@@ -756,6 +756,7 @@ const databaseBinary = "AGFzbQEAAAAByARKYAJ/fwF/YAF/AX9gA39/fwBgA39/fwF/YAF/AGAC
 const migrations = ["CREATE TABLE IF NOT EXISTS accounts (\n    id TEXT PRIMARY KEY NOT NULL,\n    username TEXT NOT NULL UNIQUE,\n    password_hash TEXT NOT NULL,\n    role TEXT NOT NULL CHECK (role IN ('hr', 'employee')),\n    must_change INTEGER NOT NULL DEFAULT 0 CHECK (must_change IN (0, 1)),\n    session_version INTEGER NOT NULL DEFAULT 0,\n    full_name TEXT NOT NULL DEFAULT '',\n    department TEXT NOT NULL DEFAULT '',\n    route_type TEXT NOT NULL DEFAULT '',\n    issued_by TEXT REFERENCES accounts(id),\n    created_at INTEGER NOT NULL\n);\n","CREATE TABLE IF NOT EXISTS onboarding_tasks (\n    employee_id TEXT NOT NULL REFERENCES accounts(id),\n    position INTEGER NOT NULL,\n    title TEXT NOT NULL,\n    description TEXT NOT NULL,\n    status TEXT NOT NULL,\n    resources TEXT NOT NULL,\n    PRIMARY KEY (employee_id, position)\n);\n","CREATE TABLE IF NOT EXISTS sessions (\n    token_hash TEXT PRIMARY KEY NOT NULL,\n    account_id TEXT NOT NULL REFERENCES accounts(id),\n    account_version INTEGER NOT NULL,\n    expires_at INTEGER NOT NULL\n);\n","CREATE TABLE IF NOT EXISTS login_attempts (\n    address_hash TEXT PRIMARY KEY NOT NULL,\n    time_slot INTEGER NOT NULL,\n    attempts INTEGER NOT NULL\n);\n","CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);\n","ALTER TABLE accounts ADD COLUMN duty TEXT NOT NULL DEFAULT '';\n","ALTER TABLE onboarding_tasks ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;\n","CREATE TABLE IF NOT EXISTS file_versions (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  employee_id TEXT NOT NULL REFERENCES accounts(id),\n  position INTEGER NOT NULL,\n  slot TEXT NOT NULL,\n  object_key TEXT NOT NULL UNIQUE,\n  original_name TEXT NOT NULL,\n  content_type TEXT NOT NULL,\n  size INTEGER NOT NULL,\n  uploaded_at INTEGER NOT NULL\n);\n","CREATE INDEX IF NOT EXISTS file_versions_task ON file_versions(employee_id, position, slot, id);\n","CREATE TABLE IF NOT EXISTS workflow_events (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  employee_id TEXT NOT NULL REFERENCES accounts(id),\n  position INTEGER NOT NULL,\n  actor_id TEXT NOT NULL REFERENCES accounts(id),\n  action TEXT NOT NULL,\n  note TEXT NOT NULL DEFAULT '',\n  corrections TEXT NOT NULL DEFAULT '[]',\n  occurred_at INTEGER NOT NULL\n);\n","CREATE INDEX IF NOT EXISTS workflow_events_account ON workflow_events(employee_id, position, id);\n","CREATE TABLE IF NOT EXISTS directory (\n  owner_id TEXT NOT NULL REFERENCES accounts(id),\n  position INTEGER NOT NULL,\n  address TEXT NOT NULL DEFAULT '',\n  hours TEXT NOT NULL DEFAULT '',\n  contact TEXT NOT NULL DEFAULT '',\n  instructions TEXT NOT NULL DEFAULT '',\n  PRIMARY KEY(owner_id, position)\n);\n","ALTER TABLE accounts ADD COLUMN due_date TEXT NOT NULL DEFAULT '';\n","ALTER TABLE accounts ADD COLUMN document_spec TEXT NOT NULL DEFAULT '';\n","CREATE TABLE IF NOT EXISTS document_templates (\n  owner_id TEXT NOT NULL REFERENCES accounts(id),\n  category TEXT NOT NULL,\n  spec TEXT NOT NULL,\n  PRIMARY KEY(owner_id, category)\n);\n","CREATE TABLE IF NOT EXISTS demo_workspaces (\n  owner_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id),\n  token_hash TEXT NOT NULL UNIQUE,\n  example_id TEXT NOT NULL REFERENCES accounts(id),\n  second_id TEXT NOT NULL REFERENCES accounts(id),\n  expires_at INTEGER NOT NULL\n);\n","CREATE TABLE IF NOT EXISTS category_labels (\n  owner_id TEXT NOT NULL REFERENCES accounts(id),\n  category TEXT NOT NULL,\n  label TEXT NOT NULL,\n  PRIMARY KEY(owner_id, category)\n);\n","ALTER TABLE workflow_events ADD COLUMN from_status TEXT NOT NULL DEFAULT '';\n","ALTER TABLE workflow_events ADD COLUMN to_status TEXT NOT NULL DEFAULT '';\n","ALTER TABLE accounts ADD COLUMN start_date TEXT NOT NULL DEFAULT '';\n","ALTER TABLE accounts ADD COLUMN wizard_position INTEGER;\n","ALTER TABLE accounts ADD COLUMN inbox_seen_at INTEGER NOT NULL DEFAULT 0;\n","CREATE TABLE IF NOT EXISTS engagement_notices (\n  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL REFERENCES accounts(id),\n  title TEXT NOT NULL, href TEXT NOT NULL, created_at INTEGER NOT NULL\n);\n","CREATE TABLE IF NOT EXISTS visit_slots (\n  id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL REFERENCES accounts(id),\n  starts_at INTEGER NOT NULL, location TEXT NOT NULL,\n  employee_id TEXT REFERENCES accounts(id),\n  state TEXT NOT NULL DEFAULT 'open', pass_status TEXT NOT NULL DEFAULT 'none',\n  UNIQUE(owner_id, starts_at)\n);\n","CREATE TABLE IF NOT EXISTS department_meetings (\n  id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL REFERENCES accounts(id),\n  department TEXT NOT NULL, title TEXT NOT NULL, agenda TEXT NOT NULL,\n  starts_at INTEGER NOT NULL, meeting_url TEXT NOT NULL\n);\n","CREATE TABLE IF NOT EXISTS meeting_responses (\n  meeting_id TEXT NOT NULL REFERENCES department_meetings(id), employee_id TEXT NOT NULL REFERENCES accounts(id),\n  response TEXT NOT NULL, PRIMARY KEY (meeting_id, employee_id)\n);\n","ALTER TABLE accounts ADD COLUMN sex TEXT NOT NULL DEFAULT '' CHECK (sex IN ('', 'M', 'F'));\n","ALTER TABLE demo_workspaces ADD COLUMN seed_progress INTEGER NOT NULL DEFAULT 1 CHECK(seed_progress IN (0, 1));\n","ALTER TABLE demo_workspaces ADD COLUMN preset_version INTEGER NOT NULL DEFAULT 0;\n","ALTER TABLE demo_workspaces ADD COLUMN facilities_owner_id TEXT REFERENCES accounts(id);\n","UPDATE accounts\nSET issued_by = (SELECT owner_id FROM demo_workspaces WHERE facilities_owner_id = accounts.issued_by)\nWHERE role = 'employee' AND issued_by IN (SELECT facilities_owner_id FROM demo_workspaces);\n\nUPDATE department_meetings\nSET owner_id = (SELECT owner_id FROM demo_workspaces WHERE facilities_owner_id = department_meetings.owner_id)\nWHERE owner_id IN (SELECT facilities_owner_id FROM demo_workspaces);\n\nUPDATE OR IGNORE visit_slots\nSET owner_id = (SELECT owner_id FROM demo_workspaces WHERE facilities_owner_id = visit_slots.owner_id)\nWHERE owner_id IN (SELECT facilities_owner_id FROM demo_workspaces);\n\nUPDATE accounts\nSET password_hash = '!demo', session_version = session_version + 1\nWHERE id IN (SELECT facilities_owner_id FROM demo_workspaces)\n   OR (role = 'hr' AND issued_by IN (SELECT facilities_owner_id FROM demo_workspaces))\n   OR (duty IN ('medical', 'military') AND issued_by IN (SELECT owner_id FROM demo_workspaces));\n","UPDATE onboarding_tasks\nSET status = 'waiting', revision = revision + 1\nWHERE position IN (11, 12) AND status = 'ready'\n  AND employee_id IN (\n    SELECT t.employee_id FROM onboarding_tasks t JOIN accounts a ON a.id = t.employee_id\n    WHERE t.position = 2 AND t.status = 'skipped' AND a.sex = 'M'\n  );\n\nUPDATE onboarding_tasks\nSET status = CASE WHEN EXISTS (\n  SELECT 1 FROM onboarding_tasks package\n  WHERE package.employee_id = onboarding_tasks.employee_id\n    AND package.position = 1 AND package.status = 'done'\n) THEN 'ready' ELSE 'waiting' END,\nrevision = revision + 1\nWHERE position = 2 AND status = 'skipped'\n  AND employee_id IN (SELECT id FROM accounts WHERE sex = 'M');\n"];
 migrations.push("ALTER TABLE accounts ADD COLUMN psych_required INTEGER NOT NULL DEFAULT 0 CHECK (psych_required IN (0, 1))");
 migrations.push("ALTER TABLE accounts ADD COLUMN archived_at INTEGER");
+migrations.push("ALTER TABLE onboarding_tasks ADD COLUMN employee_reported INTEGER CHECK (employee_reported IN (0, 1))");
 
 function createWorker(Response) {
 /* The deployment build substitutes the route data and the two static assets. */
@@ -926,7 +927,7 @@ async function staffRecentActivity(db, owner) {
     db.prepare(`SELECT e.employee_id, e.action, e.occurred_at, a.full_name, t.title
       FROM workflow_events e JOIN accounts a ON a.id=e.employee_id
       JOIN onboarding_tasks t ON t.employee_id=e.employee_id AND t.position=e.position
-      WHERE a.issued_by=? AND a.role='employee' AND e.action IN ('submit','return','approve','done')
+      WHERE a.issued_by=? AND a.role='employee' AND e.action IN ('submit','return','approve','done','employee_report')
       ORDER BY e.occurred_at DESC, e.id DESC LIMIT 5`).bind(owner).all(),
     db.prepare(`SELECT title,href,created_at FROM engagement_notices
       WHERE account_id=? ORDER BY created_at DESC, id DESC LIMIT 5`).bind(owner).all(),
@@ -1635,7 +1636,13 @@ const ukoTaskDescriptions = {
   11: "Кадровик УКО отмечает готовность кампусной карты.",
   12: "Кадровик УКО отмечает оформление получения заработной платы.",
 };
-const taskDescription = task => ukoTaskDescriptions[task.position] ?? task.description;
+const employeeReports = {
+  11: { yes: "Карта получена", no: "Карта не получена", button: "Отметить получение карты",
+    instruction: "Когда получите кампусную карту, отметьте получение в этом этапе." },
+  12: { yes: "Заявление подано", no: "Заявление не подано", button: "Отметить подачу заявления",
+    instruction: "После подачи заявления на оформление получения заработной платы отметьте это в данном этапе." },
+};
+const taskDescription = task => employeeReports[task.position]?.instruction ?? ukoTaskDescriptions[task.position] ?? task.description;
 const demoRecordedPositions = [...demoRecordedDuties].map(role => staffDuties[role][1]);
 const owners = Object.fromEntries(Object.values(staffDuties).map(([label, position]) => [position, label]));
 const ukoContact = "+7 (499) 943-93-52 (УКО)";
@@ -1761,6 +1768,7 @@ async function eventsFor(db, employeeId, position) {
 }
 
 const actions = {
+  employee_report: "Обновлён статус от НПР",
   submit: "Отправлено на проверку", return: "Возвращено", approve: "Согласовано",
   ready: "Этап открыт", reopen: "Отмечено как непройденное", waiting: "Этап ждёт выполнения обязательной процедуры", military_required: "Воинский учёт требуется", military_skipped: "Воинский учёт не требуется", done: "Выполнено", export: "Сформирована выгрузка для 1С",
 };
@@ -1805,6 +1813,14 @@ function waitingReason(position) {
 }
 
 
+function employeeReportStatus(task) {
+  const report = employeeReports[task.position];
+  if (!report) return "";
+  const { employee_reported: recorded, status } = task;
+  const label = recorded === 1 ? report.yes : status === "done" && recorded == null ? "Отметки НПР нет" : report.no;
+  return `<span class="status status-${recorded === 1 ? "done" : "waiting"}">${label}</span>`;
+}
+
 function specialTaskControls(user, employee, task, routeTasks) {
   const details = employee.details ?? {};
   const employeeRole = user.role === "employee";
@@ -1823,7 +1839,7 @@ ${employeeRole && ready && task.status === "ready" ? buttonForm(url + "complete/
     const acknowledged = task.status === "done";
     const canAcknowledge = employeeRole && task.status === "ready" && routeTasks.some(item => item.position === 8 && item.status === "done");
     return section(`<h2>Ознакомление с приказом о приёме</h2>
-${acknowledged ? "" : '<p class="status late"><strong>ЗАБЕРИТЕ ТД В ОТДЕЛЕ КАДРОВ</strong></p>'}
+${employeeRole && !acknowledged ? '<p class="status late"><strong>ЗАБЕРИТЕ ТД В ОТДЕЛЕ КАДРОВ</strong></p>' : ""}
 <p class="status ${acknowledged ? "status-done" : "late"}">${acknowledged ? "Ознакомился с приказом" : "Не ознакомился с приказом"}</p>
 ${canAcknowledge ? buttonForm(url + "complete/", "Ознакомился с приказом", task.revision) : ""}`);
   }
@@ -1832,10 +1848,22 @@ ${canAcknowledge ? buttonForm(url + "complete/", "Ознакомился с пр
     const cardReady = employee.card_status === "done";
     return section(`<h2>Рабочая учётная запись</h2>
 <p class="status ${completed ? "status-done" : task.status === "ready" ? "status-review status-loading" : "status-waiting"}">${completed ? "Оформлено" : task.status === "ready" ? "В оформлении" : "Ожидает ознакомления с приказом"}</p>
-<p>Срок оформления — до двух дней после ознакомления с приказом.${!completed && employee.work_due_at ? ` До ${html(promptDate(employee.work_due_at))} по московскому времени.` : ""}</p>
+${employeeRole ? `<p>Срок оформления — до двух дней после ознакомления с приказом.${!completed && employee.work_due_at ? ` До ${html(promptDate(employee.work_due_at))} по московскому времени.` : ""}</p>` : ""}
 ${employeeRole && completed ? `<dl class="credentials"><div><dt>Учебный логин</dt><dd><code>${html(details.work_login || "demo-" + employee.username)}</code></dd></div>
 <div><dt>Учебный пароль</dt><dd><code>${html(details.work_password || "Demo-access-2026")}</code></dd></div></dl>` : ""}
-<h3>Кампусная карта</h3><p class="status ${cardReady ? "status-done" : "late"}">${cardReady ? "Готова — заберите" : "Не готова"}</p>`);
+${employeeRole ? `<h3>Кампусная карта</h3><p class="status ${employee.card_received || cardReady ? "status-done" : "late"}">${employee.card_received ? "Карта получена" : cardReady ? "Готова — заберите" : "Не готова"}</p>` : ""}`);
+  }
+  const report = employeeReports[task.position];
+  if (report) {
+    const recorded = task.employee_reported === 1;
+    const update = employeeRole && task.status === "ready" ? buttonForm(url + "employee-report/",
+      recorded ? "Отменить отметку" : report.button, task.revision,
+      `<input type="hidden" name="reported" value="${recorded ? "0" : "1"}">`, recorded) : "";
+    const confirm = staffOnly(user) && task.status === "ready"
+      ? recorded ? buttonForm(url + "complete/", "Подтвердить выполнение", task.revision)
+        : '<button type="button" class="button button-outline" disabled>Подтвердить выполнение</button>'
+      : "";
+    return section(`<h2>Статус от НПР</h2><p>${employeeReportStatus(task)}</p>${update}${confirm}`);
   }
   return "";
 }
@@ -1853,7 +1881,7 @@ function taskPage(user, employee, task, files, events, location, routeTasks, mes
     const latest = versions[0];
     const correctionRequired = requiredRepairs.has(slot) && (!latest || latest.id === requiredRepairs.get(slot));
     return `<section class="file-slot"><h3>${html(item.label)}</h3>
-<p class="muted">${item.required ? "Обязательно" : "По необходимости"}${item.url ? ` · <a href="${html(item.url)}">Бланк или инструкция</a>` : ""}</p>
+<p class="muted">${item.required ? "Обязательно" : "По необходимости"}${isEmployee && item.url ? ` · <a href="${html(item.url)}">Бланк или инструкция</a>` : ""}</p>
 ${correctionRequired ? '<p class="errorlist">Нужна новая версия файла.</p>' : ""}
 ${latest ? `<p class="file-name"><a href="/workflow-file/${latest.id}/">${html(latest.original_name)}</a></p>
 ${versions.length > 1 ? `<details><summary>Предыдущие версии</summary><ul>${versions.slice(1).map(file => `<li><a href="/workflow-file/${file.id}/">${html(file.original_name)}</a> · ${html(promptDate(file.uploaded_at))}</li>`).join("")}</ul></details>` : ""}` : '<p class="muted">Файл ещё не загружен.</p>'}
@@ -1873,7 +1901,7 @@ ${buttonForm(url + "approve/", "Согласовать комплект", task.r
 ${buttonForm(url + "return/", "Вернуть на исправление", task.revision,
       `<fieldset><legend>Позиции для исправления</legend>${spec.map((item, index) => `<label class="check-option"><input type="checkbox" name="slot" value="${index}">${html(item.label)}</label>`).join("")}</fieldset>
       ${textarea("comment", "Комментарий для сотрудника").replace("<textarea", "<textarea required")}`, true)}</section>` : "";
-  const confirm = task.position > 1 && ![8,9].includes(task.position) && task.status === "ready" && canConfirmTask(user, task.position)
+  const confirm = task.position > 1 && ![8,9].includes(task.position) && !employeeReports[task.position] && task.status === "ready" && canConfirmTask(user, task.position)
     ? `<section class="panel form-panel">${buttonForm(url + "complete/", "Подтвердить выполнение", task.revision,
       '<div class="field"><label for="completed_on">Дата выполнения (по необходимости)</label><input id="completed_on" name="completed_on" type="date"></div>')}</section>` : "";
   const wizard = isEmployee ? wizardLayout(employee, task, routeTasks) : null;
@@ -1881,15 +1909,15 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
   return page(task.title, `${wizard?.header ?? `<a class="back" href="${backlink}">${user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>`}
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 <p><span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></p>
-${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && !employee.sex ? "Кадровик уточнит пол и необходимость воинского учёта в карточке сотрудника." : waitingReason(task.position))}</p>` : ""}</div>
+${!staffOnly(user) && task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && !employee.sex ? "Кадровик уточнит пол и необходимость воинского учёта в карточке сотрудника." : waitingReason(task.position))}</p>` : ""}</div>
 ${isEmployee && task.position > 1 && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
 ${isEmployee ? `<p><a href="/pass-request/">Разовый пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
-<div class="stack"><section class="panel form-panel"><h2>Инструкция</h2>
+<div class="stack">${!staffOnly(user) ? `<section class="panel form-panel"><h2>Инструкция</h2>
 ${task.position === 2 && employee.sex !== "M" ? `<p>${employee.sex === "F" ? "Этот этап не входит в маршрут сотрудника." : "Обратитесь в УКО, если нужно уточнить сведения."}</p>`
   : `<p>${html(taskDescription(task))}</p>${locationInfo(task.position, location)}`}
 ${task.position > 1 ? taskLinks(task) : ""}
-${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть учебное направление</a></p>' : ""}</section>
+${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть учебное направление</a></p>' : ""}</section>` : ""}
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${documents}${submit}</section>` : ""}
 ${review}${confirm}${specialTaskControls(user,employee,task,routeTasks)}${wizard ? `<details class="panel form-panel"><summary>История этапа</summary>${eventList(events)}</details>`
   : `<section class="panel form-panel"><h2>История этапа</h2>${eventList(events)}</section>`}</div>${wizard?.footer ?? ""}`,
@@ -2069,7 +2097,7 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       position === 10 ? env.DB.prepare(`SELECT MAX(occurred_at) AS completed_at FROM workflow_events
         WHERE employee_id=? AND position=9 AND to_status='done'`).bind(employee.id).first() : null,
     ]);
-    return taskPage(account, { ...employee, details, card_status: card?.status,
+    return taskPage(account, { ...employee, details, card_status: card?.status, card_received: card?.employee_reported === 1,
       work_due_at: order?.completed_at ? order.completed_at + 2 * 86400000 : null },
     task, hideFiles ? [] : files, events, locations[position], routeTasks.map(item => visibleMilitaryTask(employee, item)), reason, status);
   };
@@ -2105,6 +2133,24 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       ON CONFLICT(employee_id) DO UPDATE SET contract_ready=1`).bind(employee.id).run();
     return redirect(url);
   }
+  if (action === "employee-report") {
+    const report = employeeReports[position];
+    const value = form.get("reported");
+    if (!employeeRole || !report || task.status !== "ready" || !["0", "1"].includes(value)) {
+      return problem("Действие недоступно", "Статус доступно отметить сотруднику на открытом этапе.", 403, account);
+    }
+    const recorded = Number(value);
+    if (task.employee_reported === recorded) return redirect(url);
+    const [result] = await env.DB.batch([
+      env.DB.prepare(`UPDATE onboarding_tasks SET employee_reported=?, revision=revision+1
+        WHERE employee_id=? AND position=? AND revision=? AND status='ready'`)
+        .bind(recorded, employee.id, position, task.revision),
+      env.DB.prepare(`INSERT INTO workflow_events(employee_id, position, actor_id, action, occurred_at, note)
+        SELECT ?, ?, ?, 'employee_report', ?, ? WHERE changes()=1`)
+        .bind(employee.id, position, account.id, Date.now(), recorded ? report.yes : report.no),
+    ]);
+    return result.meta.changes ? redirect(url) : show("Данные обновились. Проверьте карточку и повторите действие.", 409);
+  }
   let status;
   let comment = "";
   let corrections = [];
@@ -2136,6 +2182,9 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       corrections = slots.map(slot => ({ slot, version: files.find(file => file.slot === slot)?.id ?? null }));
     }
   } else if (action === "complete" && position > 1 && task.status === "ready" && ((![8,9].includes(position) && canConfirmTask(account, position)) || (employeeRole && position===8 && (await detailsFor(env.DB,employee.id)).contract_ready) || (employeeRole && position===9 && (await taskFor(env.DB,employee.id,8))?.status==="done"))) {
+    if (employeeReports[position] && task.employee_reported !== 1) {
+      return show("Дождитесь отметки сотрудника.", 409);
+    }
     const day = form.get("completed_on") ?? "";
     if (day && !validDay(day)) return show("Проверьте дату выполнения.", 400);
     if (day) comment = "Дата выполнения — " + day.split("-").reverse().join(".");
@@ -2210,7 +2259,8 @@ ${employeeDetailsFields(values, employee.department)}
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
 <ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && (employee.sex !== "F" || task.position !== 2)).map(task => `
-<li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span></li>`).join("")}</ul></section>
+<li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span>
+${employeeReportStatus(task)}</li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
 ${buttonForm(`/staff/route/${employee.id}/sex/`, "Сохранить пол", undefined,
   employeeSexFields(employee.sex, "edit"), true)}
@@ -2404,7 +2454,7 @@ ${rows.map((item, index) => `<fieldset class="file-slot stack"><legend>Пози�
 async function workflowHandle(request, env, url) {
   const path = url.pathname;
   const routeMatch = /^\/staff\/route\/([0-9a-f-]{36})\/(?:(export|reset|schedule|sex|details)\/)?$/.exec(path);
-  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|navigate|contract-ready|reopen)\/)?$/.exec(path);
+  const taskMatch = /^\/workflow\/([0-9a-f-]{36})\/(\d{1,2})\/(?:(upload|submit|return|approve|complete|navigate|contract-ready|reopen|employee-report)\/)?$/.exec(path);
   const fileMatch = /^\/workflow-file\/(\d+)\/$/.exec(path);
   const setup = ["/staff/duties/", "/staff/directory/", "/staff/templates/", "/staff/categories/"];
   const basic = [...setup, "/demo-admin/", "/duties/", "/employee/history/", "/employee/steps/"].includes(path);
