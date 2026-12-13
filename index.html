@@ -52,6 +52,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.-->
 <title>Онбординг сотрудника · HTML-демо</title>
 <link rel="icon" href="data:,">
 <style>
+[data-archived-row]:focus { outline: 2px solid #235b45; outline-offset: -2px; }
+
 body:has(.cabinet-switcher) { padding-bottom: 5rem; }
 .cabinet-switcher { position: fixed; inset: auto max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) auto; z-index: 20; padding: .3rem; background: #fff; border: 1px solid #c9d8cd; border-radius: .9rem; box-shadow: 0 5px 20px #15362625; }
 .cabinet-switcher-expanded, .cabinet-switcher-form { display: flex; align-items: center; gap: .2rem; }
@@ -939,7 +941,7 @@ async function staffRecentActivity(db, owner) {
   })).concat(notices.results).sort((a, b) => b.created_at - a.created_at).slice(0, 5);
 }
 
-function staffPage(account, employees, filters, activity) {
+function staffPage(account, employees, filters, activity, justArchived) {
   const labels = account.category_labels ?? routes.labels;
   const all = employees.map(employee => {
     const tasks = employee.task_states.split(",").map(entry => {
@@ -988,14 +990,17 @@ function staffPage(account, employees, filters, activity) {
   const hidden = names => names.map(name => `<input type="hidden" name="${name}" value="${html(filters[name])}">`).join("");
   const roster = visible.length ? `<div class="table-wrap"><table><thead><tr>
 <th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Прогресс</th><th scope="col">${filters.view === "archive" ? "Дата архивации" : "Срок и статус"}</th><th scope="col">Комплект</th><th scope="col">Доступ</th>
-</tr></thead><tbody>${visible.map(employee => `<tr class="${employee.overdue ? "route-overdue" : employee.finished ? "route-completed" : ""}">
+</tr></thead><tbody>${visible.map(employee => {
+    const focus = filters.view === "archive" && employee.id === justArchived;
+    return `<tr class="${employee.overdue ? "route-overdue" : employee.finished ? "route-completed" : ""}"${focus ? ' data-archived-row tabindex="-1"' : ""}>
 <td><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a><small>${html(employee.department)}</small></td>
 <td>${html(labels[employee.route_type])}</td><td><strong>${employee.percent}%</strong><progress max="100" value="${employee.percent}" aria-label="Прогресс ${html(employee.full_name)}"></progress></td>
 <td>${employee.archived_at ? `<span class="status status-done">В архиве</span><small>${businessDay(moscowDay(new Date(employee.archived_at)))}</small>`
   : employee.finished ? '<span class="status status-done">Ожидает переноса в архив</span>' : `${employee.due_date ? businessDay(employee.due_date) : "—"}${employee.overdue ? '<br><span class="status late">Просрочено</span>' : ""}`}</td>
 <td><span class="status status-${html(employee.package_status)}">${html(statuses[employee.package_status])}</span></td>
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
-</tr>`).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
+</tr>`;
+  }).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
   return page("Кабинет УКО", `<header class="workspace-heading"><div>
 <p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
 <div class="actions">${cabinetGuide(account, "hr")}<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></header>
@@ -1596,7 +1601,7 @@ async function handle(request, env) {
       LEFT JOIN onboarding_details d ON d.employee_id=a.id
       WHERE a.issued_by=? AND a.role='employee'`).bind(account.id).all();
     const [labels, activity] = await Promise.all([categoryLabels(env.DB, account.id), staffRecentActivity(env.DB, account.id)]);
-    return staffPage({ ...account, category_labels: labels }, results, filters, activity);
+    return staffPage({ ...account, category_labels: labels }, results, filters, activity, query.get("archived"));
   }
   if (path === "/staff/new/") {
     const staffAccount = { ...account, category_labels: await categoryLabels(env.DB, account.id) };
@@ -2316,8 +2321,7 @@ ${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый па
 ${progress.finished || employee.archived_at ? `<section class="panel form-panel stack" aria-labelledby="archive-route-heading">
 <h2 id="archive-route-heading">Архив маршрута</h2>
 ${employee.archived_at ? '<p class="status status-done" role="status">Маршрут в архиве УКО</p>'
-  : buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив", undefined,
-    '<input type="hidden" name="return_to" value="route">')}
+  : buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив")}
 </section>` : ""}
 <section class="panel form-panel"><h2>История маршрута</h2>${eventList(events, true)}</section></div>`, { account, status: message ? 400 : 200 });
 }
@@ -2535,9 +2539,8 @@ async function workflowHandle(request, env, url) {
     if (routeMatch) {
       if (!match[2] && request.method === "GET") return staffRoute(env, account, employee);
       if (match[2] === "archive" && request.method === "POST") {
-        const form = await readForm(request);
-        const returnPath = form?.get("return_to") === "route" ? `/staff/route/${employee.id}/` : taskUrl(employee, 12);
-        return archiveEmployeeRoute(env.DB, account, employee, returnPath);
+        const archive = new URLSearchParams({ view: "archive", archived: employee.id });
+        return archiveEmployeeRoute(env.DB, account, employee, `/staff/?${archive}`);
       }
       if (match[2] === "export" && request.method === "POST") return staffExport(env, account, employee);
       if (match[2] === "reset" && request.method === "POST") return resetEmployee(env, account, employee, url.origin);
@@ -3839,8 +3842,14 @@ function browserBindings(database) {
       document.body.prepend(notice);
     }
     renderedPath = path;
-    window.scrollTo(0, 0);
     initializePageControls();
+    const archivedRow = document.querySelector("[data-archived-row]");
+    if (archivedRow) {
+      archivedRow.focus({ preventScroll: true });
+      archivedRow.scrollIntoView({ block: "center", inline: "nearest" });
+    } else {
+      window.scrollTo(0, 0);
+    }
   }
 
   async function download(response) {
