@@ -1016,7 +1016,7 @@ function staffPage(account, employees, filters, activity, justArchived) {
   ];
   const hidden = names => names.map(name => `<input type="hidden" name="${name}" value="${html(filters[name])}">`).join("");
   const roster = visible.length ? `<div class="table-wrap"><table><thead><tr>
-<th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Прогресс</th><th scope="col">${filters.view === "archive" ? "Дата архивации" : "Срок и статус"}</th><th scope="col">Комплект</th><th scope="col">Доступ</th>
+<th scope="col">Сотрудник</th><th scope="col">Категория</th><th scope="col">Прогресс</th><th scope="col">${filters.view === "archive" ? "Дата архивации" : "Срок и статус"}</th><th scope="col">Доступ</th>
 </tr></thead><tbody>${visible.map(employee => {
     const focus = filters.view === "archive" && employee.id === justArchived;
     return `<tr class="${employee.overdue ? "route-overdue" : employee.finished ? "route-completed" : ""}"${focus ? ' data-archived-row tabindex="-1"' : ""}>
@@ -1024,7 +1024,6 @@ function staffPage(account, employees, filters, activity, justArchived) {
 <td>${html(labels[employee.route_type])}</td><td><strong>${employee.percent}%</strong><progress max="100" value="${employee.percent}" aria-label="Прогресс ${html(employee.full_name)}"></progress></td>
 <td>${employee.archived_at ? `<span class="status status-done">В архиве</span><small>${businessDay(moscowDay(new Date(employee.archived_at)))}</small>`
   : employee.finished ? '<span class="status status-done">Ожидает переноса в архив</span>' : `${employee.due_date ? businessDay(employee.due_date) : "—"}${employee.overdue ? '<br><span class="status late">Просрочено</span>' : ""}`}</td>
-<td><span class="status status-${html(employee.package_status)}">${html(statuses[employee.package_status])}</span></td>
 <td><span class="status status-${employee.must_change ? "waiting" : "done"}">${employee.must_change ? "Ожидает смены пароля" : "Пароль изменён"}</span></td>
 </tr>`;
   }).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
