@@ -1148,13 +1148,13 @@ ${employee.lateStages.length ? `<span class="status late">Просроченны
   : employee.overdue ? `<span class="status late">Срок ${businessDay(employee.due_date)}</span>` : ""}
 <span class="muted">${reason.join(" · ")}</span></div></div>
 ${employee.lateStages.length ? stageDeadlines(employee, employee.lateStages) : ""}</li>`;
-  }).join("")}</ul>` : '<p class="muted">По выбранному фильтру задач нет.</p>'}</section>
+  }).join("")}</ul>` : ''}</section>
 <section id="uko-roster" class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Сотрудники${filters.attention ? " · " + attentionViews[filters.attention][0] : ""}</h2>
 <form class="filter-form" action="/staff/" method="get">${hidden(["stats", "period", "from", "to"])}
 <div class="field"><label for="roster-search">Поиск по ФИО или кафедре</label><input id="roster-search" type="search" name="q" value="${html(filters.q)}"></div>
 <div class="field"><label for="roster-view">Список</label><select id="roster-view" name="view">${Object.entries(views).map(([view,[name, match]]) => `<option value="${view}"${view === filters.view ? " selected" : ""}>${name} (${all.filter(match).length})</option>`).join("")}</select></div>
 <div class="field"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
-<div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"По убыванию",asc:"По возрастанию"},"Выберите",filters.order)}</select></div>
+<div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"От большего к меньшему",asc:"От меньшего к большему"},"Выберите",filters.order)}</select></div>
 <div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(selectableCategories(labels), "Все доступные категории", filters.category)}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>${roster}</section><section id="uko-overview" class="panel dash-metrics uko-metrics" aria-label="Сводка кабинета">
 ${metrics.map(([label, total, description, href]) => {
@@ -1253,12 +1253,12 @@ function employeeDetailsFields(values, currentDepartment = "") {
     ? [currentDepartment, ...fuDepartments] : fuDepartments;
   return `${field("full_name", "Фамилия, имя и отчество", { value: values.fullName })}
 <div class="field"><label for="department">Кафедра или подразделение</label><select required name="department" id="department">${options(Object.fromEntries(available.map(name => [name, name])), "Выберите кафедру или подразделение", values.department)}</select>
-<small><a href="https://www.fa.ru/university/structure/scientific-educational-departments/">Научно-образовательные подразделения</a> · <a href="https://www.fa.ru/university/structure/">Организационная структура</a></small></div>
+</div>
 <div class="date-fields">${field("passport_series", "Серия паспорта", { max: 4, pattern: "[0-9]{4}", inputMode: "numeric", value: values.passportSeries })}
 ${field("passport_number", "Номер паспорта", { max: 6, pattern: "[0-9]{6}", inputMode: "numeric", value: values.passportNumber })}</div>
 ${field("email", "Электронная почта", { type: "email", value: values.email })}
 ${field("phone", "Телефон", { type: "tel", value: values.phone })}
-${field("education", "Образование", { value: values.education })}`;
+`;
 }
 
 function newEmployeePage(account, values = {}, message, status = 200) {
@@ -1435,7 +1435,7 @@ function employeeDetailsValues(form) {
     passportNumber: formValue(form, "passport_number"),
     email: formValue(form, "email"),
     phone: formValue(form, "phone"),
-    education: formValue(form, "education"),
+
   };
 }
 
@@ -1444,7 +1444,7 @@ function validEmployeeDetails(values, currentDepartment = "") {
     && (fuDepartments.includes(values.department) || (currentDepartment && values.department === currentDepartment))
     && /^\d{4}$/.test(values.passportSeries) && /^\d{6}$/.test(values.passportNumber)
     && /^[^\s@]+@[^\s@]+$/.test(values.email) && values.email.length <= 150
-    && values.phone && values.phone.length <= 150 && values.education && values.education.length <= 150);
+    && values.phone && values.phone.length <= 150);
 }
 
 async function issueEmployee(db, account, form, origin) {
@@ -1476,7 +1476,7 @@ async function issueEmployee(db, account, form, origin) {
       (id, username, password_hash, role, must_change, full_name, department, route_type, issued_by, created_at, due_date, document_spec, start_date, military_required, position_title, competition)
       VALUES (?, ?, ?, 'employee', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(values.id, username, await passwordHash(password), values.fullName, values.department, values.routeType, account.id, Date.now(), values.dueDate, JSON.stringify(spec), values.startDate, Number(values.militaryRequired), values.positionTitle, Number(values.competition)),
-    db.prepare("INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone,education) VALUES (?,?,?,?,?,?)").bind(values.id,values.passportSeries,values.passportNumber,values.email,values.phone,values.education),
+    db.prepare("INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone) VALUES (?,?,?,?,?)").bind(values.id,values.passportSeries,values.passportNumber,values.email,values.phone),
     ...tasks.map(task => db.prepare("INSERT INTO onboarding_tasks (employee_id, position, title, description, status, resources) VALUES (?, ?, ?, ?, ?, ?)").bind(
       values.id, task.position, task.title, task.description,
       task.code === "military" && values.militaryRequired === "0" ? "skipped" : task.status,
@@ -1584,7 +1584,7 @@ function passProfile(employee, details) {
     "ФИО": employee.full_name, "Кафедра или подразделение": employee.department,
     "Телефон": details.phone, "Почта": details.email,
     "Серия паспорта": details.passport_series, "Номер паспорта": details.passport_number,
-    "Образование": details.education,
+
   };
 }
 
@@ -1774,7 +1774,7 @@ async function handle(request, env) {
     const filters = {
       q: (query.get("q") ?? "").trim().slice(0, 120),
       category: choice("category", Object.keys(routes.labels)).replace(/^research$/, "faculty"),
-      sort: choice("sort", ["date", "deadline", "progress"], "date"),
+      sort: choice("sort", ["date", "deadline", "progress"], "progress"),
       order: choice("order", ["asc", "desc"], "desc"),
       view: choice("view", ["active", "overdue", "archive"], "active"),
       attention: choice("attention", ["all", "overdue", "review", "passes", "idle"], ""),
@@ -2525,11 +2525,11 @@ async function updateEmployeeDetails(request, env, account, employee) {
   const [updated] = await db.batch([
     db.prepare("UPDATE accounts SET full_name=?, department=? WHERE id=? AND issued_by=?")
       .bind(values.fullName, values.department, employee.id, account.id),
-    db.prepare(`INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone,education)
-      SELECT id,?,?,?,?,? FROM accounts WHERE id=? AND issued_by=?
+    db.prepare(`INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone)
+      SELECT id,?,?,?,? FROM accounts WHERE id=? AND issued_by=?
       ON CONFLICT(employee_id) DO UPDATE SET passport_series=excluded.passport_series, passport_number=excluded.passport_number,
-      email=excluded.email, phone=excluded.phone, education=excluded.education`)
-      .bind(values.passportSeries, values.passportNumber, values.email, values.phone, values.education, employee.id, account.id),
+      email=excluded.email, phone=excluded.phone`)
+      .bind(values.passportSeries, values.passportNumber, values.email, values.phone, employee.id, account.id),
   ]);
   if (!updated.meta.changes) return problem("Карточка недоступна", "Откройте список сотрудников.", 404, account);
   return redirect(`/staff/route/${employee.id}/`);
@@ -2551,10 +2551,10 @@ async function staffRoute(env, account, employee, submittedValues, message) {
   const medical = tasks.find(task => task.position === 3);
   const values = submittedValues ?? { fullName: employee.full_name, department: employee.department,
     passportSeries: details.passport_series, passportNumber: details.passport_number,
-    email: details.email, phone: details.phone, education: details.education };
+    email: details.email, phone: details.phone };
   const pass = details.pass_state ?? "none";
-  return page("Маршрут сотрудника", `<p><a class="back" href="/staff/">К сотрудникам</a></p><div class="workspace-heading"><div><p class="kicker">Кабинет УКО</p>
-<h1>${html(employee.full_name)}</h1><p class="muted">Кафедра: ${html(employee.department)}</p>
+  return page("Маршрут сотрудника", `<p><a class="back" href="/staff/">К сотрудникам</a></p><div class="workspace-heading"><div>
+<h1>${html(employee.full_name)}</h1><p class="muted">Кафедра или подразделение: ${html(employee.department)}</p>
 <p><strong class="status ${progress.finished ? "status-done" : progress.overdue ? "late" : "status-waiting"}">${employee.archived_at ? "В архиве" : progress.finished ? "Завершён · ожидает переноса в архив" : progress.overdue ? "Просрочено" : "Оформление продолжается"}</strong></p>
 </div></div>
 <div class="stack">
@@ -2565,7 +2565,7 @@ ${pass !== "none" ? `<section class="panel pass-panel card-pass"><div><h2>Раз
 <section class="panel form-panel"><h2>Сведения о сотруднике</h2>
 <dl class="pass-data employee-data"><div><dt>Должность</dt><dd>ППС</dd></div><div><dt>Паспорт</dt><dd>${details.passport_series || details.passport_number ? `<details><summary><span aria-hidden="true">••••</span> Показать</summary>${html([details.passport_series, details.passport_number].filter(Boolean).join(" "))}</details>` : "—"}</dd></div>
 <div><dt>Почта</dt><dd>${html(details.email || "—")}</dd></div>
-<div><dt>Телефон</dt><dd>${html(details.phone || "—")}</dd></div><div><dt>Образование</dt><dd>${html(details.education || "—")}</dd></div></dl>
+<div><dt>Телефон</dt><dd>${html(details.phone || "—")}</dd></div></dl>
 <details${message ? " open" : ""}><summary>Редактировать карточку</summary>
 <form action="/staff/route/${employee.id}/details/" method="post" class="stack">${errorMessage(message)}
 ${employeeDetailsFields(values, employee.department)}
