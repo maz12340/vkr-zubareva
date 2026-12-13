@@ -575,6 +575,20 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
   .pps-route .next-card h2 { font-size: 1.3rem; }
   .phase-panel > summary { flex-wrap: wrap; }
 }
+#analytics-roster .attention-filters {
+  display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); grid-auto-rows: 1fr;
+}
+#analytics-roster .attention-filters .button {
+  padding: .5rem .3rem; text-align: center; white-space: normal; overflow-wrap: anywhere;
+}
+.analytics-charts nav[aria-label="Период графика"] .button { min-width: 6rem; }
+.analytics-status-list li a:any-link { color: inherit; background: transparent; text-decoration: none; }
+@media (max-width: 1200px) {
+  #analytics-roster .attention-filters { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 620px) {
+  #analytics-roster .attention-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 </style>
 </head>
 <body>
@@ -1008,7 +1022,7 @@ const cabinetGuides = {
   employee: [
     ["Следующее действие", "Карточка подсказывает, что можно сделать сейчас, и открывает нужный этап. Если документы проверяет УКО, статус изменится после решения.", "employee-next"],
     ["Прогресс и этапы", "Индикатор обновляется по мере прохождения. В списке можно открыть доступный этап и посмотреть его статус.", "employee-progress"],
-    ["Разовый пропуск", "По кнопке «Разовый пропуск» можно подать заявку, узнать её статус и подтвердить получение.", "employee-pass"],
+    ["Разовый пропуск", "По кнопке «Заказать пропуск» можно подать заявку, узнать её статус и подтвердить получение.", "employee-pass"],
   ],
 };
 
@@ -1089,20 +1103,20 @@ function staffPage(account, employees, filters, activity, justArchived) {
   ];
   const hidden = names => names.map(name => `<input type="hidden" name="${name}" value="${html(filters[name])}">`).join("");
   const roster = visible.length ? `<div class="table-wrap"><table><thead><tr>
-<th scope="col">Сотрудник</th><th scope="col">Текущий этап</th><th scope="col">Ждёт кого</th><th scope="col">Прогресс</th><th scope="col">${filters.view === "archive" ? "Дата архивации" : "Срок и статус"}</th>
+<th scope="col">Сотрудник</th><th scope="col">Текущий этап</th><th scope="col">Прогресс</th><th scope="col">${filters.view === "archive" ? "Дата архивации" : "Срок и статус"}</th>
 </tr></thead><tbody>${visible.map(employee => {
     const focus = filters.view === "archive" && employee.id === justArchived;
     return `<tr class="${employee.overdue ? "route-overdue" : employee.finished ? "route-completed" : ""}"${focus ? ' data-archived-row tabindex="-1"' : ""}>
 <td><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a><small>${html(employee.department)}${employee.position_title ? " · " + html(employee.position_title) : ""}</small></td>
 <td>${employee.next && !employee.finished ? html(employee.next.title) : "—"}
 ${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">Просроченные этапы: ${employee.lateStages.length}</a></small>` : ""}</td>
-<td>${employee.next && !employee.finished ? html(employee.next.actor) : "—"}</td><td><strong>${employee.percent}%</strong><progress max="100" value="${employee.percent}" aria-label="Прогресс ${html(employee.full_name)}"></progress></td>
+<td><strong>${employee.percent}%</strong><progress max="100" value="${employee.percent}" aria-label="Прогресс ${html(employee.full_name)}"></progress></td>
 <td>${employee.archived_at ? `<span class="status status-done">В архиве</span><small>${businessDay(moscowDay(new Date(employee.archived_at)))}</small>`
   : employee.finished ? '<span class="status status-done">Ожидает переноса в архив</span>' : `${employee.due_date ? deadlineText(employee.due_date) : "—"}${employee.overdue ? '<br><span class="status late">Просрочено</span>' : ""}`}</td>
 </tr>`;
   }).join("")}</tbody></table></div>` : '<p class="empty muted">В этом списке пока нет маршрутов.</p>';
   return page("Кабинет УКО", `<header class="workspace-heading"><div>
-<p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
+<p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1></div>
 <div class="actions">${cabinetGuide(account, "hr")}<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></header>
 <div class="stack">
 <section id="uko-attention" class="panel queue-panel"><h2>Ждут моего действия</h2>
@@ -1583,7 +1597,7 @@ async function extraCabinet(request, env, url) {
   const next = hr ? { requested: "collected", collected: "issued", issued: "ready" }[state]
     : { none: "requested", ready: "received" }[state];
   const labels = {
-    requested: "Отправить заявку в УКО", collected: "Отметить «Данные забраны»",
+    requested: "Заказать пропуск", collected: "Отметить «Данные забраны»",
     issued: "Зарегистрировать заказ пропуска", ready: "Отметить готовность пропуска",
     received: "Подтвердить получение",
   };
@@ -2157,7 +2171,7 @@ ${!finalStatus(task.status) && task.status !== "waiting" && deadline ? `<p>${dea
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && militaryRequired(employee) == null ? "УКО уточнит необходимость воинского учёта." :
     "Сначала завершите: " + (blockedTaskNames(employee, task.position, routeTasks).join(", ") || "предыдущий обязательный этап") + ".")}</p>` : ""}</div>
 ${isEmployee && task.position > 1 && !binaryProcedure(task.position) && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
-${isEmployee ? `<p><a href="/pass-request/">Разовый пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
+${isEmployee ? `<p><a href="/pass-request/">Заказать пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
 <div class="stack">${!staffOnly(user) ? `<section class="panel form-panel"><h2>Инструкция</h2>
 ${task.position === 2 && militaryRequired(employee) !== 1 ? `<p>${militaryRequired(employee) === 0 ? "Этот этап не входит в маршрут сотрудника." : "Обратитесь в УКО, если нужно уточнить сведения."}</p>`
@@ -3246,7 +3260,7 @@ function routeProgress(tasks, demo = false) {
 
 function employeeNavigation(path) {
   const links = [
-    ["/employee/checklist/", "Мой чек-лист"], ["/employee/progress/", "Мой прогресс"],
+    ["/employee/checklist/", "Чек-лист"], ["/employee/progress/", "Мой прогресс"],
   ];
   return `<nav class="employee-nav" aria-label="Кабинет сотрудника">${links.map(([href, label]) =>
     `<a href="${href}"${path === href ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
@@ -3328,8 +3342,8 @@ function checklistPage(account, tasks, locations) {
 <p><a href="/department/">Встречи с кафедрой</a> · <a href="/employee/resources/">Контакты</a></p>
 ${account.archived_at ? '<p class="status status-done">Карточка в архиве УКО</p>' :
   buttonForm("/employee/archive/", "Перенести в архив", undefined, "", true)}`;
-  return page("Мой путь оформления", `
-<div class="page-heading pps-welcome"><h1>Мой путь оформления</h1>
+  return page("Чек-лист", `
+<div class="page-heading pps-welcome"><h1>Чек-лист</h1>
 <p>${html(account.full_name)} · ${html(account.department)}${account.position_title ? " · " + html(account.position_title) : ""}</p>
 ${account.start_date ? `<p>Дата выхода <strong>${businessDay(account.start_date)}</strong>${account.competition ? " · Конкурс пройден" : ""}</p>` : ""}</div>
 <div class="route-overview pps-route"><section id="employee-next" class="panel form-panel next-card">${finished ? completed : current ?
@@ -3342,7 +3356,7 @@ ${actionable ? `<a class="button button-primary" href="${taskUrl(account, curren
 <section id="employee-progress" class="panel form-panel route-progress"><p class="eyebrow">Прогресс оформления</p>
 <p class="metric"><strong>${percent}%</strong><span>${done} из ${count} обязательных этапов</span></p>
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress></section></div>
-<div class="actions pps-secondary"><a id="employee-pass" class="button button-outline" href="/pass-request/">Разовый пропуск</a>${cabinetGuide(account, "employee")}</div>
+<div class="actions pps-secondary"><a id="employee-pass" class="button button-outline" href="/pass-request/">Заказать пропуск</a>${cabinetGuide(account, "employee")}</div>
 <div class="phase-sections">${phases.map(phase => {
     const summary = routeProgress(phase.tasks);
     return `<details class="panel task-panel phase-panel" id="phase-${phase.id}"${phase.tasks.includes(current) ? " open" : ""}>
@@ -3352,7 +3366,7 @@ ${actionable ? `<a class="button button-primary" href="${taskUrl(account, curren
 }
 
 const employeeLinks = [
-  ["/employee/checklist/", "Мой путь оформления"],
+  ["/employee/checklist/", "Чек-лист"],
   ["/employee/resources/", "Документы и контакты"], ["/visits/", "Визиты и встречи"],
 ];
 const configuredLinks = [
@@ -3361,7 +3375,7 @@ const configuredLinks = [
 ];
 function cabinLinks(account) {
   if (account.role === "employee") return employeeLinks;
-  if (staffOnly(account)) return [["/staff/", "Сотрудники"], ["/staff/analytics/", "Аналитика"], ["/visits/", "Визиты и пропуска"], ["/department/", "Кафедры и встречи"], ...configuredLinks];
+  if (staffOnly(account)) return [["/staff/", "Сотрудники"], ["/staff/analytics/", "Аналитика"], ["/visits/", "Заказать пропуск"], ["/department/", "Кафедры и встречи"], ...configuredLinks];
   if (account.duty === "admin") return [["/demo-admin/", "Администрирование"], ...configuredLinks];
   return [["/duties/", instructorDuties.has(account.duty) ? "Задачи инструктора" : "Задачи подразделения"]];
 }
@@ -3585,7 +3599,7 @@ function formValue(form, name) {
 }
 
 function formTime() {
-  return '<div class="field"><label for="starts_at">Дата и время (Москва)</label><input id="starts_at" name="starts_at" type="datetime-local" required></div>';
+  return '<div class="field"><label for="starts_at">Дата и время</label><input id="starts_at" name="starts_at" type="datetime-local" required></div>';
 }
 
 const visitStates = { open: "Свободно", requested: "Ожидает подтверждения", accepted: "Подтверждён", cancelled: "Отменён" };
@@ -3657,10 +3671,10 @@ async function visits(request, env, account, action) {
 ${row.pass_status !== "none" ? `<span class="status status-ready">${html(passStates[row.pass_status])}</span>` : ""}</p></div>
 <div class="actions">${controls.join("")}</div></article>`;
   }).join("");
-  return page("Визиты в УКО", `${sectionHeader(isEmployee ? "Визиты и встречи" : "Визиты в УКО", "Запись на приём и пропуск на конкретный визит. Кампусная карта оформляется отдельно.")}
+  return page(isEmployee ? "Визиты и встречи" : "Заказать пропуск", `${isEmployee ? sectionHeader("Визиты и встречи", "Запись на приём и пропуск на конкретный визит. Кампусная карта оформляется отдельно.") : ""}
 ${isEmployee ? '<p><a class="button button-outline" href="/department/">Онлайн-встречи с кафедрой</a></p>' : ""}
-<div class="stack">${isHr ? `<section class="panel form-panel"><h2>Открыть время для записи</h2>
-${buttonForm("/visits/publish/", "Опубликовать время", undefined, formTime() + field("location", "Адрес и кабинет"))}</section>` : ""}
+<div class="stack">${isHr ? `<section class="panel form-panel">
+${buttonForm("/visits/publish/", "Отправить", undefined, formTime() + field("location", "Адрес и кабинет"))}</section>` : ""}
 ${isEmployee && !canBook ? '<p class="panel form-panel muted">Запись откроется после согласования комплекта документов.</p>' : ""}
 ${visitCards || '<p class="panel form-panel muted">Доступных визитов и заявок пока нет.</p>'}</div>`, { account });
 }
