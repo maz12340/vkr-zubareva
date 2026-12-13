@@ -54,7 +54,19 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.-->
 <style>
 body:has(.cabinet-switcher) { padding-bottom: 5rem; }
 .cabinet-switcher { position: fixed; inset: auto max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) auto; z-index: 20; padding: .3rem; background: #fff; border: 1px solid #c9d8cd; border-radius: .9rem; box-shadow: 0 5px 20px #15362625; }
-.cabinet-switcher-form { display: flex; align-items: center; gap: .2rem; }
+.cabinet-switcher-expanded, .cabinet-switcher-form { display: flex; align-items: center; gap: .2rem; }
+.cabinet-switcher [hidden] { display: none; }
+.cabinet-switcher .role-choice.switcher-close { font-size: 1.15rem; min-width: 2rem; text-align: center; }
+@media (max-width: 400px) {
+  .cabinet-switcher .role-choice { padding-inline: .5rem; }
+}
+.uko-metrics { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0; padding: 0; overflow: hidden; }
+.uko-metrics .dash-metric { border-inline-start: 1px solid var(--line); }
+.uko-metrics a:hover { background: var(--soft); }
+.uko-metrics .dash-metric:focus-visible { outline-offset: -3px; }
+.uko-metrics small { color: var(--muted); }
+.attention-filters { margin: .85rem 0 .45rem; }
+#uko-attention .queue-item { gap: .5rem 1rem; overflow-wrap: anywhere; }
 .cabinet-switcher .role-choice { display: block; min-height: 2.45rem; padding: .48rem .7rem; border: 0; border-radius: .55rem; background: #f0f5f0; color: #204c3a; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; white-space: nowrap; text-align: left; }
 .cabinet-switcher summary.role-choice { display: list-item; }
 .cabinet-switcher .role-choice:hover { background: #e0eee4; }
@@ -306,15 +318,15 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
 .next-card { background: #f9f2e9; }
 .next-card h2 { margin-top: .35rem; }
 .next-card .button { margin-top: .85rem; }
-.phase-nav { margin: .8rem 0 1.15rem; }
-.phase-nav ol { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .5rem; list-style: none; margin: 0; padding: 0; }
-.phase-nav a { display: flex; gap: .5rem; align-items: center; padding: .55rem .65rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; height: 100%; color: var(--ink); text-decoration: none; line-height: 1.25; }
-.phase-nav a[aria-current="step"] { border-color: #b6a2ae; background: var(--soft); }
-.phase-nav strong, .phase-nav small { display: block; }
-.phase-nav strong { font-size: .83rem; }
-.phase-nav small { color: var(--muted); font-size: .75rem; margin-top: .2rem; }
-.phase-number { width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: #eee4e1; flex-shrink: 0; font-size: .77rem; font-weight: 750; }
-.phase-done .phase-number, a[aria-current="step"] .phase-number { background: var(--primary); color: #fff; }
+
+
+
+
+
+
+
+
+
 .phase-sections { display: grid; gap: .85rem; }
 .phase-panel { scroll-margin-top: 1rem; }
 .phase-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; align-items: baseline; }
@@ -336,7 +348,7 @@ progress::-moz-progress-bar { background: var(--primary); border-radius: 100px; 
   .demo-profile-grid { grid-template-columns: 1fr; }
   .demo-sample .muted { min-height: 0; }
   .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .phase-nav ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 }
 @media (max-width: 550px) {
   .route-overview, .demo-support-grid, .prep-grid, .date-fields { grid-template-columns: minmax(0, 1fr); }
@@ -498,10 +510,6 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .dash-metric { display: grid; align-content: start; gap: .2rem; padding: 1rem; text-decoration: none; }
 .dash-metric strong { font-size: 1.8rem; line-height: 1.15; color: var(--primary-dark); }
 .dash-metric:hover, .dash-metric:focus-visible { border-color: var(--primary); }
-.dash-panels { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; }
-.dash-panels > * { min-width: 0; align-self: start; }
-.dash-panels .actions { margin-top: .75rem; }
-.dash-panels .queue-item a { overflow-wrap: anywhere; }
 .dash-activity time { color: var(--muted); font-size: .82rem; }
 .cabinet-guide { position: fixed; inset: auto; z-index: 81; width: min(24rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 1.5rem); margin: 0; padding: 0; color: var(--ink);
@@ -522,7 +530,6 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .guide-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .guide-heading button { padding: .3rem .6rem; }
 .guide-focus { outline: 2px solid var(--primary); outline-offset: 4px; }
-@media (max-width: 850px) { .dash-panels { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -781,13 +788,15 @@ function cabinetSwitcher(account) {
   const member = Object.hasOwn(staffDuties, role) && !demoRecordedDuties.has(role);
   const choice = (value, label) => `<button class="role-choice" name="role" value="${value}"${role === value ? ' aria-current="true"' : ""}>${html(label)}</button>`;
   return `<aside class="cabinet-switcher" aria-label="Переключение между кабинетами">
+<div class="cabinet-switcher-expanded" id="cabinet-switcher-expanded">
 <form method="post" action="/demo/enter/" class="cabinet-switcher-form">
 ${choice("employee", "НПР")}${choice("hr", "УКО")}
 <details class="cabinet-switcher-duties"><summary class="role-choice${member ? " current-role" : ""}">Инструктажники</summary>
 <div class="cabinet-switcher-menu">${Object.entries(staffDuties)
   .filter(([value]) => !demoRecordedDuties.has(value))
   .map(([value, [label]]) => choice(value, label)).join("")}</div></details>
-</form></aside>`;
+</form><button type="button" class="role-choice switcher-close" data-collapse-roles aria-label="Свернуть переключатель ролей" aria-controls="cabinet-switcher-expanded">×</button></div>
+<button type="button" class="role-choice" data-expand-roles aria-controls="cabinet-switcher-expanded" aria-expanded="false" hidden>Роли</button></aside>`;
 }
 
 function page(title, content, { account, layout = "", status = 200, headers = {} } = {}) {
@@ -884,8 +893,8 @@ function calendarStats(employees, filters) {
 
 const cabinetGuides = {
   hr: [
-    ["Сводка кабинета", "Счётчики показывают сотрудников, активные и завершённые маршруты. Нажмите на показатель, чтобы открыть соответствующий список.", "uko-overview"],
-    ["Требует внимания", "Здесь собраны просрочки, документы на проверке и заявки на разовые пропуска. Из каждой строки можно перейти к нужному действию.", "uko-attention"],
+    ["Сводка кабинета", "Здесь видны количество сотрудников, активные маршруты, архив и средний прогресс оформления.", "uko-overview"],
+    ["Требует внимания", "Выберите причину, чтобы увидеть сотрудников: просрочки, документы на проверке, заявки на пропуск или маршруты без начала больше недели.", "uko-attention"],
     ["Последние события", "Здесь появляются действия по документам, завершённые этапы и входящие уведомления.", "uko-activity"],
     ["Список сотрудников", "Откройте карточку, чтобы увидеть этапы, документы и сроки. Новый маршрут создаётся кнопкой «Добавить нового сотрудника».", "uko-roster"],
   ],
@@ -934,7 +943,8 @@ function staffPage(account, employees, filters, activity) {
       const [position, status] = entry.split(":");
       return { position: Number(position), status };
     });
-    return { ...employee, ...routeSummary(tasks, employee, account.demo_access) };
+    return { ...employee, ...routeSummary(tasks, employee, account.demo_access),
+      started: tasks.some(task => ["done", "review", "returned"].includes(task.status)) };
   });
   const views = {
     active: ["Активные маршруты", employee => !employee.archived_at],
@@ -954,15 +964,23 @@ function staffPage(account, employees, filters, activity) {
     return order * (comparison || a.created_at - b.created_at) || a.id.localeCompare(b.id);
   });
   const pending = all.filter(employee => ["requested", "collected", "issued"].includes(employee.pass_state));
-  const overdue = all.filter(employee => employee.overdue);
-  const review = all.filter(employee => employee.package_status === "review");
-  const needsAttention = all.filter(employee => employee.overdue || employee.package_status === "review"
-    || ["requested", "collected", "issued"].includes(employee.pass_state));
+  const active = all.filter(employee => !employee.archived_at);
+  const cutoff = Date.now() - 7 * 86400000;
+  const attentionGroups = {
+    overdue: ["Просрочен срок", active.filter(employee => employee.overdue)],
+    review: ["Документы на проверке", active.filter(employee => employee.package_status === "review")],
+    passes: ["Разовые пропуска", pending],
+    idle: ["Не начали больше недели", active.filter(employee => !employee.started && employee.created_at < cutoff)],
+  };
+  const needsAttention = [...new Set(Object.values(attentionGroups).flatMap(([, employees]) => employees))];
+  const attentionViews = { all: ["Все", needsAttention], ...attentionGroups };
+  const attentionRows = attentionViews[filters.attention][1];
+  const average = all.length ? Math.round(all.reduce((sum, employee) => sum + employee.percent, 0) / all.length) + "%" : "—";
   const metrics = [
-    ["Сотрудники", all.length, "#uko-roster"],
-    ["Активные маршруты", all.filter(employee => !employee.archived_at).length, "/staff/?view=active"],
-    ["В архиве", all.filter(employee => employee.archived_at).length, "/staff/?view=archive"],
-    ["Требуют внимания", needsAttention.length, "#uko-attention"],
+    ["Сотрудники", all.length, "Всего в кабинете"],
+    ["Активные маршруты", active.length, "Включая ожидающие архивации", "/staff/?view=active"],
+    ["В архиве", all.length - active.length, "Перенесены сотрудниками", "/staff/?view=archive"],
+    ["Средний прогресс", average, "По всем маршрутам"],
   ];
   const hidden = names => names.map(name => `<input type="hidden" name="${name}" value="${html(filters[name])}">`).join("");
   const roster = visible.length ? `<div class="table-wrap"><table><thead><tr>
@@ -979,26 +997,33 @@ function staffPage(account, employees, filters, activity) {
 <p class="kicker">Кабинет УКО</p><h1>Мои сотрудники</h1></div>
 <div class="actions">${cabinetGuide(account, "hr")}<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></header>
 <div class="stack">
-<section id="uko-overview" class="dash-metrics" aria-label="Сводка кабинета">
-${metrics.map(([label, total, href]) => `<a class="panel dash-metric" href="${href}"><span>${label}</span><strong>${total}</strong></a>`).join("")}</section>
-<div class="dash-panels"><section id="uko-attention" class="panel queue-panel"><h2>Требует внимания</h2>
-${needsAttention.length ? `<div class="actions">
-${overdue.length ? `<a class="button button-outline" href="/staff/?view=overdue">Просрочено · ${overdue.length}</a>` : ""}
-${review.length ? `<a class="button button-outline" href="/staff/?status=review">На проверке · ${review.length}</a>` : ""}
-${pending.length ? `<a class="button button-outline" href="#uko-passes">Пропуска · ${pending.length}</a>` : ""}</div>
-<ul class="queue-items">${needsAttention.slice(0, 5).map(employee => {
-    const flags = [employee.overdue ? "Срок истёк" : "", employee.package_status === "review" ? "Комплект на проверке" : "",
-      pending.includes(employee) ? "Заявка на пропуск" : ""].filter(Boolean).join(" · ");
-    return `<li class="queue-item"><div><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a>
-<p class="muted">${flags}</p></div></li>`;
-  }).join("")}</ul>` : '<p class="muted">Срочных действий нет.</p>'}</section>
+<section id="uko-overview" class="panel dash-metrics uko-metrics" aria-label="Сводка кабинета">
+${metrics.map(([label, total, description, href]) => {
+    const content = `<span>${label}</span><strong>${total}</strong><small>${description}</small>`;
+    return href ? `<a class="dash-metric" href="${href}">${content}</a>` : `<div class="dash-metric">${content}</div>`;
+  }).join("")}</section>
+<section id="uko-attention" class="panel queue-panel"><h2>Требует внимания</h2>
+<nav class="actions attention-filters" aria-label="Фильтры задач УКО">${Object.entries(attentionViews).map(([key, [label, rows]]) => {
+    const selected = key === filters.attention;
+    const query = new URLSearchParams({ ...filters, attention: key });
+    return `<a class="button button-${selected ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${selected ? ' aria-current="true"' : ""}>${label} · ${rows.length}</a>`;
+  }).join("")}</nav>
+${attentionRows.length ? `<ul class="queue-items">${attentionRows.map(employee => {
+    const reason = Object.entries(attentionGroups).filter(([, [, rows]]) => rows.includes(employee)).map(([, [label]]) => label);
+    const href = filters.attention === "passes" ? `/pass-request/${employee.id}/`
+      : filters.attention === "review" ? `/workflow/${employee.id}/1/` : `/staff/route/${employee.id}/`;
+    return `<li class="queue-item"><div><a href="${href}"><strong>${html(employee.full_name)}</strong></a>
+<p class="muted">${html(employee.department)}</p></div><div class="actions">
+${employee.overdue ? `<span class="status late">Срок ${businessDay(employee.due_date)}</span>` : ""}
+<span class="muted">${html(reason.join(" · "))}</span></div></li>`;
+  }).join("")}</ul>` : '<p class="muted">По выбранному фильтру задач нет.</p>'}</section>
 <section id="uko-activity" class="panel queue-panel dash-activity"><h2>Последние события</h2>
 ${activity.length ? `<ul class="queue-items">${activity.map(event => `<li class="queue-item">
-<a href="${html(event.href)}">${html(event.title)}</a><time datetime="${new Date(event.created_at).toISOString()}">${html(promptDate(event.created_at))}</time></li>`).join("")}</ul>` : '<p class="muted">Событий пока нет.</p>'}</section></div>
+<a href="${html(event.href)}">${html(event.title)}</a><time datetime="${new Date(event.created_at).toISOString()}">${html(promptDate(event.created_at))}</time></li>`).join("")}</ul>` : '<p class="muted">Событий пока нет.</p>'}</section>
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
 <div class="panel form-panel stack calendar-stats">
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "status", "category"])}
+<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "status", "category", "attention"])}
 <input type="hidden" name="stats" value="1">
 <div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
 <div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
@@ -1013,7 +1038,7 @@ ${pending.length ? `<ul class="queue-items">${pending.map(employee => `<li class
     return `<a class="button button-${view === filters.view ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${view === filters.view ? ' aria-current="page"' : ""}>${name} (${all.filter(match).length})</a>`;
   }).join("")}</div>
 <section id="uko-roster" class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">${title}</h2>
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "stats", "period", "from", "to"])}
+<form class="filter-form" action="/staff/" method="get">${hidden(["view", "stats", "period", "from", "to", "attention"])}
 <div class="field"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
 <div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"По убыванию",asc:"По возрастанию"},"Выберите",filters.order)}</select></div>
 <div class="field"><label for="filter_status">Статус комплекта</label><select id="filter_status" name="status">${options({
@@ -1503,7 +1528,7 @@ async function handle(request, env) {
   const allowed = {
     "/": "GET", "/login/": "GET", "/sign-in/": "GET POST", "/sign-out/": "POST",
     "/staff/": "GET", "/staff/new/": "GET POST",
-    "/employee/checklist/": "GET", "/employee/archive/": "POST", "/employee/welcome/": "GET", "/employee/password/": "GET POST",
+    "/employee/checklist/": "GET", "/employee/progress/": "GET", "/employee/archive/": "POST", "/employee/welcome/": "GET", "/employee/password/": "GET POST",
   };
   if (!Object.hasOwn(allowed, path)) return problem("Страница не найдена", "Откройте страницу входа, чтобы продолжить.", 404);
   if (!allowed[path].split(" ").includes(request.method)) {
@@ -1550,6 +1575,7 @@ async function handle(request, env) {
       sort: choice("sort", ["date", "deadline", "progress"], "date"),
       order: choice("order", ["asc", "desc"], "desc"),
       view: choice("view", ["active", "overdue", "archive"], "active"),
+      attention: choice("attention", ["all", "overdue", "review", "passes", "idle"], "all"),
       stats: query.get("stats") === "1" ? "1" : "",
       period: validDay(from) || validDay(to) ? "custom" : choice("period", ["7", "14", "30", "custom"], "7"),
       from: validDay(from) ? from : "",
@@ -1569,6 +1595,10 @@ async function handle(request, env) {
   if (path === "/staff/new/") {
     const staffAccount = { ...account, category_labels: await categoryLabels(env.DB, account.id) };
     return form ? issueEmployee(env.DB, staffAccount, form, url.origin) : newEmployeePage(staffAccount);
+  }
+  if (path === "/employee/progress/") {
+    const { results } = await employeeTaskQuery(env.DB, account.id).all();
+    return employeeProgressPage(account, results);
   }
   const [{ results }, locations] = await Promise.all([
     env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(account.id).all(),
@@ -2826,21 +2856,9 @@ function routeProgress(tasks, demo = false) {
   return { count, done, percent: Math.round(fixedDone * 10 + (done - fixedDone) * otherWeight) };
 }
 
-function phaseNavigation(phases, activeId, anchorPrefix = "") {
-  const links = phases.map((phase, index) => {
-    const { done, count } = routeProgress(phase.tasks);
-    const finished = count > 0 && done === count;
-    const active = phase.id === activeId;
-    return `<li><a href="${anchorPrefix}#phase-${phase.id}"${active ? ' aria-current="step"' : ""} class="${finished ? "phase-done" : ""}">
-      <span class="phase-number" aria-hidden="true">${finished ? "✓" : index + 1}</span>
-      <span><strong>${html(phase.title)}</strong><small>${finished ? "Готово" : `${done} из ${count}`}</small></span></a></li>`;
-  }).join("");
-  return `<nav class="phase-nav" aria-label="Фазы персонального маршрута"><ol>${links}</ol></nav>`;
-}
-
 function employeeNavigation(path) {
   const links = [
-    ["/employee/checklist/", "Мой чек-лист"],
+    ["/employee/checklist/", "Мой чек-лист"], ["/employee/progress/", "Мой прогресс"],
   ];
   return `<nav class="employee-nav" aria-label="Кабинет сотрудника">${links.map(([href, label]) =>
     `<a href="${href}"${path === href ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
@@ -2908,8 +2926,6 @@ function checklistPage(account, tasks, locations) {
   const ordered = phases.flatMap(phase => phase.tasks);
   const current = ordered.find(task => task.status === "returned") ?? ordered.find(task => task.status === "ready");
   const review = ordered.find(task => task.status === "review");
-  const indicated = current ?? review;
-  const activePhase = phases.find(phase => phase.tasks.includes(indicated))?.id ?? "";
   const { count, done, percent } = routeProgress(tasks, account.demo_access);
   const finished = count > 0 && done === count;
   const saved = ordered.find(task => task.position === account.wizard_position);
@@ -2938,7 +2954,6 @@ ${account.demo_access ? '<p class="muted">Процент учитывает ве
 <p class="muted">${html((account.category_labels ?? routes.labels)[account.route_type])}</p>
 ${deadline ? `<p class="muted">${html(deadline)}</p>` : ""}</section>
 <section id="employee-next" class="panel form-panel next-card">${next}</section></div>
-${phaseNavigation(phases, activePhase)}
 <div class="phase-sections">${phases.map(phase => {
     const progress = routeProgress(phase.tasks);
     return `<section class="panel task-panel phase-panel" id="phase-${phase.id}" aria-labelledby="heading-${phase.id}">
@@ -2947,8 +2962,30 @@ ${phase.tasks.length ? `<ul class="task-list">${phase.tasks.map(task => taskSumm
   }).join("")}</div>`, { account });
 }
 
+function employeeProgressPage(account, tasks) {
+  const relevant = tasks.map(task => visibleMilitaryTask(account, task));
+  const phases = employeePhases(account.route_type, relevant);
+  const { count, done, percent, finished, overdue } = routeSummary(relevant, account, account.demo_access);
+  const state = account.archived_at ? "В архиве УКО" : finished ? "Ожидает переноса в архив" : overdue ? "Срок истёк" : "В оформлении";
+  return page("Мой прогресс", `${employeeNavigation("/employee/progress/")}
+${sectionHeader("Мой прогресс", account.full_name + " · " + account.department)}
+${count ? `<div class="stack"><section class="panel form-panel route-progress">
+<h2>Прогресс оформления</h2><p class="metric"><strong>${percent}%</strong><span>Выполнено ${done} из ${count} обязательных этапов</span></p>
+<progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress>
+<p><span class="status ${finished ? "status-done" : overdue ? "late" : "status-waiting"}">${state}</span></p>
+${account.due_date ? `<p class="muted">Срок оформления — ${businessDay(account.due_date)}</p>` : ""}
+<a class="button button-outline" href="/employee/checklist/">К чек-листу</a></section>
+<section class="panel form-panel"><h2>По этапам оформления</h2>
+<ul class="queue-items">${phases.map(phase => {
+    const progress = routeProgress(phase.tasks);
+    return `<li class="queue-item"><strong>${html(phase.title)}</strong><span class="muted">
+${progress.count ? `Выполнено ${progress.done} из ${progress.count}` : "Не требуется"}</span></li>`;
+  }).join("")}</ul></section></div>` : `<section class="panel form-panel"><h2>Маршрут пока не назначен</h2>
+<p class="muted">Когда УКО назначит маршрут, здесь появятся этапы и прогресс оформления.</p></section>`}`, { account });
+}
+
 const employeeLinks = [
-  ["/employee/checklist/", "Мой чек-лист"],
+  ["/employee/checklist/", "Мой чек-лист"], ["/employee/progress/", "Мой прогресс"],
   ["/employee/resources/", "Бланки и контакты"], ["/visits/", "Визиты"], ["/department/", "Онлайн-встречи"],
 ];
 const configuredLinks = [
@@ -3407,7 +3444,32 @@ function initializeCabinetGuide() {
   if (!seen) openGuide();
 }
 
+let roleSwitcherCollapsed = false;
+try { roleSwitcherCollapsed = sessionStorage.getItem("onboarding:roles-collapsed") === "1"; } catch {}
+
+function initializeRoleSwitcher() {
+  const expanded = document.querySelector("#cabinet-switcher-expanded");
+  if (!expanded) return;
+  const collapse = expanded.querySelector("[data-collapse-roles]");
+  const expand = document.querySelector("[data-expand-roles]");
+  const synchronize = () => {
+    expanded.hidden = roleSwitcherCollapsed;
+    expand.hidden = !roleSwitcherCollapsed;
+    if (roleSwitcherCollapsed) expanded.querySelector("details").open = false;
+  };
+  const toggle = collapsed => {
+    roleSwitcherCollapsed = collapsed;
+    try { sessionStorage.setItem("onboarding:roles-collapsed", collapsed ? "1" : "0"); } catch {}
+    synchronize();
+    (collapsed ? expand : collapse).focus();
+  };
+  collapse.addEventListener("click", () => toggle(true));
+  expand.addEventListener("click", () => toggle(false));
+  synchronize();
+}
+
 function initializePageControls() {
+initializeRoleSwitcher();
 clearGuideListeners?.();
 clearGuideListeners = undefined;
 initializeCabinetGuide();
