@@ -71,7 +71,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.-->
 .analytics-selection { scroll-margin-block-start: 1rem; }
 .analytics-bar span { position: absolute; bottom: calc(100% + .12rem); left: 50%; transform: translateX(-50%); font-size: .72rem; font-weight: 700; }
 .analytics-status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
-.analytics-status-list a { display: flex; justify-content: space-between; gap: .5rem; }
+.analytics-status-list a { display: flex; justify-content: space-between; gap: .5rem; color: inherit; text-decoration: none; -webkit-user-select: none; user-select: none; }
 .analytics-status-list progress { display: block; width: 100%; margin-top: .15rem; }
 .analytics-charts .panel-heading { align-items: start; gap: .6rem; }
 @media (max-width: 900px) { .analytics-charts { grid-template-columns: 1fr; } }
@@ -1840,13 +1840,14 @@ const statuses = routes.statuses;
 const canEdit = status => ["ready", "returned"].includes(status);
 const finalStatus = status => ["done", "skipped"].includes(status);
 const hasUploads = position => [1, 2, 8, 9].includes(position);
-const taskStatusLabel = task => instructorStages.has(task.position)
+const binaryProcedure = position => position === 3 || instructorStages.has(position);
+const taskStatusLabel = task => binaryProcedure(task.position)
   ? (task.status === "done" ? "Пройдено" : "Не пройдено")
   : statuses[task.status];
 const staffOnly = user => user.role === "hr" && !user.duty;
 const canConfirmTask = (user, position) => user.duty
   ? staffDuties[user.duty]?.[1] === position
-  : staffOnly(user) && ([8, 9].includes(position) || Object.hasOwn(ukoTaskDescriptions, position)
+  : staffOnly(user) && ([3, 8, 9].includes(position) || Object.hasOwn(ukoTaskDescriptions, position)
     || (user.demo_access && demoRecordedPositions.includes(position)));
 const canConfigure = user => staffOnly(user) || user.duty === "admin";
 const settingsOwner = user => user.duty ? user.issued_by : user.id;
@@ -2139,7 +2140,12 @@ ${buttonForm(url + "approve/", "Согласовать комплект", task.r
 ${buttonForm(url + "return/", "Вернуть на исправление", task.revision,
       `<fieldset><legend>Позиции для исправления</legend>${spec.map((item, index) => `<label class="check-option"><input type="checkbox" name="slot" value="${index}">${html(item.label)}</label>`).join("")}</fieldset>
       ${textarea("comment", "Комментарий для сотрудника").replace("<textarea", "<textarea required")}`, true)}</section>` : "";
-  const confirm = task.position > 1 && ![8,9].includes(task.position) && !employeeReports[task.position] && task.status === "ready" && canConfirmTask(user, task.position)
+  const staffMedical = task.position === 3 && staffOnly(user);
+  const medicalMark = staffMedical && ["ready", "done"].includes(task.status)
+    ? `<section class="panel form-panel">${task.status === "done"
+      ? buttonForm(url + "reopen/", "Отметить «Не пройдено»", task.revision, "", true)
+      : buttonForm(url + "complete/", "Отметить «Пройдено»", task.revision)}</section>` : "";
+  const confirm = !staffMedical && task.position > 1 && ![8,9].includes(task.position) && !employeeReports[task.position] && task.status === "ready" && canConfirmTask(user, task.position)
     ? `<section class="panel form-panel">${buttonForm(url + "complete/", "Подтвердить выполнение", task.revision,
       '<div class="field"><label for="completed_on">Дата выполнения (по необходимости)</label><input id="completed_on" name="completed_on" type="date"></div>')}</section>` : "";
   const wizard = isEmployee ? wizardLayout(employee, task, routeTasks) : null;
@@ -2150,7 +2156,7 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
 ${!finalStatus(task.status) && task.status !== "waiting" && deadline ? `<p>${deadlineBadge(deadline)}</p>` : ""}
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && militaryRequired(employee) == null ? "УКО уточнит необходимость воинского учёта." :
     "Сначала завершите: " + (blockedTaskNames(employee, task.position, routeTasks).join(", ") || "предыдущий обязательный этап") + ".")}</p>` : ""}</div>
-${isEmployee && task.position > 1 && !instructorStages.has(task.position) && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
+${isEmployee && task.position > 1 && !binaryProcedure(task.position) && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
 ${isEmployee ? `<p><a href="/pass-request/">Разовый пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
 <div class="stack">${!staffOnly(user) ? `<section class="panel form-panel"><h2>Инструкция</h2>
@@ -2159,7 +2165,7 @@ ${task.position === 2 && militaryRequired(employee) !== 1 ? `<p>${militaryRequir
 ${task.position > 1 ? taskLinks(task) : ""}
 ${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть направление</a></p>' : ""}</section>` : ""}
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${canUpload ? '<p class="muted">До 5 МБ на файл. Форматы PDF, DOC, DOCX, PNG, JPG.</p>' : ""}${submit}${documents}</section>` : ""}
-${review}${confirm}${specialTaskControls(user,employee,task,routeTasks)}${payrollRouteCompletion(user, employee, task, routeTasks)}</div>${wizard?.footer ?? ""}`,
+${review}${confirm}${medicalMark}${specialTaskControls(user,employee,task,routeTasks)}${payrollRouteCompletion(user, employee, task, routeTasks)}</div>${wizard?.footer ?? ""}`,
   { account: user, status, layout: wizard ? "wizard-layout" : "" });
 }
 
@@ -2460,7 +2466,7 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     if (day) comment = "Дата выполнения — " + day.split("-").reverse().join(".");
     status = "done";
     action = "done";
-  } else if (action === "reopen" && task.status === "done" && account.duty && canConfirmTask(account, position)) {
+  } else if (action === "reopen" && task.status === "done" && (account.duty || (position === 3 && staffOnly(account))) && canConfirmTask(account, position)) {
     status = "ready";
     action = "reopen";
   } else {
@@ -2535,7 +2541,7 @@ ${pass !== "none" ? `<a class="button button-outline" href="/pass-request/${empl
 ${employeeDetailsFields(values, employee.department)}
 <div><button class="button button-primary">Сохранить карточку</button></div></form></details></section>
 <section class="panel form-panel"><h2>Этапы оформления</h2>
-<p class="muted">Медосмотр: ${html(medical ? statuses[medical.status] : "Не требуется")} · Инструктажи: ${instructions.filter(task => task.status === "done").length} из ${instructions.length}</p>
+<p class="muted">Медосмотр: ${medical ? `<a href="${taskUrl(employee, 3)}">${html(taskStatusLabel(medical))}</a>` : "Не требуется"} · Инструктажи: ${instructions.filter(task => task.status === "done").length} из ${instructions.length}</p>
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
 <ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && !proceduresHiddenInStaffRoute.includes(task.position)
@@ -3215,7 +3221,7 @@ function wizardLayout(account, task, tasks) {
 <div class="wizard-progress-top"><div><p class="eyebrow">${html(phase?.title)}</p><strong>${positionLabel}</strong></div>
 <a href="/employee/checklist/">Общий обзор</a></div>
 <progress max="100" value="${percent}" aria-label="Прогресс оформления ${percent}%"></progress><p class="muted">${done} из ${count} обязательных этапов выполнено</p></section>`,
-    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? (instructorStages.has(task.position) ? "Переход сохраняет позицию." : "Переход сохраняет позицию. Выполнение подтверждает кадровик или ответственный за этап.") : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
+    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? (binaryProcedure(task.position) ? "Переход сохраняет позицию." : "Переход сохраняет позицию. Выполнение подтверждает кадровик или ответственный за этап.") : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
 <form action="${taskUrl(account, task.position)}navigate/" method="post" class="wizard-actions">
 <button class="button button-outline" name="direction" value="back"${hasPrevious ? "" : ' aria-label="Назад к общему обзору"'}>Назад</button>
 <button class="button button-primary" name="direction" value="next"${hasNext ? "" : ' aria-label="Продолжить к общему обзору"'}>${task.position === 1 && hasNext && canEdit(task.status) ? "Следующий этап (без отправки)" : "Продолжить"}</button>
@@ -3461,28 +3467,30 @@ async function analytics(request, env, account, exportMode) {
   });
   const analyticsLink = (params, label, active = false) => `<a class="button button-${active ? "primary" : "outline"}"
     href="${html(withQuery("/staff/analytics/", params))}"${active ? ' aria-current="true"' : ""}>${label}</a>`;
-  const stages = new Map([...routes.tasks.faculty, localRulesTask].filter(task => task.position !== 13)
-    .map(task => [task.position, { title: task.title, counts: new Map(), late: 0 }]));
-  for (const employee of visible) {
-    const latePositions = new Set(employee.lateStages.map(task => task.position));
-    for (const task of employee.tasks) {
-      const stage = stages.get(task.position);
-      if (!stage) continue;
-      stage.counts.set(task.status, (stage.counts.get(task.status) ?? 0) + 1);
-      if (latePositions.has(task.position)) stage.late++;
-    }
-  }
-  const statusPairs = Object.entries(routes.statuses);
   const employeeHeaders = ["Сотрудник", "Кафедра или подразделение", "Прогресс", "Этапы", "Срок", "Статус"];
-  const stageHeaders = ["Этап", ...statusPairs.map(([, title]) => title), "Просрочено"];
-  const stageRows = Array.from(stages.values(), stage => [
-    stage.title, ...statusPairs.map(([code]) => stage.counts.get(code) ?? 0), stage.late,
-  ]);
-  if (exportMode) return reportCsv("onboarding-analytics.csv", [
-    employeeHeaders,
-    ...visible.map(row => [row.full_name, row.department, row.percent + "%", row.done + " / " + row.count, row.due_date, analyticsStates[row.state]]),
-    [], stageHeaders, ...stageRows,
-  ]);
+  if (exportMode) {
+    const stages = new Map([...routes.tasks.faculty, localRulesTask].filter(task => task.position !== 13)
+      .map(task => [task.position, { title: task.title, counts: new Map(), late: 0 }]));
+    for (const employee of visible) {
+      const latePositions = new Set(employee.lateStages.map(task => task.position));
+      for (const task of employee.tasks) {
+        const stage = stages.get(task.position);
+        if (!stage) continue;
+        stage.counts.set(task.status, (stage.counts.get(task.status) ?? 0) + 1);
+        if (latePositions.has(task.position)) stage.late++;
+      }
+    }
+    const statusPairs = Object.entries(routes.statuses);
+    const stageHeaders = ["Этап", ...statusPairs.map(([, title]) => title), "Просрочено"];
+    const stageRows = Array.from(stages.values(), stage => [
+      stage.title, ...statusPairs.map(([code]) => stage.counts.get(code) ?? 0), stage.late,
+    ]);
+    return reportCsv("onboarding-analytics.csv", [
+      employeeHeaders,
+      ...visible.map(row => [row.full_name, row.department, row.percent + "%", row.done + " / " + row.count, row.due_date, analyticsStates[row.state]]),
+      [], stageHeaders, ...stageRows,
+    ]);
+  }
   const average = people.length ? Math.round(people.reduce((sum, row) => sum + row.percent, 0) / people.length) + "%" : "—";
   const kpis = [["Сотрудников", people.length], ["Завершили оформление", counts.archive + counts.finished], ["Средний прогресс", average], ["Просрочены", counts.overdue]];
   const tag = state => state === "overdue" ? "late" : ["archive", "finished"].includes(state) ? "status-done" : "status-waiting";
@@ -3519,10 +3527,6 @@ ${visible.map(row => `<tr><td><a href="/staff/route/${row.id}/">${html(row.full_
 <td>${row.percent}%</td><td>${row.done} / ${row.count}</td><td>${row.due_date ? businessDay(row.due_date) : "—"}</td>
 <td><span class="status ${tag(row.state)}">${analyticsStates[row.state]}</span></td></tr>`).join("")}</tbody></table></div>`
   : '<p class="muted">По выбранным условиям сотрудников нет.</p>'}</section>
-${visible.length ? `<details class="panel form-panel"><summary>Состояние этапов</summary>
-<div class="table-wrap"><table><thead><tr>${headings(stageHeaders)}</tr></thead><tbody>
-${stageRows.map(row => `<tr><th scope="row">${html(row[0])}</th>${row.slice(1).map(value => `<td>${value}</td>`).join("")}</tr>`).join("")}
-</tbody></table></div></details>` : ""}
 </div>`, { account });
 }
 
