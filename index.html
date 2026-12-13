@@ -4154,6 +4154,53 @@ function browserBindings(database) {
   return { env: { DB, FILES, browserDemo: true }, changed: () => dirty };
 }
 
+const progressFileFormat = "fu-onboarding-progress/v1";
+const workspaceCookie = "__Host-pps-demo";
+
+function encodeProgressData(bytes) {
+  const chunks = [];
+  for (let offset = 0; offset < bytes.length; offset += 16384) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 16384)));
+  }
+  return btoa(chunks.join(""));
+}
+
+function decodeProgressData(value) {
+  return Uint8Array.from(atob(value), char => char.charCodeAt(0));
+}
+
+function exportProgress(database, cookies) {
+  const workspace = cookies[workspaceCookie];
+  return JSON.stringify({
+    format: progressFileFormat,
+    data: encodeProgressData(database.export()),
+    workspace: /^[a-f0-9]{64}$/.test(workspace ?? "") ? workspace : undefined,
+  });
+}
+
+function importProgress(SQL, source) {
+  const file = JSON.parse(source);
+  if (file?.format !== progressFileFormat || typeof file.data !== "string"
+      || (file.workspace !== undefined && !/^[a-f0-9]{64}$/.test(file.workspace))) {
+    throw new Error("Unrecognized progress file");
+  }
+  const bytes = decodeProgressData(file.data);
+  const probe = new SQL.Database(bytes);
+  try {
+    const schema = probe.exec(`SELECT count(*) FROM sqlite_master WHERE type='table'
+      AND name IN ('accounts','onboarding_tasks','workflow_events','demo_workspaces')`);
+    if (schema[0]?.values[0]?.[0] !== 4 || probe.exec("PRAGMA quick_check")[0]?.values[0]?.[0] !== "ok") {
+      throw new Error("Invalid progress database");
+    }
+  } finally {
+    probe.close();
+  }
+  return {
+    database: openBrowserDatabase(SQL, bytes),
+    cookies: file.workspace ? { [workspaceCookie]: file.workspace } : {},
+  };
+}
+
 (() => {
   const virtualOrigin = "https://onboarding.invalid";
   const entryPath = "/";
@@ -4200,13 +4247,7 @@ function browserBindings(database) {
     if (issuedUrl) issuedUrl.textContent = new URL("#/sign-in/", location.href).href;
     document.title = page.title;
     document.body.replaceChildren(...page.body.childNodes);
-    if (!storage) {
-      const notice = document.createElement("p");
-      notice.className = "html-demo-info";
-      notice.setAttribute("role", "status");
-      notice.textContent = "Браузер не разрешил сохранять данные сайта. Новые изменения будут доступны только до обновления страницы. Для сохранения откройте сайт в обычной вкладке браузера с разрешённым хранением данных.";
-      document.body.prepend(notice);
-    }
+    if (!storage || path === "/sign-in/") renderProgressControls();
     const menu = document.querySelector(".cabin-menu");
     if (menu) {
       menu.open = !matchMedia("(max-width: 760px)").matches;
@@ -4227,6 +4268,93 @@ function browserBindings(database) {
     }
   }
 
+  function renderProgressControls() {
+    const panel = document.createElement(storage ? "details" : "section");
+    panel.className = "panel form-panel";
+    panel.id = "progress-tools";
+    if (storage) {
+      const summary = document.createElement("summary");
+      summary.textContent = "Резервная копия прогресса";
+      panel.append(summary);
+    } else {
+      const notice = document.createElement("p");
+      notice.setAttribute("role", "status");
+      notice.textContent = "Автосохранение в этом браузере недоступно. Скачайте файл прогресса перед закрытием страницы. Его можно загрузить при следующем входе.";
+      panel.append(notice);
+    }
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "button button-outline";
+    save.textContent = "Скачать прогресс";
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.className = "button button-outline";
+    restore.textContent = "Восстановить из файла";
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".json,application/json";
+    picker.hidden = true;
+    const feedback = document.createElement("p");
+    feedback.id = "progress-feedback";
+    feedback.setAttribute("role", "status");
+    feedback.className = "help";
+    feedback.hidden = true;
+    const show = message => {
+      feedback.textContent = message;
+      feedback.hidden = false;
+    };
+    save.addEventListener("click", async () => {
+      if (busy) return;
+      try {
+        await download(new Response(exportProgress(database, cookies), { headers: {
+          "Content-Type": "application/json",
+          "Content-Disposition": 'attachment; filename="onboarding-progress.json"',
+        } }));
+      } catch {
+        show("Не удалось скачать файл прогресса. Повторите попытку.");
+      }
+    });
+    restore.addEventListener("click", () => { if (!busy) picker.click(); });
+    picker.addEventListener("change", async () => {
+      const file = picker.files[0];
+      picker.value = "";
+      if (!file || busy) return;
+      busy = true;
+      let imported;
+      let applied = false;
+      try {
+        imported = importProgress(SQL, await file.text());
+        const currentRoutes = database.exec("SELECT 1 FROM accounts WHERE role='employee' LIMIT 1").length;
+        if (currentRoutes && !confirm("Файл заменит прогресс в этом браузере. Восстановить его?")) return;
+        database.close();
+        database = imported.database;
+        cookies = imported.cookies;
+        applied = true;
+        await saveCurrentSnapshot();
+      } catch {
+        show("Не удалось восстановить прогресс. Выберите файл onboarding-progress.json, скачанный с сайта.");
+      } finally {
+        if (!applied) imported?.database.close();
+        busy = false;
+      }
+      if (applied) {
+        await navigate("/sign-in/", { navigation: "replace" });
+        const status = document.querySelector("#progress-feedback");
+        if (status) {
+          if (status.closest("details")) status.closest("details").open = true;
+          status.textContent = "Прогресс восстановлен. Войдите в нужный кабинет.";
+          status.hidden = false;
+        }
+      }
+    });
+    actions.append(save, restore, picker);
+    panel.append(actions, feedback);
+    if (!storage) document.querySelector("#main").prepend(panel);
+    else document.querySelector("#main").append(panel);
+  }
+
   async function download(response) {
     const disposition = response.headers.get("Content-Disposition");
     const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
@@ -4244,18 +4372,52 @@ function browserBindings(database) {
     localStorage.setItem(marker, "1");
     localStorage.removeItem(marker);
     return {
+      kind: "local",
       async load() {
         const saved = JSON.parse(localStorage.getItem(backupKey) ?? "null");
-        return saved && { data: Uint8Array.from(atob(saved.data), char => char.charCodeAt(0)), cookies: saved.cookies };
+        return saved && { ...saved, data: decodeProgressData(saved.data) };
       },
       async save(snapshot) {
-        const chunks = [];
-        for (let offset = 0; offset < snapshot.data.length; offset += 16384) {
-          chunks.push(String.fromCharCode(...snapshot.data.subarray(offset, offset + 16384)));
-        }
-        localStorage.setItem(backupKey, JSON.stringify({ data: btoa(chunks.join("")), cookies: snapshot.cookies }));
+        localStorage.setItem(backupKey, JSON.stringify({ ...snapshot, data: encodeProgressData(snapshot.data) }));
       },
     };
+  }
+
+  async function openCacheBackup() {
+    const cache = await caches.open(backupKey);
+    const key = new URL("?" + new URLSearchParams({ cache: "onboarding-progress" }), location.href);
+    key.hash = "";
+    return {
+      kind: "cache",
+      async load() {
+        const response = await cache.match(key.href);
+        if (!response) return null;
+        return {
+          data: new Uint8Array(await response.arrayBuffer()),
+          cookies: JSON.parse(response.headers.get("X-Onboarding-Cookies") ?? "{}"),
+          savedAt: Number(response.headers.get("X-Onboarding-Saved-At") ?? 0),
+        };
+      },
+      async save(snapshot) {
+        await cache.put(key.href, new Response(snapshot.data, { headers: {
+          "X-Onboarding-Cookies": JSON.stringify(snapshot.cookies),
+          "X-Onboarding-Saved-At": String(snapshot.savedAt),
+        } }));
+      },
+    };
+  }
+
+  async function saveCurrentSnapshot() {
+    if (!storage) return;
+    const snapshot = { data: database.export(), cookies, savedAt: Date.now() };
+    while (storage) {
+      try {
+        await storage.save(snapshot);
+        break;
+      } catch (error) {
+        await useBackup(error);
+      }
+    }
   }
 
   async function loadDatabase() {
@@ -4271,7 +4433,9 @@ function browserBindings(database) {
       database = loaded;
       cookies = snapshot?.cookies ?? {};
     } catch (error) {
-      if (useBackup(error)) await loadDatabase();
+      await useBackup(error);
+      if (database) database.needsSave = true;
+      else if (storage) await loadDatabase();
     }
   }
 
@@ -4298,17 +4462,7 @@ function browserBindings(database) {
         data = undefined;
         continue;
       }
-      if (storage && (bindings.changed() || sessionChanged)) {
-        const snapshot = { data: database.export(), cookies };
-        while (storage) {
-          try {
-            await storage.save(snapshot);
-            break;
-          } catch (error) {
-            useBackup(error);
-          }
-        }
-      }
+      if (bindings.changed() || sessionChanged) await saveCurrentSnapshot();
       if (response.headers.has("Content-Disposition")) return download(response);
       const content = await response.text();
       const urlHash = `#${path}`;
@@ -4322,19 +4476,25 @@ function browserBindings(database) {
     throw new Error("Too many redirects");
   }
 
-  function useBackup(error) {
+  async function useBackup(error) {
     console.warn("Browser storage error", error);
-    const alreadyUsingBackup = storage && !storage.close;
+    const failed = storage?.kind;
     storage?.close?.();
     storage = undefined;
-    if (!alreadyUsingBackup) {
+    if (failed === "cache") return;
+    if (failed !== "local") {
       try {
         storage = openBackup();
+        return;
       } catch (backupError) {
-        console.warn("Backup storage unavailable", backupError);
+        console.warn("Local backup storage unavailable", backupError);
       }
     }
-    return Boolean(storage);
+    try {
+      storage = await openCacheBackup();
+    } catch (backupError) {
+      console.warn("Browser cache storage unavailable", backupError);
+    }
   }
 
   async function navigate(path, { method = "GET", data, navigation = "push" } = {}) {
@@ -4421,21 +4581,37 @@ function browserBindings(database) {
       url.searchParams.delete("temporary");
       history.replaceState(history.state, "", url);
     }
+    let savedAt = -1;
     try {
-      if (localStorage.getItem(backupKey) !== null) storage = openBackup();
+      if (localStorage.getItem(backupKey) !== null) {
+        const local = openBackup();
+        const snapshot = await local.load();
+        if (snapshot) {
+          storage = local;
+          savedAt = snapshot.savedAt ?? 0;
+        }
+      }
     } catch (error) {
-      console.warn("Backup storage unavailable", error);
+      console.warn("Local backup storage unavailable", error);
+    }
+    try {
+      const cache = await openCacheBackup();
+      const snapshot = await cache.load();
+      if (snapshot && snapshot.savedAt > savedAt) storage = cache;
+    } catch (error) {
+      console.warn("Browser cache storage unavailable", error);
     }
     if (!storage) {
       try {
         const primary = await openBrowserStorage(storageName);
         storage = {
+          kind: "indexeddb",
           load: () => loadSnapshot(primary),
           save: snapshot => saveSnapshot(primary, snapshot),
           close: () => primary.close(),
         };
       } catch (error) {
-        useBackup(error);
+        await useBackup(error);
       }
     }
     await navigate(pagePath(), { navigation: "replace" });
