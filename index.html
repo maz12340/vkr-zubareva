@@ -2005,6 +2005,7 @@ async function changeTask(db, actor, employee, task, action, status, comment = "
   const taskUpdate = statements.length;
   statements.push(
     db.prepare(`UPDATE onboarding_tasks SET status = ?, revision = revision + 1 WHERE ${match}`).bind(status, ...args),
+    ...(status === "done" && !finalStatus(task.status) ? [archiveCompletedRoute(db, employee.id, true)] : []),
     ...openTasks(db, actor, employee),
   );
   const result = await db.batch(statements);
@@ -2310,8 +2311,13 @@ ${employeeDetailsFields(values, employee.department)}
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span>
 ${employeeReportStatus(task)}</li>`).join("")}</ul></section>
 <section class="panel form-panel stack"><h2>Действия кадровика</h2>
-<details><summary>Выдать новый временный пароль</summary><p class="muted">Текущий пароль и активные сеансы сотрудника будут сброшены.</p>
-${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}</details></section>
+<p class="muted">При выдаче нового пароля текущий пароль и активные сеансы сотрудника будут сброшены.</p>
+<div class="actions">
+${buttonForm(`/staff/route/${employee.id}/reset/`, "Выдать новый пароль", undefined, "", true)}
+${employee.archived_at ? '<span class="status status-done">Маршрут в архиве УКО</span>'
+  : progress.finished ? buttonForm(`/staff/route/${employee.id}/archive/`, "Перенести в архив", undefined,
+    '<input type="hidden" name="return_to" value="route">') : ""}
+</div></section>
 <section class="panel form-panel"><h2>История маршрута</h2>${eventList(events, true)}</section></div>`, { account, status: message ? 400 : 200 });
 }
 
@@ -2528,7 +2534,9 @@ async function workflowHandle(request, env, url) {
     if (routeMatch) {
       if (!match[2] && request.method === "GET") return staffRoute(env, account, employee);
       if (match[2] === "archive" && request.method === "POST") {
-        return archiveEmployeeRoute(env.DB, account, employee, taskUrl(employee, 12));
+        const form = await readForm(request);
+        const returnPath = form?.get("return_to") === "route" ? `/staff/route/${employee.id}/` : taskUrl(employee, 12);
+        return archiveEmployeeRoute(env.DB, account, employee, returnPath);
       }
       if (match[2] === "export" && request.method === "POST") return staffExport(env, account, employee);
       if (match[2] === "reset" && request.method === "POST") return resetEmployee(env, account, employee, url.origin);
@@ -2634,6 +2642,7 @@ async function updateEmployeeSex(request, env, account, employee) {
       .bind(account.id, audit, Date.now(), target, employee.id, task.revision, target),
     db.prepare(`UPDATE onboarding_tasks SET status=?,revision=revision+1 WHERE employee_id=? AND position=2 AND revision=?`)
       .bind(target, employee.id, task.revision),
+    ...(!required && employee.sex !== sex ? [archiveCompletedRoute(db, employee.id, true)] : []),
     db.prepare(`UPDATE onboarding_tasks SET status='waiting',revision=revision+1
       WHERE employee_id=? AND position IN (11,12) AND status='ready'
       AND EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id=? AND position=2 AND status='waiting')`)
@@ -3046,16 +3055,20 @@ ${assets.length && task === current ? `<details class="task-resources"><summary>
 </div><div class="task-status"><span class="status status-${html(task.status)}">${html(routes.statuses[task.status])}</span></div></li>`;
 }
 
-async function archiveEmployeeRoute(db, account, employee, returnPath) {
-  if (employee.archived_at) return redirect(returnPath);
-  const { meta } = await db.prepare(`UPDATE accounts SET archived_at = ?
-    WHERE id = ? AND archived_at IS NULL
+function archiveCompletedRoute(db, id, afterChange = false) {
+  return db.prepare(`UPDATE accounts SET archived_at = ?
+    WHERE id = ? AND archived_at IS NULL ${afterChange ? "AND changes()=1" : ""}
       AND EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id = accounts.id
         AND status = 'done' AND (position <> 2 OR accounts.sex = 'M'))
       AND NOT EXISTS (SELECT 1 FROM onboarding_tasks WHERE employee_id = accounts.id
         AND (position <> 2 OR accounts.sex <> 'F')
         AND (status NOT IN ('done', 'skipped') OR (position = 2 AND accounts.sex <> 'M')))`)
-    .bind(Date.now(), employee.id).run();
+    .bind(Date.now(), id);
+}
+
+async function archiveEmployeeRoute(db, account, employee, returnPath) {
+  if (employee.archived_at) return redirect(returnPath);
+  const { meta } = await archiveCompletedRoute(db, employee.id).run();
   const archived = meta.changes || (await db.prepare("SELECT archived_at FROM accounts WHERE id=?")
     .bind(employee.id).first())?.archived_at;
   return archived ? redirect(returnPath) :
