@@ -813,6 +813,7 @@ const css = ":root {\n  color-scheme: light;\n  --ink: #17283e;\n  --muted: #546
 const copyScript = "const button = document.querySelector(\"#copy-credentials\");\n\nif (button && navigator.clipboard) {\n  button.hidden = false;\n  button.addEventListener(\"click\", async () => {\n    const url = document.querySelector(\"#issued-url\").textContent;\n    const login = document.querySelector(\"#issued-login\").textContent;\n    const password = document.querySelector(\"#issued-password\").textContent;\n    const feedback = document.querySelector(\"#copy-feedback\");\n    try {\n      await navigator.clipboard.writeText(`Вход: ${url}\\nЛогин: ${login}\\nВременный пароль: ${password}`);\n      feedback.textContent = \"Данные скопированы.\";\n    } catch {\n      feedback.textContent = \"Выделите логин и пароль и скопируйте их вручную.\";\n    }\n  });\n}\n";
 
 const hrLogin = "kadry-demo";
+const browserDemoUko = { username: "uko-demo", password: "Uko-Demo-2026" };
 const sessionCookie = "__Host-pps-session";
 const sessionDuration = 8 * 60 * 60;
 const iterations = 100000;
@@ -1341,10 +1342,16 @@ async function signIn(env, request, form) {
   const username = (form.get("username") ?? "").trim().toLowerCase();
   const password = form.get("password") ?? "";
   if (username.length > 64 || password.length > 128 || !username || !password) {
-    return loginPage("Введите логин и пароль.", 400);
+    return loginPage("Введите логин и пароль.", 400, "", {}, env.browserDemo);
+  }
+  if (await sessionFor(env.DB, request)) {
+    return problem("Вы уже вошли", "Выйдите из кабинета перед входом под другой учётной записью.", 403);
+  }
+  if (env.browserDemo && username === browserDemoUko.username && password === browserDemoUko.password) {
+    return startDemo(env, request, { entryRole: "hr" });
   }
   if (!(await checkLoginRate(env.DB, request))) {
-    return loginPage("Слишком много попыток. Попробуйте через несколько минут.", 429, username, { "Retry-After": "600" });
+    return loginPage("Слишком много попыток. Попробуйте через несколько минут.", 429, username, { "Retry-After": "600" }, env.browserDemo);
   }
   let account = await env.DB.prepare("SELECT * FROM accounts WHERE username = ?").bind(username).first();
   const configured = /^[0-9a-f]{32}:[0-9a-f]{64}$/.test(env.HR_PASSWORD_HASH ?? "");
@@ -1352,7 +1359,7 @@ async function signIn(env, request, form) {
   const hash = username === hrLogin ? (configured ? env.HR_PASSWORD_HASH : dummyHash) : usable ? account.password_hash : dummyHash;
   if (!(await validPassword(password, hash)) || (username === hrLogin ? !configured : !usable)
     || (account?.duty && !Object.hasOwn(allDuties, account.duty))) {
-    return loginPage("Неверный логин или пароль.", 401, username);
+    return loginPage("Неверный логин или пароль.", 401, username, {}, env.browserDemo);
   }
   if (username === hrLogin && !account) {
     await env.DB.prepare(`INSERT INTO accounts (id, username, password_hash, role, created_at)
@@ -1360,8 +1367,6 @@ async function signIn(env, request, form) {
       .bind(crypto.randomUUID(), hrLogin, hash, Date.now()).run();
     account = await env.DB.prepare("SELECT * FROM accounts WHERE username = ?").bind(username).first();
   }
-  const oldToken = readToken(request);
-  if (oldToken && await sessionFor(env.DB, request)) return problem("Вы уже вошли", "Выйдите из кабинета перед входом под другой учётной записью.", 403);
   return redirect(landing(account), await startSession(env.DB, account));
 }
 
@@ -1633,7 +1638,7 @@ async function handle(request, env) {
   if (path === "/sign-in/" && form) return signIn(env, request, form);
   const account = await sessionFor(env.DB, request);
   if (path === "/") return redirect(account ? landing(account) : "/sign-in/");
-  if (path === "/sign-in/") return account ? redirect(landing(account)) : loginPage();
+  if (path === "/sign-in/") return account ? redirect(landing(account)) : loginPage("", 200, "", {}, env.browserDemo);
   if (path === "/sign-out/") {
     if (account) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(account.token_hash).run();
     return redirect("/sign-in/", setCookie("", 0));
@@ -2757,7 +2762,7 @@ const demoEmployeeEntries = {
   employee: { profile: "employee", label: "Андрей Волков · преподаватель" },
 };
 
-function loginPage(message, status = 200, username = "", headers) {
+function loginPage(message, status = 200, username = "", headers, browserDemo = false) {
   const employeeOptions = Object.fromEntries(Object.entries(demoEmployeeEntries).map(([role, entry]) => [role, entry.label]));
   const dutyOptions = Object.fromEntries(Object.entries(staffDuties)
     .filter(([role]) => !demoRecordedDuties.has(role)).map(([role, [label]]) => {
@@ -2771,7 +2776,13 @@ function loginPage(message, status = 200, username = "", headers) {
 <form action="/sign-in/" method="post" class="stack">${errorMessage(message)}
 ${field("username", "Логин из приглашения", { autocomplete: "username", max: 64, value: username })}
 ${field("password", "Пароль", { type: "password", autocomplete: "current-password", max: 128 })}
-<button class="button button-primary">Войти</button></form></section>
+<button class="button button-primary">Войти</button></form>
+${browserDemo ? `<aside aria-labelledby="public-uko-title">
+<h3 id="public-uko-title">Данные для входа в демо-кабинет УКО</h3>
+<dl class="credentials">
+<div><dt>Логин</dt><dd><code>${browserDemoUko.username}</code></dd></div>
+<div><dt>Пароль</dt><dd><code>${browserDemoUko.password}</code></dd></div>
+</dl></aside>` : ""}</section>
 <details class="panel form-panel"><summary>Демо-доступ для комиссии</summary>
 <div class="stack"><p class="muted">Эта версия хранит данные в браузере. Для реальных кадровых данных нужна серверная версия с разграничением прав.</p>
 <div class="demo-profile-grid">
