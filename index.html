@@ -1792,13 +1792,14 @@ async function filesFor(db, employeeId, position) {
   return results;
 }
 
-async function eventsFor(db, employeeId, position) {
+async function eventsFor(db, employeeId, position, excludedPositions = []) {
   const query = `SELECT e.*, a.full_name, a.role, a.duty, t.title
       FROM workflow_events e JOIN accounts a ON a.id = e.actor_id
       JOIN onboarding_tasks t ON t.employee_id = e.employee_id AND t.position = e.position
       WHERE e.employee_id = ?`;
+  const excluded = excludedPositions.length ? ` AND e.position NOT IN (${excludedPositions.map(() => "?").join(",")})` : "";
   const statement = position ? db.prepare(query + " AND e.position = ? ORDER BY e.id DESC LIMIT 100").bind(employeeId, position)
-    : db.prepare(query + " ORDER BY e.id DESC LIMIT 200").bind(employeeId);
+    : db.prepare(query + excluded + " ORDER BY e.id DESC LIMIT 200").bind(employeeId, ...excludedPositions);
   return (await statement.all()).results;
 }
 
@@ -2307,10 +2308,12 @@ async function updateEmployeeDetails(request, env, account, employee) {
   return redirect(`/staff/route/${employee.id}/`);
 }
 
+const proceduresHiddenInStaffRoute = [3, 4, 5, 6, 7];
+
 async function staffRoute(env, account, employee, submittedValues, message) {
   const [{ results: storedTasks }, events, details] = await Promise.all([
     env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id = ? ORDER BY position").bind(employee.id).all(),
-    eventsFor(env.DB, employee.id),
+    eventsFor(env.DB, employee.id, null, proceduresHiddenInStaffRoute),
     detailsFor(env.DB, employee.id),
   ]);
   const tasks = storedTasks.map(task => visibleMilitaryTask(employee, task));
@@ -2336,7 +2339,7 @@ ${employeeDetailsFields(values, employee.department)}
 <section class="panel form-panel"><h2>Этапы оформления</h2>
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
-<ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && ![3,4,5,6,7].includes(task.position)
+<ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && !proceduresHiddenInStaffRoute.includes(task.position)
   && (employee.sex !== "F" || task.position !== 2)).map(task => `
 <li><a href="${taskUrl(employee, task.position)}">${html(task.title)}</a> <span class="status status-${html(task.status)}">${html(statuses[task.status])}</span>
 ${employeeReportStatus(task)}</li>`).join("")}</ul></section>
