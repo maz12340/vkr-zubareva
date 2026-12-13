@@ -66,9 +66,10 @@ function errorMessage(message) {
   return message ? `<p class="form-errors errorlist" role="alert">${html(message)}</p>` : "";
 }
 
-function field(name, label, { type = "text", autocomplete, min, max = 150, value = "", pattern, inputMode } = {}) {
+function field(name, label, { type = "text", autocomplete, min, max = 150, value = "", pattern, inputMode, hint } = {}) {
   return `<div class="field"><label for="${name}">${label}</label>
-<input id="${name}" name="${name}" type="${type}" value="${html(value)}" maxlength="${max}" ${min ? `minlength="${min}"` : ""} ${autocomplete ? `autocomplete="${autocomplete}"` : ""}${pattern ? ` pattern="${pattern}"` : ""}${inputMode ? ` inputmode="${inputMode}"` : ""} required></div>`;
+<input id="${name}" name="${name}" type="${type}" value="${html(value)}" maxlength="${max}" ${min ? `minlength="${min}"` : ""} ${autocomplete ? `autocomplete="${autocomplete}"` : ""}${pattern ? ` pattern="${pattern}"` : ""}${inputMode ? ` inputmode="${inputMode}"` : ""}${hint ? ` aria-describedby="${name}-hint"` : ""} required>
+${hint ? `<small id="${name}-hint" class="help">Для входа в УКО · <code>${html(hint)}</code></small>` : ""}</div>`;
 }
 
 function passwordPage(account, message, status = 200) {
@@ -2096,30 +2097,29 @@ function loginPage(message, status = 200, username = "", headers, browserDemo = 
     }));
   return page("Вход", `<header class="page-heading"><h1>Онбординг профессорско-преподавательского состава</h1>
 <p class="muted">Финансовый университет при Правительстве РФ</p></header>
-<section class="panel form-panel login-panel"><h2>Вход в кабинет</h2>
-<p class="muted">Введите данные, которые вам передало Управление кадрового обеспечения (УКО).</p>
+<div class="stack">
+<section class="panel form-panel" aria-labelledby="login-title">
+<h2 id="login-title">${browserDemo ? "Вход в кабинет УКО" : "Вход в кабинет"}</h2>
 <form action="/sign-in/" method="post" class="stack">${errorMessage(message)}
-${field("username", "Логин из приглашения", { autocomplete: "username", max: 64, value: username })}
-${field("password", "Пароль", { type: "password", autocomplete: "current-password", max: 128 })}
-<button class="button button-primary">Войти</button></form>
-${browserDemo ? `<aside aria-labelledby="public-uko-title">
-<h3 id="public-uko-title">Данные для входа в демо-кабинет УКО</h3>
-<dl class="credentials">
-<div><dt>Логин</dt><dd><code>${browserDemoUko.username}</code></dd></div>
-<div><dt>Пароль</dt><dd><code>${browserDemoUko.password}</code></dd></div>
-</dl></aside>` : ""}</section>
-<details class="panel form-panel"><summary>Демо-доступ для комиссии</summary>
-<div class="stack"><p class="muted">Эта версия хранит данные в браузере. Для реальных кадровых данных нужна серверная версия с разграничением прав.</p>
+${field("username", "Логин из приглашения", { autocomplete: "username", max: 64, value: username, hint: browserDemo ? browserDemoUko.username : "" })}
+${field("password", "Пароль", { type: "password", autocomplete: "current-password", max: 128, hint: browserDemo ? browserDemoUko.password : "" })}
+<button class="button button-primary">Войти</button></form></section>
+${browserDemo ? `<section class="panel form-panel" aria-labelledby="quick-login-title">
+<h2 id="quick-login-title">Вход без пароля</h2>
 <div class="demo-profile-grid">
-<form method="post" action="/demo/enter/" class="stack"><div class="field"><label for="demo-employee">Преподаватель</label>
-<select id="demo-employee" name="role" required>${options(employeeOptions, "Выберите преподавателя", "")}</select></div>
-<button class="button button-outline">Войти как преподаватель</button></form>
-<form method="post" action="/demo/enter/" class="stack"><div><strong>Мария Соколова</strong><p>Кадровик УКО</p></div>
-<button class="button button-outline" name="role" value="hr">Войти в кабинет УКО</button></form>
-<form method="post" action="/demo/enter/" class="stack"><div class="field"><label for="demo-duty">Инструкторы</label>
-<select id="demo-duty" name="role" required>${options(dutyOptions, "Выберите подразделение", "")}</select></div>
+<form method="post" action="/demo/enter/" class="stack">
+<div class="field"><label for="demo-employee">НПР</label>
+<select id="demo-employee" name="role" required>${options(employeeOptions, "Выберите сотрудника", "")}</select></div>
+<button class="button button-outline">Войти в НПР</button></form>
+<form method="post" action="/demo/enter/" class="stack">
+<div><strong>УКО</strong><p class="muted">Мария Соколова</p></div>
+<button class="button button-outline" name="role" value="hr">Войти в УКО</button></form>
+<form method="post" action="/demo/enter/" class="stack">
+<div class="field"><label for="demo-duty">Инструкторы</label>
+<select id="demo-duty" name="role" required>${options(dutyOptions, "Выберите направление", "")}</select></div>
 <button class="button button-outline">Войти как инструктор</button></form>
-</div></div></details><p><a href="./previous/#/demo/">Открыть прежнюю версию</a></p>`, { layout: "narrow", status, headers });
+</div></section><p><a href="./previous/#/demo/">Открыть прежнюю версию</a></p>` : ""}
+</div>`, { layout: "narrow", status, headers });
 }
 
 async function selectCabinetSession(env,request,workspace,role,token){
