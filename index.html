@@ -3827,7 +3827,12 @@ function openBrowserStorage(name) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, 1);
     request.onupgradeneeded = () => request.result.createObjectStore("demo");
-    request.onsuccess = () => resolve(request.result);
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("IndexedDB is blocked by another tab"));
+    };
+    request.onsuccess = () => blocked ? request.result.close() : resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
@@ -4026,7 +4031,7 @@ function browserBindings(database) {
       const notice = document.createElement("p");
       notice.className = "html-demo-info";
       notice.setAttribute("role", "status");
-      notice.textContent = "Временная сессия. Прогресс хранится до обновления или закрытия вкладки.";
+      notice.textContent = "Браузер не разрешил сохранять данные сайта. Новые изменения будут доступны только до обновления страницы. Для сохранения откройте сайт в обычной вкладке браузера с разрешённым хранением данных.";
       document.body.prepend(notice);
     }
     renderedPath = path;
@@ -4075,6 +4080,10 @@ function browserBindings(database) {
     if (!storage) return;
     try {
       const snapshot = await storage.load();
+      if (!snapshot && database) {
+        database.needsSave = true;
+        return;
+      }
       const loaded = openBrowserDatabase(SQL, snapshot?.data);
       database?.close();
       database = loaded;
@@ -4177,11 +4186,11 @@ function browserBindings(database) {
       if (startup) {
         startup.textContent = "Демо не удалось открыть.";
         const retry = new URL(location.href);
-        retry.searchParams.set("temporary", "1");
+        retry.searchParams.delete("temporary");
         retry.hash = "#/demo/";
         const link = document.createElement("a");
         link.href = retry.href;
-        link.textContent = "Открыть временную сессию";
+        link.textContent = "Открыть страницу входа снова";
         startup.after(link);
       } else {
         document.body.prepend(notice);
@@ -4225,24 +4234,24 @@ function browserBindings(database) {
 
   async function start() {
     SQL = await initSqlJs({ wasmBinary: Uint8Array.from(atob(databaseBinary), char => char.charCodeAt(0)) });
-    if (new URL(location.href).searchParams.get("temporary") !== "1") {
+    const url = new URL(location.href);
+    if (url.searchParams.has("temporary")) {
+      url.searchParams.delete("temporary");
+      history.replaceState(history.state, "", url);
+    }
+    try {
+      if (localStorage.getItem(backupKey) !== null) storage = openBackup();
+    } catch (error) {
+      console.warn("Backup storage unavailable", error);
+    }
+    if (!storage) {
       try {
-        let hasBackup = false;
-        try {
-          hasBackup = localStorage.getItem(backupKey) !== null;
-        } catch (error) {
-          console.warn("Backup storage unavailable", error);
-        }
-        if (hasBackup) {
-          storage = openBackup();
-        } else {
-          const primary = await openBrowserStorage(storageName);
-          storage = {
-            load: () => loadSnapshot(primary),
-            save: snapshot => saveSnapshot(primary, snapshot),
-            close: () => primary.close(),
-          };
-        }
+        const primary = await openBrowserStorage(storageName);
+        storage = {
+          load: () => loadSnapshot(primary),
+          save: snapshot => saveSnapshot(primary, snapshot),
+          close: () => primary.close(),
+        };
       } catch (error) {
         useBackup(error);
       }
