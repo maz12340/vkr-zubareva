@@ -553,7 +553,6 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .dash-metric { display: grid; align-content: start; gap: .2rem; padding: 1rem; text-decoration: none; }
 .dash-metric strong { font-size: 1.8rem; line-height: 1.15; color: var(--primary-dark); }
 .dash-metric:hover, .dash-metric:focus-visible { border-color: var(--primary); }
-.dash-activity time { color: var(--muted); font-size: .82rem; }
 .cabinet-guide { position: fixed; inset: auto; z-index: 81; width: min(24rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 1.5rem); margin: 0; padding: 0; color: var(--ink);
   overflow: visible; box-shadow: 0 12px 36px #193a2f38; }
@@ -583,7 +582,6 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .phase-panel[open] > summary::before { content: "▾"; }
 .document-submit { background: #f0f6ee; border-radius: .75rem; padding: 1rem; }
 .document-submit > p:first-child { margin-top: 0; font-weight: 700; }
-.dash-activity > summary { cursor: pointer; font-weight: 700; }
 #uko-roster .filter-form { flex-wrap:wrap }
 @media (max-width: 760px) {
   .pps-welcome h1 { font-size: clamp(1.7rem, 8vw, 2.45rem); }
@@ -1079,7 +1077,6 @@ const cabinetGuides = {
   hr: [
     ["Сводка кабинета", "Здесь видны количество сотрудников, активные онбординги, архив и средний прогресс оформления.", "uko-overview"],
     ["Требует внимания", "Выберите причину, чтобы увидеть сотрудников: просрочки, документы на проверке, заявки на пропуск или маршруты без начала больше недели.", "uko-attention"],
-    ["Последние события", "Здесь появляются действия по документам, завершённые этапы и входящие уведомления.", "uko-activity"],
     ["Список сотрудников", "Откройте карточку, чтобы увидеть этапы, документы и сроки. Новый маршрут создаётся кнопкой «Добавить нового сотрудника».", "uko-roster"],
   ],
   employee: [
@@ -1104,21 +1101,6 @@ function cabinetGuide(account, role) {
 <button type="button" class="button button-primary" data-guide-next>Далее</button></div></div></dialog>`;
 }
 
-async function staffRecentActivity(db, owner) {
-  const [workflow, notices] = await Promise.all([
-    db.prepare(`SELECT e.employee_id, e.action, e.occurred_at, a.full_name, t.title
-      FROM workflow_events e JOIN accounts a ON a.id=e.employee_id
-      JOIN onboarding_tasks t ON t.employee_id=e.employee_id AND t.position=e.position
-      WHERE a.issued_by=? AND a.role='employee' AND e.action IN ('submit','return','approve','done','employee_report')
-      ORDER BY e.occurred_at DESC, e.id DESC LIMIT 5`).bind(owner).all(),
-    db.prepare(`SELECT title,href,created_at FROM engagement_notices
-      WHERE account_id=? ORDER BY created_at DESC, id DESC LIMIT 5`).bind(owner).all(),
-  ]);
-  return workflow.results.map(event => ({
-    title: `${event.full_name} · ${actions[event.action]} · ${event.title}`,
-    href: `/staff/route/${event.employee_id}/`, created_at: event.occurred_at,
-  })).concat(notices.results).sort((a, b) => b.created_at - a.created_at).slice(0, 5);
-}
 
 function workDuration(row){
   const n=daysInWork(row);
@@ -1130,7 +1112,7 @@ function daysInWork(employee) {
   return Math.max(1, 1 + (day(end) - day(employee.created_at)) / 86400000);
 }
 
-function staffPage(account, employees, filters, activity, justArchived) {
+function staffPage(account, employees, filters, justArchived) {
   const labels = account.category_labels ?? routes.labels;
   const all = employees.map(employee => {
     const tasks = parseTaskStates(employee.task_states);
@@ -1202,8 +1184,7 @@ ${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">П
 ${filters.attention ? `<p><a href="/staff/">Показать всех сотрудников</a></p>` : ""}
 ${attentionRows.length ? `<ul class="queue-items">${attentionRows.map(employee => {
     const reason = Object.entries(attentionGroups).filter(([, [, rows]]) => rows.includes(employee)).map(([key,[label]]) => `<a href="${key === "passes" ? `/pass-request/${employee.id}/` : key === "review" ? taskUrl(employee, 1) : key === "overdue" && employee.lateStages.length ? taskUrl(employee, employee.lateStages[0].position) : `/staff/route/${employee.id}/`}">${html(label)}</a>`);
-    const href = filters.attention === "passes" ? `/pass-request/${employee.id}/`
-      : filters.attention === "review" ? `/workflow/${employee.id}/1/` : `/staff/route/${employee.id}/`;
+    const href = `/staff/route/${employee.id}/`;
     return `<li><div class="queue-item"><div><a href="${href}"><strong>${html(employee.full_name)}</strong></a>
 <p class="muted">${html(employee.department)} · ${html(staffPosition(employee))}</p></div><div class="actions">
 ${employee.lateStages.length ? `<span class="status late">Просроченные этапы: ${employee.lateStages.length}</span>`
@@ -1236,9 +1217,6 @@ ${pending.length ? `<ul class="queue-items">${pending.map(employee => `<li class
 <div><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a>
 <p class="muted">${html(employee.department)} · ${html(staffPosition(employee))}</p></div>
 <div class="actions">${passStatus(employee.pass_state)} <a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a></div></li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</section>
-<details id="uko-activity" class="panel queue-panel dash-activity"><summary>Последние события</summary>
-${activity.length ? `<ul class="queue-items">${activity.map(event => `<li class="queue-item">
-<a href="${html(event.href)}">${html(event.title)}</a><time datetime="${new Date(event.created_at).toISOString()}">${html(promptDate(event.created_at))}</time></li>`).join("")}</ul>` : '<p class="muted">Событий пока нет.</p>'}</details>
 </div>`, { account });
 }
 
@@ -1877,8 +1855,8 @@ async function handle(request, env) {
       FROM accounts a JOIN onboarding_tasks t ON t.employee_id=a.id AND t.position=1
       LEFT JOIN onboarding_details d ON d.employee_id=a.id
       WHERE a.issued_by=? AND a.role='employee'`).bind(account.id).all();
-    const [labels, activity] = await Promise.all([categoryLabels(env.DB, account.id), staffRecentActivity(env.DB, account.id)]);
-    return staffPage({ ...account, category_labels: labels }, results, filters, activity, query.get("archived"));
+    const labels = await categoryLabels(env.DB, account.id);
+    return staffPage({ ...account, category_labels: labels }, results, filters, query.get("archived"));
   }
   if (path === "/staff/new/") {
     const staffAccount = { ...account, category_labels: await categoryLabels(env.DB, account.id) };
@@ -3207,8 +3185,63 @@ async function demoProfileId(workspace, profile) {
   return [key.slice(0, 8), key.slice(8, 12), key.slice(12, 16), key.slice(16, 20), key.slice(20)].join("-");
 }
 
+function sampleAttachment(name, label) {
+  const canvas=document.createElement("canvas");
+  canvas.width=1000;
+  canvas.height=380;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#f5faf6";
+  ctx.fillRect(0,0,1000,380);
+  ctx.fillStyle="#205b47";
+  ctx.font="bold 22px sans-serif";
+  ctx.fillText("ОБРАЗЕЦ · ОНБОРДИНГ ППС",50,65);
+  ctx.font="bold 32px sans-serif";
+  ctx.fillText(label,50,154,900);
+  ctx.font="26px sans-serif";
+  ctx.fillText(name,50,215,900);
+  ctx.font="20px sans-serif";
+  ctx.fillText("Вымышленные данные. Файл для проверки работы системы.",50,320);
+  return Uint8Array.from(atob(canvas.toDataURL("image/png").split(",")[1]), c=>c.charCodeAt(0));
+}
+
+async function seedAttention(db, workspace) {
+  const now=Date.now(), owner=workspace.owner_id;
+  const changes=[];
+  for(const [i,role] of ["teacher","support","roster-0","roster-1","roster-6","roster-7"].entries()){
+    const id=await demoProfileId(workspace,{role});
+    const person=await db.prepare("SELECT * FROM accounts WHERE id=? AND issued_by=? AND archived_at IS NULL AND role='employee'").bind(id,owner).first();
+    if(!person) continue;
+    if(i<2){
+      const task=await taskFor(db,id,1);
+      if(task.status!=="ready" || (await filesFor(db,id,1)).length) continue;
+      for(const [index,item] of documentSpec(person,1).entries()){
+        if(!item.required) continue;
+        const key=crypto.randomUUID(), bytes=sampleAttachment(person.full_name,item.label);
+        changes.push(db.prepare("INSERT INTO browser_files(key,content) VALUES (?,?)").bind(key,bytes),
+          db.prepare("INSERT INTO file_versions(employee_id,position,slot,object_key,original_name,content_type,size,uploaded_at) VALUES (?,1,?,?,?,'image/png',?,?)")
+            .bind(id,fileSlot(item,index),key,"Образец — "+item.label+".png",bytes.length,now));
+      }
+      changes.push(db.prepare("INSERT INTO workflow_events(employee_id,position,actor_id,action,occurred_at,from_status,to_status) VALUES (?,1,?,'submit',?,'ready','review')").bind(id,id,now),
+        db.prepare("UPDATE onboarding_tasks SET status='review',revision=revision+1 WHERE employee_id=? AND position=1 AND status='ready'").bind(id));
+    }else if(i<4){
+      const delta=(9+i)*86400000;
+      if(person.wizard_position || await db.prepare("SELECT 1 FROM workflow_events WHERE employee_id=? AND action NOT IN ('submit','approve','ready','done') LIMIT 1").bind(id).first()) continue;
+      changes.push(db.prepare("UPDATE accounts SET created_at=created_at-?,start_date=? WHERE id=?").bind(delta,shiftDay(moscowDay(),1),id),
+        db.prepare("UPDATE workflow_events SET occurred_at=occurred_at-? WHERE employee_id=?").bind(delta,id));
+    }else{
+      if(await db.prepare("SELECT 1 FROM pass_orders WHERE employee_id=? LIMIT 1").bind(id).first())continue;
+      changes.push(db.prepare("INSERT INTO pass_orders(request_id,employee_id,state,visit_date,location,updated_at) VALUES (?,?,'requested',?,?,?)")
+        .bind(crypto.randomUUID(),id,shiftDay(moscowDay(),i-3),moscowPassLocations["Корпуса и подразделения"][i-4],now),
+        db.prepare("UPDATE onboarding_details SET pass_state='requested' WHERE employee_id=?").bind(id));
+    }
+  }
+  changes.push(db.prepare("UPDATE demo_workspaces SET preset_version=5 WHERE owner_id=?").bind(owner));
+  await db.batch(changes);
+}
+
 async function seedRoster(db, workspace) {
-  if (!workspace || workspace.preset_version >= 4) return;
+  if (!workspace || workspace.preset_version >= 5) return;
+  if (workspace.preset_version === 4) return seedAttention(db, workspace);
   if (workspace.preset_version === 3) return updateSampleRoster(db, workspace);
   await seedBelovaCompletion(db, workspace);
   const names = [
@@ -3273,6 +3306,7 @@ async function updateSampleRoster(db, workspace) {
   }
   updates.push(db.prepare("UPDATE demo_workspaces SET preset_version=4 WHERE owner_id=?").bind(workspace.owner_id));
   await db.batch(updates);
+  await seedAttention(db,workspace);
 }
 
 async function seedBelovaCompletion(db, workspace) {
