@@ -846,6 +846,8 @@ migrations.push(`UPDATE workflow_events SET note='Отметка при запо
   WHERE note='Демонстрационная отметка'
   AND employee_id IN (SELECT id FROM accounts WHERE username='demo-' || id)`);
 
+const combinedTitle = "Инструктаж по охране труда и пожарной безопасности";
+const combinedDescription = "Пройдите общий инструктаж по охране труда и пожарной безопасности.";
 function createWorker(Response) {
 /* The deployment build substitutes the route data and the two static assets. */
 const routes = {"labels":{"faculty":"ППС (профессорско-преподавательский состав)","research":"ППС (профессорско-преподавательский состав)","teacher":"Педагог (колледжа или лицея)","admin":"Административно-управленческий персонал","support":"Вспомогательный персонал","facilities":"Административно-хозяйственный состав"},"statuses":{"waiting":"Не начат","ready":"К выполнению","review":"На проверке","returned":"Возвращено","done":"Выполнено","skipped":"Не требуется"},"tasks":{"faculty":[{"code":"documents","position":1,"title":"Заявление и комплект документов","description":"Скачайте нужные бланки и подготовьте комплект по перечню университета.","status":"ready","resources":[{"label":"Заявление о приёме на должность ППС по результатам конкурса","url":"https://www.fa.ru/upload/constructor/b51/8tfor38jxo29ufoe45m8r4u1957lcqjr/Forma-zayavleniya-o-prieme-na-rabotu-na-dolzhnosti-PPS-po-rezultatam-konkursa.docx"},{"label":"Заявление об оформлении трудовой книжки, если требуется","url":"https://www.fa.ru/upload/constructor/d5d/s111rskggqdad5d5mcxa231fu5g2sjj3/Forma-zayavleniya-ob-oformlenii-trudovoy-knizhki.doc"},{"label":"Бланк автобиографии","url":"https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"},{"label":"Перечень документов на сайте университета","url":"https://www.fa.ru/employee/applying/npr/"}]},{"code":"military","position":2,"title":"Воинский учёт","description":"Уточните порядок оформления во Втором отделе.","status":"waiting","resources":[]},{"code":"medical","position":3,"title":"Предварительный медосмотр","description":"Пройдите медосмотр и получите подтверждение заключения.","status":"waiting","resources":[{"label":"Клиника «Индивита»","url":"https://klinikaindivita.ru/"}]},{"code":"safety","position":4,"title":"Инструктаж по охране труда","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"fire","position":5,"title":"Инструктаж по пожарной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"info","position":6,"title":"Инструктаж по информационной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"civil","position":7,"title":"Инструктаж по гражданской обороне","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"contract","position":8,"title":"Подписание трудового договора","description":"Подпишите трудовой договор в УКО.","status":"waiting","resources":[]},{"code":"order","position":9,"title":"Ознакомление с приказом о приёме","description":"Ознакомьтесь с приказом о приёме в УКО.","status":"waiting","resources":[]},{"code":"account","position":10,"title":"Рабочая учётная запись","description":"Кадровик УКО подтверждает готовность рабочей учётной записи.","status":"waiting","resources":[]},{"code":"card","position":11,"title":"Кампусная карта","description":"Кадровик УКО отмечает готовность кампусной карты.","status":"waiting","resources":[]},{"code":"payroll","position":12,"title":"Оформление получения заработной платы","description":"Кадровик УКО отмечает оформление получения заработной платы.","status":"waiting","resources":[]}],"research":[{"code":"documents","position":1,"title":"Заявление и комплект документов","description":"Скачайте нужные бланки и подготовьте комплект по перечню университета.","status":"ready","resources":[{"label":"Заявление о приёме на должность научного работника по результатам конкурса","url":"https://www.fa.ru/upload/constructor/a2d/qqeb0d58ucb7k9jwnh3fr6fmya7rmgtl/Forma-zayavleniya-o-prieme-na-rabotu-nauchnogo-rabotnika-po-rezultatam-konkursa.docx"},{"label":"Заявление об оформлении трудовой книжки, если требуется","url":"https://www.fa.ru/upload/constructor/d5d/s111rskggqdad5d5mcxa231fu5g2sjj3/Forma-zayavleniya-ob-oformlenii-trudovoy-knizhki.doc"},{"label":"Бланк автобиографии","url":"https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"},{"label":"Перечень документов на сайте университета","url":"https://www.fa.ru/employee/applying/npr/"}]},{"code":"military","position":2,"title":"Воинский учёт","description":"Уточните порядок оформления во Втором отделе.","status":"waiting","resources":[]},{"code":"medical","position":3,"title":"Предварительный медосмотр","description":"Пройдите медосмотр и получите подтверждение заключения.","status":"waiting","resources":[{"label":"Клиника «Индивита»","url":"https://klinikaindivita.ru/"}]},{"code":"safety","position":4,"title":"Инструктаж по охране труда","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"fire","position":5,"title":"Инструктаж по пожарной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"info","position":6,"title":"Инструктаж по информационной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"civil","position":7,"title":"Инструктаж по гражданской обороне","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"contract","position":8,"title":"Подписание трудового договора","description":"Подпишите трудовой договор в УКО.","status":"waiting","resources":[]},{"code":"order","position":9,"title":"Ознакомление с приказом о приёме","description":"Ознакомьтесь с приказом о приёме в УКО.","status":"waiting","resources":[]},{"code":"account","position":10,"title":"Рабочая учётная запись","description":"Кадровик УКО подтверждает готовность рабочей учётной записи.","status":"waiting","resources":[]},{"code":"card","position":11,"title":"Кампусная карта","description":"Кадровик УКО отмечает готовность кампусной карты.","status":"waiting","resources":[]},{"code":"payroll","position":12,"title":"Оформление получения заработной платы","description":"Кадровик УКО отмечает оформление получения заработной платы.","status":"waiting","resources":[]}],"teacher":[{"code":"documents","position":1,"title":"Заявление и комплект документов","description":"Скачайте нужные бланки и подготовьте комплект по перечню университета.","status":"ready","resources":[{"label":"Заявление о приёме на должность педагогического работника","url":"https://www.fa.ru/upload/constructor/81c/253qpbax5g29dl1d4qhuhjwbac59jpp6/Forma-zayavleniya-o-prieme-na-rabotu-na-dolzhnost-pedagogicheskogo-rabotnika-_kolledzhi_-Litsey_.docx"},{"label":"Заявление об оформлении трудовой книжки, если требуется","url":"https://www.fa.ru/upload/constructor/d5d/s111rskggqdad5d5mcxa231fu5g2sjj3/Forma-zayavleniya-ob-oformlenii-trudovoy-knizhki.doc"},{"label":"Бланк автобиографии","url":"https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"},{"label":"Перечень документов на сайте университета","url":"https://www.fa.ru/employee/applying/npr/"}]},{"code":"military","position":2,"title":"Воинский учёт","description":"Уточните порядок оформления во Втором отделе.","status":"waiting","resources":[]},{"code":"medical","position":3,"title":"Предварительный медосмотр","description":"Пройдите медосмотр и получите подтверждение заключения.","status":"waiting","resources":[{"label":"Клиника «Индивита»","url":"https://klinikaindivita.ru/"}]},{"code":"safety","position":4,"title":"Инструктаж по охране труда","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"fire","position":5,"title":"Инструктаж по пожарной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"info","position":6,"title":"Инструктаж по информационной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"civil","position":7,"title":"Инструктаж по гражданской обороне","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"contract","position":8,"title":"Подписание трудового договора","description":"Подпишите трудовой договор в УКО.","status":"waiting","resources":[]},{"code":"order","position":9,"title":"Ознакомление с приказом о приёме","description":"Ознакомьтесь с приказом о приёме в УКО.","status":"waiting","resources":[]},{"code":"account","position":10,"title":"Рабочая учётная запись","description":"Кадровик УКО подтверждает готовность рабочей учётной записи.","status":"waiting","resources":[]},{"code":"card","position":11,"title":"Кампусная карта","description":"Кадровик УКО отмечает готовность кампусной карты.","status":"waiting","resources":[]},{"code":"payroll","position":12,"title":"Оформление получения заработной платы","description":"Кадровик УКО отмечает оформление получения заработной платы.","status":"waiting","resources":[]}],"admin":[{"code":"documents","position":1,"title":"Заявление и комплект документов","description":"Скачайте нужные бланки и подготовьте комплект по перечню университета.","status":"ready","resources":[{"label":"Листок по учёту кадров","url":"https://www.fa.ru/upload/constructor/4f0/j0fookde4agqclqlou7v0ysyz8zda40d/Blank-listka-po-uchetu-kadrov.doc"},{"label":"Бланк автобиографии","url":"https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"},{"label":"Согласие на обработку персональных данных","url":"https://www.fa.ru/upload/constructor/34a/2scqxjczihcd326vorpec1jkys3y5d7v/Forma-soglasiya-na-obrabotku-personalnykh-dannykh.doc"},{"label":"Перечень документов на сайте университета","url":"https://www.fa.ru/employee/applying/npr/"}]},{"code":"military","position":2,"title":"Воинский учёт","description":"Уточните порядок оформления во Втором отделе.","status":"waiting","resources":[]},{"code":"medical","position":3,"title":"Предварительный медосмотр","description":"Пройдите медосмотр и получите подтверждение заключения.","status":"waiting","resources":[{"label":"Клиника «Индивита»","url":"https://klinikaindivita.ru/"}]},{"code":"safety","position":4,"title":"Инструктаж по охране труда","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"fire","position":5,"title":"Инструктаж по пожарной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"info","position":6,"title":"Инструктаж по информационной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"civil","position":7,"title":"Инструктаж по гражданской обороне","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"contract","position":8,"title":"Подписание трудового договора","description":"Подпишите трудовой договор в УКО.","status":"waiting","resources":[]},{"code":"order","position":9,"title":"Ознакомление с приказом о приёме","description":"Ознакомьтесь с приказом о приёме в УКО.","status":"waiting","resources":[]},{"code":"account","position":10,"title":"Рабочая учётная запись","description":"Кадровик УКО подтверждает готовность рабочей учётной записи.","status":"waiting","resources":[]},{"code":"card","position":11,"title":"Кампусная карта","description":"Кадровик УКО отмечает готовность кампусной карты.","status":"waiting","resources":[]},{"code":"payroll","position":12,"title":"Оформление получения заработной платы","description":"Кадровик УКО отмечает оформление получения заработной платы.","status":"waiting","resources":[]}],"support":[{"code":"documents","position":1,"title":"Заявление и комплект документов","description":"Скачайте нужные бланки и подготовьте комплект по перечню университета.","status":"ready","resources":[{"label":"Листок по учёту кадров","url":"https://www.fa.ru/upload/constructor/4f0/j0fookde4agqclqlou7v0ysyz8zda40d/Blank-listka-po-uchetu-kadrov.doc"},{"label":"Бланк автобиографии","url":"https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"},{"label":"Согласие на обработку персональных данных","url":"https://www.fa.ru/upload/constructor/34a/2scqxjczihcd326vorpec1jkys3y5d7v/Forma-soglasiya-na-obrabotku-personalnykh-dannykh.doc"},{"label":"Перечень документов на сайте университета","url":"https://www.fa.ru/employee/applying/npr/"}]},{"code":"military","position":2,"title":"Воинский учёт","description":"Уточните порядок оформления во Втором отделе.","status":"waiting","resources":[]},{"code":"medical","position":3,"title":"Предварительный медосмотр","description":"Пройдите медосмотр и получите подтверждение заключения.","status":"waiting","resources":[{"label":"Клиника «Индивита»","url":"https://klinikaindivita.ru/"}]},{"code":"safety","position":4,"title":"Инструктаж по охране труда","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"fire","position":5,"title":"Инструктаж по пожарной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"info","position":6,"title":"Инструктаж по информационной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"civil","position":7,"title":"Инструктаж по гражданской обороне","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"contract","position":8,"title":"Подписание трудового договора","description":"Подпишите трудовой договор в УКО.","status":"waiting","resources":[]},{"code":"order","position":9,"title":"Ознакомление с приказом о приёме","description":"Ознакомьтесь с приказом о приёме в УКО.","status":"waiting","resources":[]},{"code":"account","position":10,"title":"Рабочая учётная запись","description":"Кадровик УКО подтверждает готовность рабочей учётной записи.","status":"waiting","resources":[]},{"code":"card","position":11,"title":"Кампусная карта","description":"Кадровик УКО отмечает готовность кампусной карты.","status":"waiting","resources":[]},{"code":"payroll","position":12,"title":"Оформление получения заработной платы","description":"Кадровик УКО отмечает оформление получения заработной платы.","status":"waiting","resources":[]}],"facilities":[{"code":"documents","position":1,"title":"Заявление и комплект документов","description":"Скачайте нужные бланки и подготовьте комплект по перечню университета.","status":"ready","resources":[{"label":"Листок по учёту кадров","url":"https://www.fa.ru/upload/constructor/4f0/j0fookde4agqclqlou7v0ysyz8zda40d/Blank-listka-po-uchetu-kadrov.doc"},{"label":"Бланк автобиографии","url":"https://www.fa.ru/upload/constructor/6fe/o9d3p72pgg6vjohh4c7ey5s6iag4y6nq/Blank_avtobiografii.doc"},{"label":"Согласие на обработку персональных данных","url":"https://www.fa.ru/upload/constructor/34a/2scqxjczihcd326vorpec1jkys3y5d7v/Forma-soglasiya-na-obrabotku-personalnykh-dannykh.doc"},{"label":"Перечень документов на сайте университета","url":"https://www.fa.ru/employee/applying/npr/"}]},{"code":"military","position":2,"title":"Воинский учёт","description":"Уточните порядок оформления во Втором отделе.","status":"waiting","resources":[]},{"code":"medical","position":3,"title":"Предварительный медосмотр","description":"Пройдите медосмотр и получите подтверждение заключения.","status":"waiting","resources":[{"label":"Клиника «Индивита»","url":"https://klinikaindivita.ru/"}]},{"code":"safety","position":4,"title":"Инструктаж по охране труда","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"fire","position":5,"title":"Инструктаж по пожарной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"info","position":6,"title":"Инструктаж по информационной безопасности","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"civil","position":7,"title":"Инструктаж по гражданской обороне","description":"Пройдите инструктаж у ответственного специалиста.","status":"waiting","resources":[]},{"code":"contract","position":8,"title":"Подписание трудового договора","description":"Подпишите трудовой договор в УКО.","status":"waiting","resources":[]},{"code":"order","position":9,"title":"Ознакомление с приказом о приёме","description":"Ознакомьтесь с приказом о приёме в УКО.","status":"waiting","resources":[]},{"code":"account","position":10,"title":"Рабочая учётная запись","description":"Кадровик УКО подтверждает готовность рабочей учётной записи.","status":"waiting","resources":[]},{"code":"card","position":11,"title":"Кампусная карта","description":"Кадровик УКО отмечает готовность кампусной карты.","status":"waiting","resources":[]},{"code":"payroll","position":12,"title":"Оформление получения заработной платы","description":"Кадровик УКО отмечает оформление получения заработной платы.","status":"waiting","resources":[]}]}};
@@ -943,7 +945,7 @@ function stageDue(employee, task) {
     if ([11, 12].includes(task.position) && task.employee_reported === 1) return "";
     const openedAt = task.clock_started_at || employee.created_at;
     if (!openedAt) return "";
-    const days = task.status !== "returned" && [1, 2, 3, 4, 5, 6, 7].includes(task.position) ? 7 : 5;
+    const days = task.status !== "returned" && [1, 2, 3, 4, 6].includes(task.position) ? 7 : 5;
     return shiftDay(moscowDay(new Date(openedAt)), days);
   }
   const offsets = { 1: -5, 2: -3, 3: -2, 4: -1, 5: -1, 6: -1, 7: -1, 14: -1, 8: -1, 9: 0, 10: 2, 11: 3, 12: 5 };
@@ -1862,16 +1864,19 @@ const worker = {
 };
 
 const maxFileSize = 5 * 1024 * 1024;
+for (const [key, tasks] of Object.entries(routes.tasks)) {
+  routes.tasks[key] = tasks.filter(t => ![5,7].includes(t.position));
+  const safety = tasks.find(t => t.position === 4);
+  if (safety) Object.assign(safety,{title:combinedTitle,description:combinedDescription});
+}
 const staffDuties = {
   military: ["Воинский учёт", 2],
   medical: ["Медорганизация", 3],
-  safety: ["Охрана труда", 4],
-  fire: ["Пожарная безопасность", 5],
+  safety: ["Охрана труда и пожарная безопасность", 4],
   info: ["Информационная безопасность", 6],
-  civil: ["Гражданская оборона", 7],
 };
 const demoRecordedDuties = new Set(["medical", "military"]);
-const instructorDuties = new Set(["safety", "fire", "info", "civil"]);
+const instructorDuties = new Set(["safety", "info"]);
 const instructorStages = new Set([...instructorDuties].map(duty => staffDuties[duty][1]));
 const ukoTaskDescriptions = {
   10: "Кадровик УКО подтверждает готовность рабочей учётной записи.",
@@ -1910,7 +1915,7 @@ const finalStatus = status => ["done", "skipped"].includes(status);
 const hasUploads = position => [1, 2, 8, 9].includes(position);
 const binaryProcedure = position => position === 3 || instructorStages.has(position);
 const taskStatusLabel = task => instructorStages.has(task.position) && task.status !== "skipped"
-  ? (task.status === "done" ? "Прошёл инструктаж" : "Не прошёл инструктаж")
+  ? (task.status === "done" ? "Пройдено" : "Не пройдено")
   : task.position === 3 && task.status !== "skipped"
   ? (task.status === "done" ? "Пройдено" : "Не пройдено")
   : statuses[task.status];
@@ -1926,7 +1931,7 @@ const ownerLabel = position => owners[position] ?? "Управление кад�
 const officialInstructions = "https://www.fa.ru/employee/applying/npr/";
 const officialOnboardingGuide = "https://www.fa.ru/employee/applying/guide/";
 const officialMilitaryGuide = "https://www.fa.ru/university/structure/university/2otdel/new-employees/";
-const guideSteps = new Set([4, 5, 6, 7, 11]);
+const guideSteps = new Set([4, 6, 11]);
 
 function defaultSpec(category, legacy = false) {
   const links = routes.tasks[category][0].resources;
@@ -2022,7 +2027,7 @@ async function employeeFor(db, user, id) {
 }
 
 function taskAllowed(user, position) {
-  return !user.duty || staffDuties[user.duty]?.[1] === position;
+  return ![5,7].includes(position) && (!user.duty || staffDuties[user.duty]?.[1] === position);
 }
 
 function taskUrl(employee, position) {
@@ -2171,6 +2176,16 @@ ${employee.archived_at ? '<p class="status status-done" role="status">Маршр
 }
 
 function taskPage(user, employee, task, files, events, location, routeTasks, message, status = 200) {
+  if (instructorDuties.has(user.duty)) {
+    const done = task.status === "done";
+    const action = ["ready","done"].includes(task.status)
+      ? buttonForm(taskUrl(employee,task.position)+(done?"reopen/":"complete/"), done?"Не пройдено":"Пройдено",
+        task.revision,'<input type="hidden" name="return_to" value="queue">',done) : "";
+    return page("Карточка сотрудника",`<a class="back" href="/duties/">К списку сотрудников</a>
+      <div class="page-heading"><p class="kicker">Карточка сотрудника</p><h1>${html(employee.full_name)}</h1>
+      <p>${html(employee.department)}</p></div><section class="panel form-panel stack"><h2>${html(task.title)}</h2>
+      ${errorMessage(message)}<p>Статус · ${html(taskStatusLabel(task))}</p>${action}</section>`,{account:user,status});
+  }
   const spec = [8,9].includes(task.position) ? [] : task.position === 2 && militaryRequired(employee) !== 1 ? [] : documentSpec(employee, task.position);
   const url = taskUrl(employee, task.position);
   const correction = task.status === "returned" ? events.find(event => event.action === "return") : null;
@@ -2184,7 +2199,7 @@ function taskPage(user, employee, task, files, events, location, routeTasks, mes
     const latest = versions[0];
     const correctionRequired = requiredRepairs.has(slot) && (!latest || latest.id === requiredRepairs.get(slot));
     return `<section class="file-slot"><h3>${html(item.label)}</h3>
-<p class="muted">${item.required ? "Обязательно" : "По необходимости"}${isEmployee && item.url ? ` · <a href="${html(item.url)}">Бланк или инструкция</a>` : ""}</p>
+<p class="muted">${item.required ? "Обязательно" : "По необходимости"}${isEmployee && item.url ? ` · <a href="${html(item.url)}">Открыть документ</a>` : ""}</p>
 ${correctionRequired ? `<p class="errorlist">Загрузите исправленную версию${latest ? ": " + html(latest.original_name) : " файла"}.</p>` : ""}
 ${latest ? `<p class="file-name"><a href="/workflow-file/${latest.id}/">${html(latest.original_name)}</a></p>
 ${versions.length > 1 ? `<details><summary>Предыдущие версии</summary><ul>${versions.slice(1).map(file => `<li><a href="/workflow-file/${file.id}/">${html(file.original_name)}</a> · ${html(promptDate(file.uploaded_at))}</li>`).join("")}</ul></details>` : ""}` : ''}
@@ -2205,16 +2220,16 @@ ${missing.length ? `<p class="muted">Не загружено: ${missing.map(item
 <form method="post" action="${url}submit/"><input type="hidden" name="revision" value="${task.revision}">
 <button class="button button-primary" aria-describedby="files-status"${missing.length || unrepaired.length ? " disabled" : ""}>Отправить комплект на проверку</button></form></div>` : "";
   const review = staffOnly(user) && task.position === 1 && task.status === "review"
-    ? `<section class="panel form-panel stack"><h2>Проверка комплекта</h2>
-${buttonForm(url + "approve/", "Согласовать комплект", task.revision)}
+    ? `<section data-review class="panel form-panel stack"><h2>Проверка комплекта</h2>
+${buttonForm(url + "approve/", "Подтверждаю", task.revision)}
 ${buttonForm(url + "return/", "Вернуть на исправление", task.revision,
       `<fieldset><legend>Позиции для исправления</legend>${spec.map((item, index) => `<label class="check-option"><input type="checkbox" name="slot" value="${index}">${html(item.label)}</label>`).join("")}</fieldset>
       ${textarea("comment", "Комментарий для сотрудника").replace("<textarea", "<textarea required")}`, true)}</section>` : "";
   const staffMedical = task.position === 3 && staffOnly(user);
   const medicalMark = staffMedical && ["ready", "done"].includes(task.status)
     ? `<section class="panel form-panel">${task.status === "done"
-      ? buttonForm(url + "reopen/", "Отметить «Не пройдено»", task.revision, "", true)
-      : buttonForm(url + "complete/", "Отметить «Пройдено»", task.revision)}</section>` : "";
+      ? buttonForm(url + "reopen/", "Не пройдено", task.revision, "", true)
+      : buttonForm(url + "complete/", "Пройдено", task.revision)}</section>` : "";
   const confirm = !staffMedical && task.position > 1 && ![8,9].includes(task.position) && !employeeReports[task.position] && task.status === "ready" && canConfirmTask(user, task.position)
     ? `<section class="panel form-panel">${buttonForm(url + "complete/", "Подтвердить выполнение", task.revision,
       '<div class="field"><label for="completed_on">Дата выполнения (по необходимости)</label><input id="completed_on" name="completed_on" type="date"></div>')}</section>` : "";
@@ -2223,13 +2238,13 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
   return page(task.title, `${wizard?.header ?? `<a class="back" href="${backlink}">${user.duty ? "К задачам подразделения" : "К маршруту сотрудника"}</a>`}
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)}</p>
 ${task.status !== "waiting" || binaryProcedure(task.position) ? `<p><span class="status status-${html(task.status)}">${html(taskStatusLabel(task))}</span></p>` : ""}
-${!finalStatus(task.status) && task.status !== "waiting" && deadline ? `<p>${deadlineBadge(deadline)}</p>` : ""}
+${!isEmployee && !finalStatus(task.status) && task.status !== "waiting" && deadline ? `<p>${deadlineBadge(deadline)}</p>` : ""}
 ${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && militaryRequired(employee) == null ? "УКО уточнит необходимость воинского учёта." :
     "Сначала завершите: " + (blockedTaskNames(employee, task.position, routeTasks).join(", ") || "предыдущий обязательный этап") + ".")}</p>` : ""}</div>
 ${isEmployee && task.position > 1 && !binaryProcedure(task.position) && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
 ${isEmployee ? `<p><a href="/pass-request/">Заказать пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
-<div class="stack">${!staffOnly(user) ? `<section class="panel form-panel"><h2>Инструкция</h2>
+<div class="stack">${!staffOnly(user) ? `<section class="panel form-panel">
 ${task.position === 2 && militaryRequired(employee) !== 1 ? `<p>${militaryRequired(employee) === 0 ? "Этот этап не входит в маршрут сотрудника." : "Обратитесь в УКО, если нужно уточнить сведения."}</p>`
   : `<p>${html(taskDescription(task))}</p>${locationInfo(task.position, location)}`}
 ${task.position > 1 ? taskLinks(task) : ""}
@@ -2245,9 +2260,9 @@ const localRulesTask = {
   status: "waiting", resources: [],
 };
 const taskDependencies = {
-  2: [1], 3: [1], 4: [1], 5: [1], 6: [1], 7: [1],
+  2: [1], 3: [1], 4: [1], 6: [1],
   14: [1, 3], 8: [1, 3, 14], 9: [8],
-  10: [2, 3, 4, 5, 6, 7, 9], 11: [2, 3, 4, 5, 6, 7, 9], 12: [2, 3, 4, 5, 6, 7, 9],
+  10: [2, 3, 4, 6, 9], 11: [2, 3, 4, 6, 9], 12: [2, 3, 4, 6, 9],
 };
 const taskReadySql = `employee_id = ? AND status = 'waiting' AND (${Object.entries(taskDependencies).map(([position, dependencies]) =>
   `(position=${position} AND NOT EXISTS (SELECT 1 FROM onboarding_tasks d
@@ -2576,7 +2591,7 @@ async function updateEmployeeDetails(request, env, account, employee) {
   return redirect(`/staff/route/${employee.id}/`);
 }
 
-const proceduresHiddenInStaffRoute = [3, 4, 5, 6, 7];
+const proceduresHiddenInStaffRoute = [3, 4, 6];
 
 async function staffRoute(env, account, employee, submittedValues, message) {
   const [{ results: storedTasks }, events, details] = await Promise.all([
@@ -2589,7 +2604,7 @@ async function staffRoute(env, account, employee, submittedValues, message) {
   const progress = routeSummary(tasks, employee, account.demo_access);
   const clock=progress.finished ? await env.DB.prepare("SELECT MAX(occurred_at) AS completed_at FROM workflow_events WHERE employee_id=? AND (to_status='done' OR (action='military_skipped' AND ?=0))").bind(employee.id,employee.military_required).first() : {};
   const next = nextStage(employee, tasks);
-  const instructions = tasks.filter(task => [4, 5, 6, 7].includes(task.position) && task.status !== "skipped");
+  const instructions = tasks.filter(task => [4, 6].includes(task.position) && task.status !== "skipped");
   const medical = tasks.find(task => task.position === 3);
   const values = submittedValues ?? { fullName: employee.full_name, department: employee.department,
     passportSeries: details.passport_series, passportNumber: details.passport_number,
@@ -2616,7 +2631,7 @@ ${employeeDetailsFields(values, employee.department)}
 <p class="muted">Медосмотр: ${medical ? `<a href="${taskUrl(employee, 3)}">${html(taskStatusLabel(medical))}</a>` : "Не требуется"}</p>
 <p><strong>${progress.percent}%</strong> · выполнено ${progress.done} из ${progress.count} этапов</p>
 <progress max="100" value="${progress.percent}" aria-label="Прогресс маршрута"></progress>
-<ul class="staff-tasks">${tasks.filter(task => task.position !== 13 && !proceduresHiddenInStaffRoute.includes(task.position)
+<ul class="staff-tasks">${tasks.filter(task => ![5,7,13].includes(task.position) && !proceduresHiddenInStaffRoute.includes(task.position)
   && (militaryRequired(employee) !== 0 || task.position !== 2)).map(task => {
     const href = taskUrl(employee, task.position);
     return `<li><a href="${href}">${html(task.title)}</a> ${task.status === "waiting" ? "" : `<a href="${href}" class="status status-${html(task.status)}">${html(taskStatusLabel(task))}</a>`}
@@ -2679,7 +2694,7 @@ async function dutyPage(env, account) {
   const list = (title, items, done) => `<section class="panel form-panel"><h2>${title}</h2>
 ${items.length ? `<ul class="staff-tasks">${items.map(task => `<li><a href="${taskUrl(task, position)}">${html(task.full_name)}</a> · ${html(task.department)}
 <span class="status ${done ? "status-done" : "status-waiting"}">${taskStatusLabel({ position, status: done ? "done" : "ready" })}</span>
-${buttonForm(taskUrl(task, position) + (done ? "reopen/" : "complete/"), instructorDuties.has(account.duty) ? (done ? "Не прошёл инструктаж" : "Прошёл инструктаж") : (done ? "Отметить «Не пройдено»" : "Отметить «Пройдено»"),
+${buttonForm(taskUrl(task, position) + (done ? "reopen/" : "complete/"), done ? "Не пройдено" : "Пройдено",
     task.revision, '<input type="hidden" name="return_to" value="queue">', done)}</li>`).join("")}</ul>` : '<p class="muted">Список пуст.</p>'}</section>`;
   return page(instructorDuties.has(account.duty) ? "Кабинет инструктора" : "Задачи подразделения",
     `<div class="page-heading">${instructorDuties.has(account.duty) ? '<p class="kicker">Кабинет инструктора</p>' : ""}<h1>${html(label)}</h1></div>
@@ -2758,7 +2773,7 @@ ${["address", "hours", "contact"].map((key, index) => {
     const label = ["Адрес и кабинет", "Часы приёма", "Ответственный и контакты"][index];
     return textarea(key, label, location[key], 300);
   }).join("")}
-${textarea("instructions", "Инструкция для сотрудника", location.instructions, 300)}
+${textarea("instructions", "Пояснение для сотрудника", location.instructions, 300)}
 <div><button class="button button-primary">Сохранить</button></div></form></div>`, { account, layout: "narrow", status: message ? 400 : 200 });
 }
 
@@ -2889,7 +2904,7 @@ function adminPage(account) {
 <section class="panel form-panel"><h2>Маршрут и документы</h2><ul class="staff-tasks">
 <li><a href="/staff/categories/">Названия категорий и оснований приёма</a></li>
 <li><a href="/staff/templates/">Бланки и обязательные позиции по категориям</a></li>
-<li><a href="/staff/directory/">Контакты, адреса, графики и инструкции по этапам</a></li></ul></section>
+<li><a href="/staff/directory/">Контакты, адреса, графики и пояснения по этапам</a></li></ul></section>
 <section class="panel form-panel"><h2>Доступ подразделений</h2><p>Создайте учётную запись ответственного. В его кабинете будут только задачи его подразделения.</p>
 <a class="button button-outline" href="/staff/duties/">Ответственные</a></section></div>`, { account });
 }
@@ -3073,7 +3088,7 @@ const demoProfiles = [
 const demoCompletedDuties = {
   employee: ["medical"],
   researcher: ["medical"],
-  office: ["medical", "safety", "fire", "info", "civil", 14, 8, 9, 10],
+  office: ["medical", "safety", "info", 14, 8, 9, 10],
 };
 
 const demoRoles = {
@@ -3224,13 +3239,13 @@ const readiness = (title, positions) => ({ id: "readiness", title, positions });
 
 function phaseDefinitions(category) {
   if (category === "research") return [
-    preparation, readiness("Подготовка к работе", [3, 6, 4, 5, 7, 2]), paperwork, startWork,
+    preparation, readiness("Подготовка к работе", [3, 6, 4, 2]), paperwork, startWork,
   ];
   if (["admin", "support", "facilities"].includes(category)) return [
-    preparation, paperwork, readiness("Инструктажи и допуски", [4, 5, 6, 7, 3, 2]),
+    preparation, paperwork, readiness("Инструктажи и допуски", [4, 6, 3, 2]),
     { ...startWork, positions: [11, 10, 12] },
   ];
-  return [preparation, readiness("Медосмотр и инструктажи", [2, 3, 4, 5, 6, 7]), paperwork, startWork];
+  return [preparation, readiness("Медосмотр и инструктажи", [2, 3, 4, 6]), paperwork, startWork];
 }
 
 function employeePhases(category, tasks) {
@@ -3362,7 +3377,7 @@ function taskSummary(account, task, locations, current, routeTasks) {
   return `<li class="task-row${task === current ? " task-current" : ""}" data-position="${task.position}">
 <span class="task-mark task-mark-${html(task.status)}" aria-hidden="true">${task.status === "done" ? "✓" : task.status === "returned" ? "!" : ""}</span>
 <div class="task-body"><h3><a href="${taskUrl(account, task.position)}">${html(task.title)}</a></h3>
-<p class="task-owner">${html(stageActor(task))}${deadline && !finalStatus(task.status) && task.status !== "waiting" ? " · " + deadlineBadge(deadline) : ""}${detail?.address && task.status !== "skipped" ? " · " + html(detail.address) : ""}</p>
+<p class="task-owner">${html(stageActor(task))}${detail?.address && task.status !== "skipped" ? " · " + html(detail.address) : ""}</p>
 ${task.status === "waiting" ? `<p class="muted">Откроется после: ${html(blockedTaskNames(account, task.position, routeTasks).join(", ") || "подтверждения предыдущего этапа")}.</p>` : ""}
 ${task === current ? `<p>${html(taskDescription(task))}</p>` : ""}
 ${assets.length && task === current ? `<details class="task-resources"><summary>Бланки и ссылки</summary><ul class="resource-list">${assets.map(asset => `<li><a href="${html(asset.url)}">${html(asset.label)}</a></li>`).join("")}</ul></details>` : ""}
@@ -3404,11 +3419,11 @@ ${account.archived_at ? '<p class="status status-done">Карточка в ар�
   return page("Чек-лист", `
 <div class="page-heading pps-welcome"><h1>Чек-лист</h1>
 <p>${html(account.full_name)} · ${html(account.department)} · ППС</p>
-${account.start_date ? `<p>Дата выхода <strong>${businessDay(account.start_date)}</strong>${account.competition ? " · Конкурс пройден" : ""}</p>` : ""}</div>
+</div>
 <div class="route-overview pps-route"><section id="employee-next" class="panel form-panel next-card">${finished ? completed : current ?
   `<p class="eyebrow">${actionable ? "Следующее действие" : current.status === "review" ? "На проверке УКО" : "Ожидает предыдущих этапов"}</p>
 <h2>${html(next.title)}</h2>
-<p class="muted">${html(next.actor)}${next.due && current.status !== "waiting" ? " · " + deadlineBadge(next.due) : ""}</p>
+<p class="muted">${html(next.actor)}</p>
 ${current.position === 1 && actionable ? '<p>После отправки документы проверит УКО.</p>' : ""}
 ${actionable ? `<a class="button button-primary" href="${taskUrl(account, current.position)}">${label}</a>`
     : `<a href="${taskUrl(account, current.position)}">Посмотреть этап</a>`}` : "<h2>Маршрут пока не назначен</h2>"}</section>
@@ -3658,14 +3673,14 @@ async function inbox(request, env, account) {
     params = [account.issued_by, position];
   }
   const [activity, notices] = await Promise.all([
-    env.DB.prepare(`SELECT e.*, t.title, owner.full_name FROM workflow_events e JOIN accounts owner ON owner.id=e.employee_id
-      JOIN onboarding_tasks t ON t.employee_id=e.employee_id AND t.position=e.position WHERE ${filter}
+    env.DB.prepare(`SELECT e.*, t.title, t.status AS current_status, owner.full_name FROM workflow_events e JOIN accounts owner ON owner.id=e.employee_id
+      JOIN onboarding_tasks t ON t.employee_id=e.employee_id AND t.position=e.position WHERE e.position NOT IN (5,7) AND ${filter}
       ORDER BY e.id DESC LIMIT 50`).bind(...params).all(),
     env.DB.prepare("SELECT title,href,created_at FROM engagement_notices WHERE account_id=? ORDER BY id DESC LIMIT 50").bind(account.id).all(),
   ]);
   const items = activity.results.map(row => ({
     title: `${actions[row.action]} · ${row.title}${account.role === "employee" ? "" : ` · ${row.full_name}`}`,
-    href: taskUrl({ id: row.employee_id }, row.position), created_at: row.occurred_at, note: row.note,
+    href: staffOnly(account) && row.action === "submit" && row.current_status !== "review" ? `/staff/route/${row.employee_id}/` : taskUrl({ id: row.employee_id }, row.position), created_at: row.occurred_at, note: row.note,
   })).concat(notices.results).sort((a, b) => b.created_at - a.created_at).slice(0, 60);
   const upcoming = account.role === "employee" ? await env.DB.prepare(`SELECT starts_at FROM visit_slots
     WHERE employee_id=? AND state='accepted' AND starts_at>? ORDER BY starts_at LIMIT 1`).bind(account.id, Date.now()).first() : null;
@@ -3767,7 +3782,6 @@ ${row.pass_status !== "none" ? `<span class="status status-ready">${html(passSta
 <div class="actions">${controls.join("")}</div></article>`;
   }).join("");
   return page(isEmployee ? "Визиты и встречи" : "Заказать пропуск", `${isEmployee ? sectionHeader("Визиты и встречи", "Запись на приём и пропуск на конкретный визит. Кампусная карта оформляется отдельно.") : ""}
-${isEmployee ? '<p><a class="button button-outline" href="/department/">Онлайн-встречи с кафедрой</a></p>' : ""}
 <div class="stack">${isHr ? `<section class="panel form-panel">
 ${buttonForm("/visits/publish/", "Отправить", undefined, formTime() + field("location", "Адрес и кабинет"))}</section>` : ""}
 ${isEmployee && !canBook ? '<p class="panel form-panel muted">Запись откроется после согласования комплекта документов.</p>' : ""}
@@ -3848,15 +3862,9 @@ async function resources(env, account) {
     env.DB.prepare("SELECT * FROM onboarding_tasks WHERE employee_id=? ORDER BY position").bind(account.id).all(),
     directoryFor(env.DB, account.issued_by),
   ]);
-  const forms = documentSpec(account, 1).filter(item => item.url);
-  return page("Бланки и контакты", `${sectionHeader("Бланки и контакты", "Документы и места прохождения этапов вашего маршрута.")}
-<div class="prep-grid"><section class="panel form-panel"><h2>Бланки для оформления</h2>
-<ul class="staff-tasks">${forms.map(item => `<li><a href="${html(item.url)}">${html(item.label)}</a>${item.required ? ' <small>Обязательно</small>' : ""}</li>`).join("")}</ul>
-<ul class="staff-tasks"><li><a href="https://www.fa.ru/employee/applying/guide/">Официальный порядок оформления</a></li>
-<li><a href="${officialInstructions}">Перечень документов университета</a></li>
-<li><a href="https://www.fa.ru/upload/constructor/ae8/18fdn0i7p61gaw5doq8h8uybrw9sr8gn/image.png">Образец заполнения бланка</a></li></ul></section>
-<section class="panel form-panel"><h2>Инструктажи и подразделения</h2>
-${tasks.results.filter(task => task.position > 1 && task.status !== "skipped").map(task => `<details class="file-slot">
+  return page("Документы и контакты", `${sectionHeader("Документы и контакты", "Места прохождения этапов вашего маршрута.")}
+<div class="stack"><section class="panel form-panel"><h2>Инструктажи и подразделения</h2>
+${tasks.results.filter(task => task.position > 1 && task.position !== 14 && task.status !== "skipped").map(task => `<details class="file-slot">
 <summary>${html(task.title)}</summary>${locationInfo(task.position, locations[task.position])}${taskLinks(task)}</details>`).join("")}</section></div>`, { account });
 }
 
@@ -4200,7 +4208,7 @@ function openBrowserDatabase(SQL, snapshot) {
           AND t.position IN (1,3,14) AND t.status NOT IN ('done','skipped')))
         OR (position=9 AND EXISTS (SELECT 1 FROM onboarding_tasks t WHERE t.employee_id=onboarding_tasks.employee_id AND t.position=8 AND t.status<>'done'))
         OR (position BETWEEN 10 AND 12 AND EXISTS (SELECT 1 FROM onboarding_tasks t WHERE t.employee_id=onboarding_tasks.employee_id
-          AND t.position IN (2,3,4,5,6,7,9) AND t.status NOT IN ('done','skipped'))));
+          AND t.position IN (2,3,4,6,9) AND t.status NOT IN ('done','skipped'))));
         CREATE TABLE browser_pps_tz (applied INTEGER);
         COMMIT;`);
       database.needsSave = true;
@@ -4213,6 +4221,20 @@ function openBrowserDatabase(SQL, snapshot) {
         database.run("UPDATE pass_orders SET profile=replace(profile,?,?) WHERE profile IS NOT NULL AND employee_id IN (SELECT id FROM accounts WHERE username='demo-' || id AND department=?)",[JSON.stringify(oldName),JSON.stringify(newName),newName]);
       }
       database.run("CREATE TABLE fu_chairs_v1(applied INTEGER); COMMIT;");
+      database.needsSave=true;
+    }
+    if (!database.exec("SELECT 1 FROM sqlite_master WHERE name='combined_training_v1'").length) {
+      database.run("BEGIN");
+      database.run(`UPDATE onboarding_tasks SET title=?,description=?,revision=revision+1,
+        status=CASE WHEN status='done' AND EXISTS (SELECT 1 FROM onboarding_tasks f
+          WHERE f.employee_id=onboarding_tasks.employee_id AND f.position=5 AND f.status<>'done')
+          THEN 'ready' ELSE status END WHERE position=4`,[combinedTitle,combinedDescription]);
+      database.run(`UPDATE onboarding_tasks SET status='skipped',revision=revision+1 WHERE position IN (5,7);
+        UPDATE onboarding_tasks SET status='ready',revision=revision+1 WHERE position IN (10,11,12) AND status='waiting'
+        AND NOT EXISTS(SELECT 1 FROM onboarding_tasks d JOIN accounts a ON a.id=d.employee_id
+          WHERE d.employee_id=onboarding_tasks.employee_id AND d.position IN (2,3,4,6,9)
+          AND d.status NOT IN ('done','skipped') AND (d.position<>2 OR a.military_required IS NOT 0));
+        CREATE TABLE combined_training_v1(applied INTEGER); COMMIT;`);
       database.needsSave=true;
     }
     if (version < migrations.length) database.needsSave = true;
@@ -4369,6 +4391,10 @@ function importProgress(SQL, source) {
     for (const link of page.body.querySelectorAll('a[href^="/"]:not([href^="//"])')) {
       link.href = `#${link.getAttribute("href")}`;
     }
+    for (const link of page.body.querySelectorAll('a[href^="https:"],a[href^="http:"],a[href^="#/employee/referral/"],a[href^="#/workflow-file/"]')) {
+      link.target="_blank";
+      link.rel="noopener noreferrer";
+    }
     const issuedUrl = page.querySelector("#issued-url");
     if (issuedUrl) issuedUrl.textContent = new URL("#/sign-in/", location.href).href;
     document.title = page.title;
@@ -4385,7 +4411,7 @@ function importProgress(SQL, source) {
     }
     renderedPath = path;
     initializePageControls();
-    const selectedResult = document.querySelector("[data-archived-row], [data-analytics-selection]");
+    const selectedResult = document.querySelector("[data-review] button, [data-archived-row], [data-analytics-selection]");
     if (selectedResult) {
       selectedResult.focus({ preventScroll: true });
       selectedResult.scrollIntoView({ block: selectedResult.hasAttribute("data-archived-row") ? "center" : "start", inline: "nearest" });
@@ -4485,7 +4511,12 @@ function importProgress(SQL, source) {
     const disposition = response.headers.get("Content-Disposition");
     const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
     const filename = encoded ? decodeURIComponent(encoded) : /filename="([^"]+)"/i.exec(disposition)?.[1];
-    const url = URL.createObjectURL(await response.blob());
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    if (location.hash.startsWith("#/workflow-file/") && ["application/pdf","image/png","image/jpeg"].includes(blob.type)) {
+      location.replace(url);
+      return;
+    }
     const link = document.createElement("a");
     link.href = url;
     link.download = filename ?? "document";
@@ -4689,7 +4720,7 @@ function importProgress(SQL, source) {
 
   document.addEventListener("click", event => {
     const link = event.target.closest("a[href^='#']");
-    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!link || link.target === "_blank" || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const href = link.getAttribute("href");
     if (href.startsWith("#/")) navigate(href.slice(1));
