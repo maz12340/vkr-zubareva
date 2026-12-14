@@ -4621,7 +4621,7 @@ function importProgress(SQL, source) {
     if (issuedUrl) issuedUrl.textContent = new URL("#/sign-in/", location.href).href;
     document.title = page.title;
     document.body.replaceChildren(...page.body.childNodes);
-    if (!storage || path === "/sign-in/") renderProgressControls();
+    if (!storage) renderProgressControls();
     const menu = document.querySelector(".cabin-menu");
     if (menu) {
       menu.open = !matchMedia("(max-width: 760px)").matches;
@@ -4643,19 +4643,13 @@ function importProgress(SQL, source) {
   }
 
   function renderProgressControls() {
-    const panel = document.createElement(storage ? "details" : "section");
+    const panel = document.createElement("section");
     panel.className = "panel form-panel";
     panel.id = "progress-tools";
-    if (storage) {
-      const summary = document.createElement("summary");
-      summary.textContent = "Резервная копия прогресса";
-      panel.append(summary);
-    } else {
-      const notice = document.createElement("p");
-      notice.setAttribute("role", "status");
-      notice.textContent = "Автосохранение в этом браузере недоступно. Скачайте файл прогресса перед закрытием страницы. Его можно загрузить при следующем входе.";
-      panel.append(notice);
-    }
+    const notice = document.createElement("p");
+    notice.setAttribute("role", "status");
+    notice.textContent = "Автосохранение недоступно. Скачайте прогресс перед выходом.";
+    panel.append(notice);
     const actions = document.createElement("div");
     actions.className = "actions";
     const save = document.createElement("button");
