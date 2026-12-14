@@ -1224,7 +1224,7 @@ ${metrics.map(([label, total, description, href]) => {
 <div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
 <div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
 <button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</div></details>
-<section id="uko-passes" class="panel queue-panel"><h2>Заявки на разовый пропуск</h2>
+<section id="uko-passes" class="panel queue-panel"><div class="workspace-heading"><h2>Заявки на разовый пропуск</h2><a class="button button-primary" href="/pass-request/">Заказать пропуск</a></div>
 ${pending.length ? `<ul class="queue-items">${pending.map(employee => `<li class="queue-item">
 <div><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a>
 <p class="muted">${html(employee.department)} · ${html(staffPosition(employee))}</p></div>
@@ -1310,7 +1310,7 @@ ${field("phone", "Телефон", { type: "tel", value: values.phone })}
 
 const isDocent = employee => employee.position_title?.trim().toLowerCase() === "доцент";
 const staffPosition = employee => employee.position_title?.trim() || "Не указана";
-const positions = ["ППС","Ассистент","Преподаватель","Старший преподаватель","Доцент","Профессор","Заведующий кафедрой","Научный сотрудник","Специалист","Методист","Лаборант","Инженер"];
+const positions = ["Ассистент","Преподаватель","Старший преподаватель","Доцент","Профессор","Заведующий кафедрой","Научный сотрудник","Специалист","Методист","Лаборант","Инженер","Ведущий специалист","Главный специалист","Главный специалист международного образования","Главный специалист контент-менеджмента","Главный аналитик Центра практической подготовки и проектной работы","Рабочий по комплексному обслуживанию здания"];
 function positionField(title = "") {
   const list = [...new Set([...positions, title].filter(t=>t && t!=="Не указана"))];
   return `<div class="field"><label for="position_title">Должность</label>
@@ -1508,7 +1508,7 @@ async function issueEmployee(db, account, form, origin) {
     ...employeeDetailsValues(form),
     routeType: form.get("route_type") === "research" ? "faculty" : (form.get("route_type") ?? ""),
     militaryRequired: form.get("military_required") ?? "",
-    positionTitle: form.get("position_title") ?? "ППС",
+    positionTitle: form.get("position_title") ?? "",
     competition: form.get("competition") ?? "",
     dueDate: "",
     startDate: form.get("start_date") ?? "",
@@ -1789,7 +1789,7 @@ async function handle(request, env) {
       const [contents, type] = scripts[path];
       return new Response(contents, { headers: { "Content-Type": type, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" } });
     }
-    if (env.browserDemo && (path.startsWith("/staff/") || path.startsWith("/workflow/"))) {
+    if (env.browserDemo && (path.startsWith("/staff/") || path.startsWith("/workflow/") || path.startsWith("/pass-request/"))) {
       await seedRoster(env.DB, await currentDemo(env, request));
     }
   }
@@ -3176,7 +3176,8 @@ async function demoProfileId(workspace, profile) {
 }
 
 async function seedRoster(db, workspace) {
-  if (!workspace || workspace.preset_version >= 3) return;
+  if (!workspace || workspace.preset_version >= 4) return;
+  if (workspace.preset_version === 3) return updateSampleRoster(db, workspace);
   await seedBelovaCompletion(db, workspace);
   const names = [
     "Павлова Валерия Дмитриевна","Соколов Артём Павлович","Лебедева Дарья Ильинична","Попов Матвей Олегович",
@@ -3201,7 +3202,7 @@ async function seedRoster(db, workspace) {
     await db.batch([
       demoAccount(db,id,["employee","",name,fuDepartments[(i*7)%fuDepartments.length],"faculty",owner,sex]),
       db.prepare("UPDATE accounts SET position_title=?, created_at=?, start_date=? WHERE id=?")
-        .bind(positions[1+i%5],created,shiftDay(moscowDay(),10-days),id),
+        .bind(positions[i%5],created,shiftDay(moscowDay(),10-days),id),
       db.prepare("INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone,education,contract_ready) VALUES (?,?,?,?,?,?,?)")
         .bind(id,"0000","0000"+suffix,"employee"+suffix+"@example.test","+7 (000) 000-00-"+suffix,"Высшее",Number(steps.slice(0,count).includes(8))),
       ...demoRoute(db,id,"faculty",sex)
@@ -3219,7 +3220,27 @@ async function seedRoster(db, workspace) {
         .bind(created,id,count*86400000,id,id)
     ]);
   }
-  await db.prepare("UPDATE demo_workspaces SET preset_version=3 WHERE owner_id=?").bind(owner).run();
+  await updateSampleRoster(db, workspace);
+}
+
+async function updateSampleRoster(db, workspace) {
+  const titles = {
+    employee:"Преподаватель", researcher:"Научный сотрудник", office:"Главный специалист",
+    teacher:"Преподаватель", support:"Лаборант", facultyExtra:"Преподаватель", facilities:"Инженер"
+  };
+  const updates = [];
+  for (const [role,title] of Object.entries(titles)) {
+    const id = await demoProfileId(workspace, {role});
+    updates.push(db.prepare(`UPDATE accounts SET position_title=? WHERE id=? AND issued_by=?
+      AND role='employee' AND trim(coalesce(position_title,'')) IN ('','ППС','Не указана')`)
+      .bind(title,id,workspace.owner_id));
+  }
+  for (const index of [5,10,17]) {
+    const id = await demoProfileId(workspace,{role:"roster-"+index});
+    updates.push(archiveCompletedRoute(db,id));
+  }
+  updates.push(db.prepare("UPDATE demo_workspaces SET preset_version=4 WHERE owner_id=?").bind(workspace.owner_id));
+  await db.batch(updates);
 }
 
 async function seedBelovaCompletion(db, workspace) {
