@@ -906,7 +906,7 @@ function cabinetSwitcher(account) {
     <button type="button" class="role-choice" id="toggle-mode" aria-expanded="true" aria-label="Свернуть" title="Свернуть">×</button></nav>`;
 }
 
-function page(title, content, { account, layout = "", status = 200, headers = {} } = {}) {
+function page(title, content, { account, layout = "", status = 200, headers = {}, hidePassLink = false } = {}) {
   const cabin = account && !account.must_change;
   const signOut = account ? '<form method="post" action="/sign-out/"><button class="button button-outline">Выйти</button></form>' : "";
   return new Response(`<!doctype html><html lang="ru"><head>
@@ -916,7 +916,7 @@ function page(title, content, { account, layout = "", status = 200, headers = {}
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="${account ? landing(account) : "/sign-in/"}"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг ППС</strong><small>Финансовый университет при Правительстве РФ</small></span></a>
 ${signOut}</div></header>
-${cabin ? `<div class="cabin-shell"><aside class="cabin-sidebar">${cabinNavigation(account)}</aside>` : ""}<main id="main" class="container ${layout}">${content}</main>${cabin ? "</div>" : ""}${cabin && account.demo_access ? cabinetSwitcher(account) : ""}</body></html>`, {
+${cabin ? `<div class="cabin-shell"><aside class="cabin-sidebar">${cabinNavigation(account, hidePassLink)}</aside>` : ""}<main id="main" class="container ${layout}">${content}</main>${cabin ? "</div>" : ""}${cabin && account.demo_access ? cabinetSwitcher(account) : ""}</body></html>`, {
     status,
     headers: { ...sharedHeaders, "Content-Type": "text/html; charset=utf-8", ...headers },
   });
@@ -2261,19 +2261,16 @@ ${buttonForm(url + "return/", "Вернуть на исправление", task
 <div class="page-heading"><h1>${html(task.title)}</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)} · ${html(staffPosition(employee))}</p>
 ${task.status !== "waiting" || binaryProcedure(task.position) ? `<p><span class="status status-${html(task.status)}">${html(taskStatusLabel(task))}</span></p>` : ""}
 ${!isEmployee && !finalStatus(task.status) && task.status !== "waiting" && deadline ? `<p>${deadlineBadge(deadline)}</p>` : ""}
-${task.status === "waiting" ? `<p class="muted">${html(task.position === 2 && militaryRequired(employee) == null ? "УКО уточнит необходимость воинского учёта." :
-    "Сначала завершите: " + (blockedTaskNames(employee, task.position, routeTasks).join(", ") || "предыдущий обязательный этап") + ".")}</p>` : ""}</div>
-${isEmployee && task.position > 1 && !binaryProcedure(task.position) && ![8, 9].includes(task.position) && task.status === "ready" ? `<p class="muted">Выполнение подтверждает ${html(user.demo_access && demoRecordedPositions.includes(task.position) ? "кадровик УКО" : ownerLabel(task.position))}.</p>` : ""}
-${isEmployee ? `<p><a href="/pass-request/">Заказать пропуск</a> · ${passStatus(employee.details?.pass_state)}</p>` : ""}
+${task.status === "waiting" && task.position === 2 && militaryRequired(employee) == null ? '<p class="muted">УКО уточнит необходимость воинского учёта.</p>' : ""}</div>
 ${errorMessage(message)}${correction ? `<section class="panel form-panel return-note"><h2>Что нужно исправить</h2><p class="message-text">${html(correction.note)}</p></section>` : ""}
 <div class="stack">${!staffOnly(user) ? `<section class="panel form-panel">
 ${task.position === 2 && militaryRequired(employee) !== 1 ? `<p>${militaryRequired(employee) === 0 ? "Этот этап не входит в маршрут сотрудника." : "Обратитесь в УКО, если нужно уточнить сведения."}</p>`
-  : `<p>${html(taskDescription(task))}</p>${locationInfo(task.position, location)}`}
+  : `${task.position === 2 ? "" : `<p>${html(taskDescription(task))}</p>`}${locationInfo(task.position, location)}`}
 ${task.position > 1 ? taskLinks(task) : ""}
 ${isEmployee && task.position === 3 && ["ready","done"].includes(task.status) ? '<p><a class="button button-outline" href="/employee/referral/">Открыть направление</a></p>' : ""}</section>` : ""}
 ${spec.length ? `<section class="panel form-panel stack"><h2>${task.position === 1 ? "Документы комплекта" : "Подтверждение этапа"}</h2>${canUpload ? '<p class="muted">До 5 МБ на файл. Форматы PDF, DOC, DOCX, PNG, JPG.</p>' : ""}${submit}${documents}</section>` : ""}
 ${review}${confirm}${medicalMark}${specialTaskControls(user,employee,task,routeTasks)}${payrollRouteCompletion(user, employee, task, routeTasks)}</div>${wizard?.footer ?? ""}`,
-  { account: user, status, layout: wizard ? "wizard-layout" : "" });
+  { account: user, status, layout: wizard ? "wizard-layout" : "", hidePassLink: true });
 }
 
 const localRulesTask = {
@@ -3500,7 +3497,7 @@ function wizardLayout(account, task, tasks) {
 <div class="wizard-progress-top"><div><p class="eyebrow">${html(phase?.title)}</p><strong>${positionLabel}</strong></div>
 <a href="/employee/checklist/">Общий обзор</a></div>
 <progress max="100" value="${percent}" aria-label="Прогресс оформления ${percent}%"></progress><p class="muted">${done} из ${count} обязательных этапов выполнено</p></section>`,
-    footer: `<footer class="wizard-footer"><p class="muted">${hasNext ? (binaryProcedure(task.position) ? "Переход сохраняет позицию." : "Переход сохраняет позицию. Выполнение подтверждает кадровик или ответственный за этап.") : "Дальше — общий обзор с прогрессом по всем задачам."}</p>
+    footer: `<footer class="wizard-footer">${hasNext ? "" : '<p class="muted">Дальше — общий обзор с прогрессом по всем задачам.</p>'}
 <form action="${taskUrl(account, task.position)}navigate/" method="post" class="wizard-actions">
 <button class="button button-outline" name="direction" value="back"${hasPrevious ? "" : ' aria-label="Назад к общему обзору"'}>Назад</button>
 <button class="button button-primary" name="direction" value="next"${hasNext ? "" : ' aria-label="Продолжить к общему обзору"'}>${task.position === 1 && hasNext && canEdit(task.status) ? "Следующий этап (без отправки)" : "Продолжить"}</button>
@@ -3645,9 +3642,9 @@ function cabinLinks(account) {
   return [["/duties/", instructorDuties.has(account.duty) ? "Задачи инструктора" : "Задачи подразделения"]];
 }
 
-function cabinNavigation(account) {
+function cabinNavigation(account, hidePassLink) {
   return `<details class="cabin-menu" open><summary>Разделы кабинета</summary><nav aria-label="Разделы кабинета">
-${[...cabinLinks(account), ["/inbox/", "Уведомления"]].map(([href, label]) => `<a href="${href}">${label}</a>`).join("")}</nav></details>`;
+${[...cabinLinks(account), ["/inbox/", "Уведомления"]].filter(([href]) => !hidePassLink || href !== "/pass-request/").map(([href, label]) => `<a href="${href}">${label}</a>`).join("")}</nav></details>`;
 }
 
 function sectionHeader(title, description = "") {
