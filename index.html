@@ -568,7 +568,16 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .document-submit { background: #f0f6ee; border-radius: .75rem; padding: 1rem; }
 .document-submit > p:first-child { margin-top: 0; font-weight: 700; }
 .dash-activity > summary { cursor: pointer; font-weight: 700; }
-#uko-roster .filter-form { flex-wrap: wrap; }
+#uko-roster .filter-form { display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr);gap:.8rem }
+#uko-roster .filter-form .field{min-width:0}
+#uko-roster .chair-filter{grid-column:auto}
+#uko-roster .roster-sorting{grid-column:1;grid-row:2}
+#uko-roster .filter-form button{width:100%}
+@media(max-width:1100px){
+  #uko-roster .filter-form{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+  #uko-roster .chair-filter,#uko-roster .roster-sorting{grid-column:auto;grid-row:auto}
+}
+@media(max-width:760px){#uko-roster .filter-form{grid-template-columns:minmax(0,1fr)}#roster-sort{font-size:.875rem}}
 @media (max-width: 760px) {
   .pps-welcome h1 { font-size: clamp(1.7rem, 8vw, 2.45rem); }
   .pps-route .next-card { padding: 1rem; }
@@ -1182,8 +1191,12 @@ ${employee.lateStages.length ? stageDeadlines(employee, employee.lateStages) : "
 <div class="field"><label for="roster-search">Поиск по ФИО или кафедре</label><input id="roster-search" type="search" name="q" value="${html(filters.q)}"></div>
 <div class="field chair-filter"><label for="roster-chair">Кафедра</label><select id="roster-chair" name="department">${chairOptions(filters.department,"Все кафедры",[...fuDepartments,...all.map(p=>p.department)])}</select></div>
 <div class="field"><label for="roster-view">Список</label><select id="roster-view" name="view">${Object.entries(views).map(([view,[name, match]]) => `<option value="${view}"${view === filters.view ? " selected" : ""}>${name} (${all.filter(match).length})</option>`).join("")}</select></div>
-<div class="field"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
-<div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"От большего к меньшему",asc:"От меньшего к большему"},"Выберите",filters.order)}</select></div>
+<div class="field roster-sorting"><label for="roster-sort">Сортировка</label>
+<select id="roster-sort" name="sorting">${Object.entries({
+  progress:"Прогресс",date:filters.view === "archive" ? "Дата архивации" : "Дата создания",deadline:"Срок оформления"
+}).map(([key,title])=>`<optgroup label="${title}">${["desc","asc"].map(direction=>
+  `<option value="${key}-${direction}"${filters.sort===key && filters.order===direction?" selected":""}>${title} · ${direction==="asc"?"по возрастанию":"по убыванию"}</option>`
+).join("")}</optgroup>`).join("")}</select></div>
 <div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(selectableCategories(labels), "Все доступные категории", filters.category)}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>${roster}</section><section id="uko-overview" class="panel dash-metrics uko-metrics" aria-label="Сводка кабинета">
 ${metrics.map(([label, total, description, href]) => {
@@ -1800,7 +1813,12 @@ async function handle(request, env) {
   if (account.must_change) return redirect("/employee/password/");
   if (path === "/employee/archive/") return archiveEmployeeRoute(env.DB, account, account, "/employee/checklist/");
   if (path === "/staff/") {
-    const query = url.searchParams;
+    const query = new URLSearchParams(url.searchParams);
+    const sorting = /^(progress|date|deadline)-(asc|desc)$/.exec(query.get("sorting") || "");
+    if (sorting) {
+      query.set("sort",sorting[1]);
+      query.set("order",sorting[2]);
+    }
     const choice = (name, allowed, fallback = "") => allowed.includes(query.get(name)) ? query.get(name) : fallback;
     const from = query.get("from") ?? "";
     const to = query.get("to") ?? "";
