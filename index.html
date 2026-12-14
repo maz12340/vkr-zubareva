@@ -1147,7 +1147,7 @@ function staffPage(account, employees, filters, activity, justArchived) {
 </tr></thead><tbody>${visible.map(employee => {
     const focus = filters.view === "archive" && employee.id === justArchived;
     return `<tr class="${employee.overdue ? "route-overdue" : employee.finished ? "route-completed" : ""}"${focus ? ' data-archived-row tabindex="-1"' : ""}>
-<td><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a><small>${html(employee.department)} · ППС</small></td>
+<td><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a><small>${html(employee.department)} · ${staffPosition(employee)}</small></td>
 <td>${employee.next && !employee.finished ? html(employee.next.title) : "—"}
 ${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">Просроченные этапы: ${employee.lateStages.length}</a></small>` : ""}</td>
 <td><strong>${employee.percent}%</strong><progress max="100" value="${employee.percent}" aria-label="Прогресс ${html(employee.full_name)}"></progress></td>
@@ -1297,6 +1297,12 @@ ${field("phone", "Телефон", { type: "tel", value: values.phone })}
 `;
 }
 
+const isDocent = employee => employee.position_title?.trim().toLowerCase() === "доцент";
+const staffPosition = employee => isDocent(employee) ? "Доцент" : "ППС";
+function positionField(title = "ППС") {
+  return `<div class="field"><label for="position_title">Должность</label>
+    <select required id="position_title" name="position_title">${options({"ППС":"ППС","Доцент":"Доцент"},"Выберите должность",title)}</select></div>`;
+}
 function newEmployeePage(account, values = {}, message, status = 200) {
   return page("Новый сотрудник", `<a class="back" href="/staff/">К сотрудникам</a>
 <div class="page-heading"><p class="kicker">Кабинет УКО</p><h1>Новый сотрудник</h1>
@@ -1306,7 +1312,7 @@ function newEmployeePage(account, values = {}, message, status = 200) {
 ${employeeDetailsFields(values)}
 <div class="field"><label for="route_type">Категория и основание приёма</label><select required name="route_type" id="route_type">
 ${options(selectableCategories(account.category_labels ?? routes.labels), "Выберите категорию", values.routeType === "research" ? "faculty" : values.routeType)}</select></div>
-<div class="field"><label for="position_title">Должность</label><input id="position_title" name="position_title" value="ППС" readonly></div>
+${positionField(values.positionTitle)}
 <div class="date-fields">
 <div class="field"><label for="start_date">Дата выхода</label><input required type="date" name="start_date" id="start_date" value="${html(values.startDate)}"></div>
 <div class="field"><label for="military-required">Военнообязанный</label>
@@ -1489,7 +1495,7 @@ async function issueEmployee(db, account, form, origin) {
     ...employeeDetailsValues(form),
     routeType: form.get("route_type") === "research" ? "faculty" : (form.get("route_type") ?? ""),
     militaryRequired: form.get("military_required") ?? "",
-    positionTitle: "ППС",
+    positionTitle: form.get("position_title") ?? "ППС",
     competition: form.get("competition") ?? "",
     dueDate: "",
     startDate: form.get("start_date") ?? "",
@@ -1497,7 +1503,7 @@ async function issueEmployee(db, account, form, origin) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(values.id)
     || !validEmployeeDetails(values) || !Object.hasOwn(routes.labels, values.routeType)
     || !["0", "1"].includes(values.militaryRequired) || !["0", "1"].includes(values.competition)
-    || !values.positionTitle || values.positionTitle.length > 150 || !validDay(values.startDate)) {
+    || !["ППС","Доцент"].includes(values.positionTitle) || !validDay(values.startDate)) {
     return newEmployeePage(account, values, "Проверьте поля и выберите параметры маршрута.", 400);
   }
   if (await db.prepare("SELECT id FROM accounts WHERE id = ?").bind(values.id).first()) return redirect("/staff/");
@@ -1948,6 +1954,16 @@ function defaultSpec(category, legacy = false) {
   ];
 }
 
+// Keep the original upload keys when a document is removed from an existing checklist.
+function visibleDocuments(items) {
+  return items.filter(item => !/^Листок по уч[её]ту кадров$/i.test(item.label.trim())).map(item => {
+    if (item.label === "Документ об образовании или квалификации") return {...item,label:"Документ об образовании"};
+    if (item.label === "СНИЛС или уведомление о регистрации") return {...item,label:"СНИЛС"};
+    return item;
+  });
+}
+const fileSlot = (item,index) => item.slot ?? String(index);
+const hasSlot = (spec,slot) => spec.some((item,index) => fileSlot(item,index) === slot);
 function documentSpec(employee, position) {
   if (position !== 1) return hasUploads(position) ? [{ label: "Подтверждающий файл", required: false }] : [];
   const academic = ["faculty", "research", "teacher"].includes(employee.route_type);
@@ -1965,7 +1981,13 @@ function documentSpec(employee, position) {
   } else if (employee.psych_required) {
     items[psychIndex] = { ...items[psychIndex], required: true };
   }
-  return items;
+  const docs = visibleDocuments(items.map((item,index) => ({...item,slot:String(index)})));
+  if (isDocent(employee)) {
+    const degree = docs.find(item => /^Подтверждение уч[её]ной степени$/i.test(item.label));
+    if (degree) degree.required = true;
+    else docs.push({label:"Подтверждение учёной степени",required:true,slot:"99"});
+  }
+  return docs;
 }
 
 function validDay(day) {
@@ -2189,12 +2211,12 @@ function taskPage(user, employee, task, files, events, location, routeTasks, mes
   const spec = [8,9].includes(task.position) ? [] : task.position === 2 && militaryRequired(employee) !== 1 ? [] : documentSpec(employee, task.position);
   const url = taskUrl(employee, task.position);
   const correction = task.status === "returned" ? events.find(event => event.action === "return") : null;
-  const requiredRepairs = new Map(JSON.parse(correction?.corrections ?? "[]").map(item => [item.slot, item.version]));
+  const requiredRepairs = new Map(JSON.parse(correction?.corrections ?? "[]").filter(item => hasSlot(spec,item.slot)).map(item => [item.slot, item.version]));
   const isEmployee = user.role === "employee";
   const deadline = stageDue(employee, task);
   const canUpload = isEmployee && canEdit(task.status);
   const documents = spec.map((item, index) => {
-    const slot = String(index);
+    const slot = fileSlot(item,index);
     const versions = files.filter(file => file.slot === slot);
     const latest = versions[0];
     const correctionRequired = requiredRepairs.has(slot) && (!latest || latest.id === requiredRepairs.get(slot));
@@ -2208,7 +2230,7 @@ ${canUpload ? `<form method="post" enctype="multipart/form-data" action="${url}u
 <input id="upload-${slot}" name="file" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required>
 <button class="button button-outline">${latest ? "Заменить файл" : "Загрузить"}</button></form>` : ""}</section>`;
   }).join("");
-  const missing = spec.filter((item, index) => item.required && !files.some(file => file.slot === String(index)));
+  const missing = spec.filter((item, index) => item.required && !files.some(file => file.slot === fileSlot(item,index)));
   const unrepaired = [...requiredRepairs].filter(([slot, version]) => {
     const latest = files.find(file => file.slot === slot);
     return !latest || latest.id === version;
@@ -2223,7 +2245,7 @@ ${missing.length ? `<p class="muted">Не загружено: ${missing.map(item
     ? `<section data-review class="panel form-panel stack"><h2>Проверка комплекта</h2>
 ${buttonForm(url + "approve/", "Подтверждаю", task.revision)}
 ${buttonForm(url + "return/", "Вернуть на исправление", task.revision,
-      `<fieldset><legend>Позиции для исправления</legend>${spec.map((item, index) => `<label class="check-option"><input type="checkbox" name="slot" value="${index}">${html(item.label)}</label>`).join("")}</fieldset>
+      `<fieldset><legend>Позиции для исправления</legend>${spec.map((item, index) => `<label class="check-option"><input type="checkbox" name="slot" value="${fileSlot(item,index)}">${html(item.label)}</label>`).join("")}</fieldset>
       ${textarea("comment", "Комментарий для сотрудника").replace("<textarea", "<textarea required")}`, true)}</section>` : "";
   const staffMedical = task.position === 3 && staffOnly(user);
   const medicalMark = staffMedical && ["ready", "done"].includes(task.status)
@@ -2361,7 +2383,7 @@ async function upload(env, employee, task, request) {
   const form = await readUpload(request);
   const file = form?.get("file");
   const slot = form?.get("slot");
-  if (typeof slot !== "string" || !/^(0|[1-9]\d?)$/.test(slot) || !spec[Number(slot)] ||
+  if (typeof slot !== "string" || !/^(0|[1-9]\d?)$/.test(slot) || !hasSlot(spec,slot) ||
       !file || typeof file === "string" || !file.size || file.size > maxFileSize) {
     return "Выберите файл для нужной позиции. Максимальный размер — 5 МБ.";
   }
@@ -2519,15 +2541,15 @@ async function taskEndpoint(request, env, account, employee, position, action) {
     const [files, events] = await Promise.all([filesFor(env.DB, employee.id, position), eventsFor(env.DB, employee.id, position)]);
     const latest = slot => files.find(file => file.slot === slot)?.id ?? null;
     const returned = task.status === "returned" && events.find(event => event.action === "return");
-    if (documentSpec(employee, position).some((item, index) => item.required && !latest(String(index)))
-      || (returned && JSON.parse(returned.corrections).some(item => !latest(item.slot) || latest(item.slot) === item.version))) {
+    if (documentSpec(employee, position).some((item, index) => item.required && !latest(fileSlot(item,index)))
+      || (returned && JSON.parse(returned.corrections).some(item => hasSlot(documentSpec(employee,position),item.slot) && (!latest(item.slot) || latest(item.slot) === item.version)))) {
       return show("Загрузите обязательные файлы и замените документы, отмеченные кадровиком.", 400);
     }
     status = "review";
   } else if (position === 1 && staffOnly(account) && task.status === "review" && ["approve", "return"].includes(action)) {
     if (action === "approve") {
       const files = await filesFor(env.DB, employee.id, position);
-      if (documentSpec(employee, position).some((item, index) => item.required && !files.some(file => file.slot === String(index)))) {
+      if (documentSpec(employee, position).some((item, index) => item.required && !files.some(file => file.slot === fileSlot(item,index)))) {
         return show("В комплекте отсутствует обязательный файл. Верните комплект на исправление.", 409);
       }
     }
@@ -2536,7 +2558,7 @@ async function taskEndpoint(request, env, account, employee, position, action) {
       comment = (form.get("comment") ?? "").trim();
       const slots = [...new Set(form.getAll("slot"))];
       const spec = documentSpec(employee, position);
-      if (!comment || comment.length > 1500 || !slots.length || slots.some(slot => !/^(0|[1-9]\d?)$/.test(slot) || !spec[Number(slot)])) {
+      if (!comment || comment.length > 1500 || !slots.length || slots.some(slot => !/^(0|[1-9]\d?)$/.test(slot) || !hasSlot(spec,slot))) {
         return show("Выберите позиции для исправления и напишите комментарий.", 400);
       }
       const files = await filesFor(env.DB, employee.id, position);
@@ -2574,13 +2596,14 @@ ${home}<a href="/staff/duties/">Ответственные</a>
 async function updateEmployeeDetails(request, env, account, employee) {
   const form = await readForm(request);
   const values = employeeDetailsValues(form);
-  if (!validEmployeeDetails(values, employee.department)) {
+  values.positionTitle = form?.get("position_title") ?? staffPosition(employee);
+  if (!["ППС","Доцент"].includes(values.positionTitle) || !validEmployeeDetails(values, employee.department)) {
     return staffRoute(env, account, employee, values, "Проверьте ФИО, кафедру, серию и номер паспорта и контактные данные.");
   }
   const db = env.DB;
   const [updated] = await db.batch([
-    db.prepare("UPDATE accounts SET full_name=?, department=? WHERE id=? AND issued_by=?")
-      .bind(values.fullName, values.department, employee.id, account.id),
+    db.prepare("UPDATE accounts SET full_name=?, department=?, position_title=? WHERE id=? AND issued_by=?")
+      .bind(values.fullName, values.department, values.positionTitle === staffPosition(employee) ? employee.position_title : values.positionTitle, employee.id, account.id),
     db.prepare(`INSERT INTO onboarding_details(employee_id,passport_series,passport_number,email,phone)
       SELECT id,?,?,?,? FROM accounts WHERE id=? AND issued_by=?
       ON CONFLICT(employee_id) DO UPDATE SET passport_series=excluded.passport_series, passport_number=excluded.passport_number,
@@ -2612,7 +2635,7 @@ async function staffRoute(env, account, employee, submittedValues, message) {
   const pass = details.pass_state ?? "none";
   return page("Маршрут сотрудника", `<p><a class="back" href="/staff/">К сотрудникам</a></p><div class="workspace-heading"><div>
 <h1>${html(employee.full_name)}</h1><p class="muted">Кафедра: ${html(employee.department)}</p>
-<p><strong class="status ${progress.finished ? "status-done" : progress.overdue ? "late" : "status-waiting"}">${employee.archived_at ? "В архиве" : progress.finished ? "Завершён · ожидает переноса в архив" : progress.overdue ? "Просрочено" : "Оформление продолжается"}</strong></p>
+<p><strong class="status ${progress.finished ? "status-done" : progress.overdue ? "late" : "status-waiting"}">${employee.archived_at ? "В архиве" : progress.finished ? "Завершён · ожидает переноса в архив" : progress.overdue ? "Просрочено" : "Идёт оформление"}</strong></p>
 </div><div class="panel fuClock">Сколько в работе<strong>${workDuration({...employee,...clock,finished:progress.finished})}</strong></div></div>
 <div class="stack">
 
@@ -2620,12 +2643,13 @@ async function staffRoute(env, account, employee, submittedValues, message) {
 <section class="panel pass-panel card-pass"><div><h2>Разовый пропуск</h2>${passStatus(pass)}</div>
 <a class="button button-outline" href="/pass-request/${employee.id}/">${pass==="none"?"Заказать пропуск":"Открыть заявку"}</a></section>
 <section class="panel form-panel"><h2>Сведения о сотруднике</h2>
-<dl class="pass-data employee-data"><div><dt>Должность</dt><dd>ППС</dd></div><div><dt>Паспорт</dt><dd>${details.passport_series || details.passport_number ? `<details><summary><span aria-hidden="true">••••</span> Показать</summary>${html([details.passport_series, details.passport_number].filter(Boolean).join(" "))}</details>` : "—"}</dd></div>
+<dl class="pass-data employee-data"><div><dt>Должность</dt><dd>${staffPosition(employee)}</dd></div><div><dt>Паспорт</dt><dd>${details.passport_series || details.passport_number ? `<details><summary><span aria-hidden="true">••••</span> Показать</summary>${html([details.passport_series, details.passport_number].filter(Boolean).join(" "))}</details>` : "—"}</dd></div>
 <div><dt>Почта</dt><dd>${html(details.email || "—")}</dd></div>
 <div><dt>Телефон</dt><dd>${html(details.phone || "—")}</dd></div></dl>
 <details${message ? " open" : ""}><summary>Редактировать карточку</summary>
 <form action="/staff/route/${employee.id}/details/" method="post" class="stack">${errorMessage(message)}
 ${employeeDetailsFields(values, employee.department)}
+${positionField(values.positionTitle ?? staffPosition(employee))}
 <div><button class="button button-primary">Сохранить карточку</button></div></form></details></section>
 <section class="panel form-panel"><h2>Этапы оформления</h2>
 <p class="muted">Медосмотр: ${medical ? `<a href="${taskUrl(employee, 3)}">${html(taskStatusLabel(medical))}</a>` : "Не требуется"}</p>
@@ -2780,7 +2804,7 @@ ${textarea("instructions", "Пояснение для сотрудника", loc
 async function savedSpec(db, owner, category) {
   const stored = await db.prepare("SELECT spec FROM document_templates WHERE owner_id = ? AND category = ?")
     .bind(owner, category).first();
-  return stored ? JSON.parse(stored.spec) : defaultSpec(category);
+  return visibleDocuments(stored ? JSON.parse(stored.spec) : defaultSpec(category));
 }
 
 function safeTemplateUrl(raw) {
@@ -3418,7 +3442,7 @@ ${account.archived_at ? '<p class="status status-done">Карточка в ар�
   buttonForm("/employee/archive/", "Перенести в архив", undefined, "", true)}`;
   return page("Чек-лист", `
 <div class="page-heading pps-welcome"><h1>Чек-лист</h1>
-<p>${html(account.full_name)} · ${html(account.department)} · ППС</p>
+<p>${html(account.full_name)} · ${html(account.department)} · ${staffPosition(account)}</p>
 </div>
 <div class="route-overview pps-route"><section id="employee-next" class="panel form-panel next-card">${finished ? completed : current ?
   `<p class="eyebrow">${actionable ? "Следующее действие" : current.status === "review" ? "На проверке УКО" : "Ожидает предыдущих этапов"}</p>
@@ -3548,7 +3572,7 @@ function overview(rows,account,since,until,selected,chair,departments){
  function metric(label,k){const base=rows.filter(p=>p[k]&&p[k]<=today),g=base.filter(p=>p.finished&&p.completed_at&&moscowDay(new Date(p.completed_at))<=p[k]);return bar(k,label,pct(g.length,base.length),g.length/base.length,g)}
  const charts=block('Воронка оформления',funnel)+block('Где задерживается оформление','<p class="muted">Среднее время на текущем шаге, в днях</p>'+delays+`<a class="button button-outline" href="${href('late','Просрочено',late)}">Просрочено · ${late.length}</a>`)+block('Инструктажи','<p class="muted">Зелёный — прошли, жёлтый — ещё нет</p>'+instruct+'<small>Нажмите на строку, чтобы увидеть, кто ещё не прошёл инструктаж.</small>')+block('Прогресс по кафедрам','<p class="muted">Количество сотрудников и средний прогресс</p>'+depts)+block('Эффективность онбординга',metric('К1 · Готовы к первому дню','start_date')+metric('К3 · Завершили в срок','target')+'<details><summary>Как рассчитаны показатели</summary><p>К1 — доля сотрудников, завершивших оформление к дате выхода, среди тех, у кого эта дата наступила. К3 — доля завершивших к контрольному сроку среди тех, чей срок наступил. Карточки без соответствующей даты исключаются. Прочерк означает, что данных нет.</p><p>Срок считается в календарных днях, включая первый день. Для текущего шага отсчёт идёт с последней смены статуса или с создания карточки, если смен не было.</p></details>')
  const group=groups.get(selected)
- if(group)return page('Аналитика',`<a class="back" href="${url}">К аналитике</a><div class="workspace-heading"><h1>${html(group.label)}</h1><span>Сотрудников · ${group.items.length}</span></div><section class="panel form-panel">${group.items.map(p=>`<a class="fuPerson" href="/staff/route/${p.id}/"><span class="fuAvatar">${html(p.full_name.split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span><span class="fuName"><strong>${html(p.full_name)}</strong><small>${html(p.department)} · ППС</small></span><span class="status status-${p.finished?'done':'waiting'}">${p.finished?'Завершено':analyticsStates[p.state]}</span><span>${p.percent}%<progress max="100" value="${p.percent}"></progress></span><span class="fuDay">${workDuration(p)} ›</span></a>`).join('')||'Сотрудников нет.'}</section>`,{account})
+ if(group)return page('Аналитика',`<a class="back" href="${url}">К аналитике</a><div class="workspace-heading"><h1>${html(group.label)}</h1><span>Сотрудников · ${group.items.length}</span></div><section class="panel form-panel">${group.items.map(p=>`<a class="fuPerson" href="/staff/route/${p.id}/"><span class="fuAvatar">${html(p.full_name.split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span><span class="fuName"><strong>${html(p.full_name)}</strong><small>${html(p.department)} · ${staffPosition(p)}</small></span><span class="status status-${p.finished?'done':'waiting'}">${p.finished?'Завершено':analyticsStates[p.state]}</span><span>${p.percent}%<progress max="100" value="${p.percent}"></progress></span><span class="fuDay">${workDuration(p)} ›</span></a>`).join('')||'Сотрудников нет.'}</section>`,{account})
  return page('Аналитика',`<div class="fuHead"><h1>Аналитика</h1><form action="/staff/analytics/" method="get" class="fuDate"><label>Кафедра<select name="department">${chairOptions(chair,"Все кафедры",departments)}</select></label><label>С <input type="date" name="since" value="${since}"></label><label>по <input type="date" name="until" value="${until}"></label><button class="button button-primary">Применить</button><a class="button button-outline" href="/staff/analytics/">Сбросить</a></form></div><p class="muted">По дате создания карточки</p><nav class="actions"><a class="button button-primary" aria-current="page" href="${url}">Обзор</a><a class="button button-outline" href="${url}&amp;tab=detail">Динамика и маршруты</a></nav>${l?`<div class="fuStats">${stats}</div><div class="fuCharts">${charts}</div>`:`<p class="panel form-panel">${since&&until&&since>until?'Дата начала должна быть не позже даты окончания.':'За указанный период нет карточек.'}</p>`}`,{account})
 }
 async function analytics(request, env, account, exportMode) {
@@ -3561,7 +3585,7 @@ async function analytics(request, env, account, exportMode) {
   const selectedSeries = Object.hasOwn(analyticsSeries, query.get("series")) ? query.get("series") : "";
   const selectedBin = selectedSeries ? bins.find(bin => bin.from === query.get("from")) : null;
   const since=validDay(query.get("since")||"")?query.get("since"):"", until=validDay(query.get("until")||"")?query.get("until"):"";
-  const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.start_date, a.due_date, a.sex, a.military_required, a.created_at, a.archived_at,
+  const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.position_title, a.start_date, a.due_date, a.sex, a.military_required, a.created_at, a.archived_at,
     (SELECT COUNT(*) FROM workflow_events WHERE employee_id=a.id AND position=1 AND action='return') AS returns,
     (SELECT json_group_object(position,stamp) FROM (SELECT position,MAX(occurred_at) AS stamp FROM workflow_events WHERE employee_id=a.id AND to_status IS NOT NULL GROUP BY position)) AS entered,
     ${taskStatesSql} AS task_states,
