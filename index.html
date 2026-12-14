@@ -2723,7 +2723,7 @@ function instructorRoster(results, query) {
   return `<section class="panel roster instructor-roster"><div class="panel-heading">
 <h2>Сотрудники · ${visible.length}</h2>
 <form class="filter-form" action="/duties/" method="get">
-<div class="field"><label for="iq">Поиск по ФИО или кафедре</label><input id="iq" type="search" name="q" value="${html(q)}"></div>
+<div class="field"><label for="iq">Поиск по ФИО</label><input id="iq" type="search" name="q" value="${html(q)}"></div>
 <div class="field"><label for="idept">Кафедра</label><select id="idept" name="department">${chairOptions(department,"Все кафедры",[...new Set(results.map(t=>t.department))])}</select></div>
 <div class="field"><label for="istate">Статус</label><select id="istate" name="state"><option value="">Все статусы</option>${["ready","done"].map(status=>`<option value="${status}"${state===status?" selected":""}>${taskStatusLabel({position:6,status})}</option>`).join("")}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>
