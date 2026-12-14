@@ -186,7 +186,6 @@ input::placeholder { color: #61728b; }
 .panel-heading { padding: 1.2rem 1.45rem; border-bottom: 1px solid var(--line); }
 .empty { padding: .75rem 1.45rem 1.5rem; }
 .instruction-status {display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
-.instructor-roster .instruction-status {justify-content:space-between}
 .instructor-roster td:last-child {width:46%}
 .instructor-roster .filter-form .field {flex:1 1 12rem;min-width:0}
 .instructor-roster select {max-width:100%}
@@ -2612,10 +2611,8 @@ async function taskEndpoint(request, env, account, employee, position, action) {
   } else {
     return problem("Действие недоступно", "У вашей роли нет доступа к этому действию или изменился статус этапа.", 403, account);
   }
-  const back = form.get("return_to") || "";
-  const destination = account.duty && back.startsWith("/duties/") && /^\/duties\/(?:\?.*)?$/.test(back) ? "/duties/" + new URL(back, request.url).search : url;
   return (await changeTask(env.DB, account, employee, task, action, status, comment, corrections))
-    ? redirect(account.duty && form.get("return_to") === "queue" ? "/duties/" : destination)
+    ? redirect(account.duty && form.get("return_to") === "queue" ? "/duties/" : url)
     : problem("Карточка обновилась", "Откройте этап заново, чтобы увидеть его текущий статус.", 409, account);
 }
 
@@ -2738,12 +2735,16 @@ async function resetEmployee(env, account, employee, origin) {
     signInUrl: new URL("/sign-in/", origin).href }, password);
 }
 
-function instructionStatus(employee, task, back = "") {
+function instructionBadge(task) {
+  return `<span class="status status-${task.status==="done"?"done":"waiting"}">${html(taskStatusLabel(task))}</span>`;
+}
+
+function instructionStatus(employee, task) {
   const done = task.status === "done";
   const action = buttonForm(taskUrl(employee,task.position)+(done?"reopen/":"complete/"),
     done ? "Отменить отметку" : "Подтвердить прохождение", task.revision,
-    back ? `<input type="hidden" name="return_to" value="${html(back)}">` : "", done);
-  return `<div class="instruction-status"><span class="status status-${done?"done":"waiting"}">${html(taskStatusLabel(task))}</span>${action}</div>`;
+    "", done);
+  return `<div class="instruction-status">${instructionBadge(task)}${action}</div>`;
 }
 
 function instructorRoster(results, query) {
@@ -2752,7 +2753,6 @@ function instructorRoster(results, query) {
   const visible=results.filter(t=>(!state||state===t.status)&&(!department||department===t.department)
     && (t.full_name+" "+t.department).toLowerCase().includes(q.toLowerCase()))
     .sort((a,b)=>Number(a.status==="done")-Number(b.status==="done")||a.full_name.localeCompare(b.full_name,"ru"));
-  const back="/duties/"+(query.size?"?"+new URLSearchParams({q,department,state}):"");
   return `<section class="panel roster instructor-roster"><div class="panel-heading">
 <h2>Сотрудники · ${visible.length}</h2>
 <form class="filter-form" action="/duties/" method="get">
@@ -2761,7 +2761,7 @@ function instructorRoster(results, query) {
 <div class="field"><label for="istate">Статус</label><select id="istate" name="state"><option value="">Все статусы</option>${["ready","done"].map(status=>`<option value="${status}"${state===status?" selected":""}>${taskStatusLabel({position:6,status})}</option>`).join("")}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>
 <div class="table-wrap"><table><thead><tr><th scope="col">Сотрудник</th><th scope="col">Статус прохождения инструктажа</th></tr></thead>
-<tbody>${visible.map(t=>`<tr class="${t.status==="done"?"route-completed":""}"><td><a href="${taskUrl(t,t.position)}"><strong>${html(t.full_name)}</strong></a><small>${html(t.department)} · ${html(staffPosition(t))}</small></td><td>${instructionStatus(t,t,back)}</td></tr>`).join("")||'<tr><td colspan="2">Сотрудники не найдены.</td></tr>'}</tbody></table></div></section>`;
+<tbody>${visible.map(t=>`<tr class="${t.status==="done"?"route-completed":""}"><td><a href="${taskUrl(t,t.position)}"><strong>${html(t.full_name)}</strong></a><small>${html(t.department)} · ${html(staffPosition(t))}</small></td><td>${instructionBadge(t)}</td></tr>`).join("")||'<tr><td colspan="2">Сотрудники не найдены.</td></tr>'}</tbody></table></div></section>`;
 }
 
 async function dutyPage(env, account, query) {
