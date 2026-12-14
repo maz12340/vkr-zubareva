@@ -1658,8 +1658,17 @@ async function extraCabinet(request, env, url) {
   const staffPass = `/pass-request/${employee.id}/`;
   const path = hr ? staffPass : "/pass-request/";
   const details = await detailsFor(db, employee.id);
-  const order = await db.prepare("SELECT * FROM pass_orders WHERE employee_id=?").bind(employee.id).first();
-  const state = details.pass_state ?? "none";
+  const {results:orders} = await db.prepare(`SELECT request_id,state,visit_date,location,collection_at,order_ref,pickup
+    FROM pass_orders WHERE employee_id=? ORDER BY rowid DESC`).bind(employee.id).all();
+  const selected = url.searchParams.get("order");
+  const fresh = selected === "new";
+  const order = fresh ? null : selected ? orders.find(o=>o.request_id===selected)
+    : orders.find(o=>hr ? ["requested","collected","issued"].includes(o.state) : o.state==="ready")
+      ?? orders.find(o=>o.state!=="received") ?? orders[0];
+  if (selected && !fresh && !order) return problem("Заявка недоступна","Откройте список своих заявок.",404,account);
+  const state = order?.state ?? "none";
+  const requestId = order?.request_id ?? crypto.randomUUID();
+  const suffix = "?order="+requestId;
   const profile = passProfile(employee, details);
   const next = hr ? { none:"requested", requested: "collected", collected: "issued", issued: "ready" }[state]
     : { none: "requested", ready: "received" }[state];
@@ -1686,34 +1695,36 @@ async function extraCabinet(request, env, url) {
       return problem("Укажите место получения", "Напишите, где сотрудник сможет получить разовый пропуск.", 400, account);
     }
 
-    const update = next === "requested"
-      ? db.prepare(`INSERT INTO onboarding_details(employee_id,pass_state) VALUES (?,'requested')
-        ON CONFLICT(employee_id) DO UPDATE SET pass_state='requested' WHERE pass_state='none'`).bind(employee.id)
-      : db.prepare("UPDATE onboarding_details SET pass_state=? WHERE employee_id=? AND pass_state=?").bind(next, employee.id, state);
+    const id = form.get("request_id");
+    if (order ? id !== order.request_id : !/^[0-9a-f-]{36}$/.test(id || "")) {
+      return problem("Заявка изменилась","Откройте заявку ещё раз.",409,account);
+    }
     const recipient = hr ? employee.id : employee.issued_by;
     const label = hr && next==="requested" ? "Создана заявка на разовый пропуск" : hr ? passStages.find(([code]) => code === next)[1] + " · Разовый пропуск"
       : next === "received" ? `Получение пропуска подтверждено · ${employee.full_name}` : `Заявка на разовый пропуск · ${employee.full_name}`;
     const now = Date.now();
+    const change = next==="requested"
+      ? db.prepare("INSERT OR IGNORE INTO pass_orders(request_id,employee_id,state,visit_date,location,updated_at) VALUES (?,?,?,?,?,?)")
+          .bind(id,employee.id,next,visitDate,location,now)
+      : db.prepare(`UPDATE pass_orders SET state=?,updated_at=?,visit_date=COALESCE(?,visit_date),location=COALESCE(?,location),
+          profile=COALESCE(?,profile),collection_at=COALESCE(?,collection_at),order_ref=COALESCE(?,order_ref),pickup=COALESCE(?,pickup)
+          WHERE request_id=? AND employee_id=? AND state=?`)
+        .bind(next,now,next==="issued"?visitDate:null,next==="issued"?location:null,
+          next==="collected"?JSON.stringify(profile):null,next==="collected"?now:null,
+          next==="issued"?"РП-"+crypto.randomUUID().slice(0,8).toUpperCase():null,next==="ready"?pickup:null,id,employee.id,state);
     const [result] = await db.batch([
-      update,
-      db.prepare(`INSERT INTO pass_orders(employee_id, visit_date, location, profile, collection_at, order_ref, pickup, updated_at)
-        SELECT ?,?,?,?,?,?,?,? WHERE changes()=1
-        ON CONFLICT(employee_id) DO UPDATE SET
-          visit_date=COALESCE(excluded.visit_date, pass_orders.visit_date),
-          location=COALESCE(excluded.location, pass_orders.location),
-          profile=COALESCE(excluded.profile, pass_orders.profile),
-          collection_at=COALESCE(excluded.collection_at, pass_orders.collection_at),
-          order_ref=COALESCE(excluded.order_ref, pass_orders.order_ref),
-          pickup=COALESCE(excluded.pickup, pass_orders.pickup), updated_at=excluded.updated_at`)
-        .bind(employee.id, ["requested", "issued"].includes(next) ? visitDate : null,
-          ["requested", "issued"].includes(next) ? location : null, next === "collected" ? JSON.stringify(profile) : null,
-          next === "collected" ? now : null, next === "issued" ? "РП-" + crypto.randomUUID().slice(0, 8).toUpperCase() : null,
-          next === "ready" ? pickup : null, now),
+      change,
       db.prepare(`INSERT INTO engagement_notices(account_id,title,href,created_at)
-        SELECT ?,?,?,? WHERE changes()=1`).bind(recipient, label, hr ? "/pass-request/" : staffPass, now),
+        SELECT ?,?,?,? WHERE changes()=1`).bind(recipient,label+" · "+businessDay(visitDate||order.visit_date),
+          (hr?"/pass-request/":staffPass)+"?order="+id,now),
+      db.prepare(`INSERT INTO onboarding_details(employee_id,pass_state)
+        SELECT employee_id,state FROM pass_orders WHERE employee_id=? AND changes()=1
+        ORDER BY CASE WHEN state IN ('requested','collected','issued') THEN 0 WHEN state='ready' THEN 1 ELSE 2 END,
+          updated_at DESC,rowid DESC LIMIT 1
+        ON CONFLICT(employee_id) DO UPDATE SET pass_state=excluded.pass_state`).bind(employee.id),
     ]);
     if (!result.meta.changes) return problem("Статус уже изменился", "Откройте актуальное состояние заявки.", 409, account);
-    return redirect(path);
+    return redirect(path+"?order="+id);
   }
   if (request.method !== "GET") return problem("Действие недоступно", "Откройте заявку из кабинета.", 405, account);
 
@@ -1722,7 +1733,7 @@ async function extraCabinet(request, env, url) {
 <div class="field"><label for="visit_date">Дата визита</label><input id="visit_date" name="visit_date" type="date" min="${moscowDay()}" value="${html(order?.visit_date ?? "")}" required></div>
 ${passLocationField(order?.location)}</div>
 ` : "";
-  const form = next ? buttonForm(path, labels[next], undefined, `<input type="hidden" name="state" value="${next}">
+  const form = next ? buttonForm(path+(order?suffix:"?order=new"), labels[next], undefined, `<input type="hidden" name="request_id" value="${requestId}"><input type="hidden" name="state" value="${next}">
 ${visitFields}${next === "ready" ? field("pickup", "Где получить пропуск", { value: order?.location ?? "" }) : ""}`) : "";
   const visit = [
     ...(order?.visit_date ? [["Дата визита", businessDay(order.visit_date)], ["Корпус или адрес", order.location]] : []),
@@ -1737,6 +1748,7 @@ ${visitFields}${next === "ready" ? field("pickup", "Где получить пр
   return page("Разовый пропуск", `<a class="back" href="${hr ? `/staff/route/${employee.id}/` : "/employee/checklist/"}">${hr ? "К карточке сотрудника" : "К чек-листу"}</a>
 <header class="workspace-heading"><div><h1>Разовый пропуск</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)} · ${html(staffPosition(employee))}</p></div>${passStatus(state)}</header>
 <div class="pass-layout"><div class="stack">
+${order?`<div><a class="button button-${state==="received"?"primary":"outline"}" href="${path}?order=new">Заказать ещё один пропуск</a></div>`:orders.length?`<a class="back" href="${path}">Вернуться к заявкам</a>`:""}
 ${next && next !== "collected" ? `<section class="panel pass-panel stack"><h2>${formHeading[next]}</h2>${form}</section>` : ""}
 ${hr && state !== "none" ? `<section class="panel pass-panel stack"><h2>Данные сотрудника</h2>
 ${order?.collection_at ? `<p class="muted">Заявка принята УКО · ${html(promptDate(order.collection_at))}</p>` : ""}
@@ -1744,6 +1756,10 @@ ${renderFields(Object.entries(profile))}${next === "collected" ? form : ""}</sec
 ${visit.length ? `<section class="panel pass-panel stack"><h2>Сведения о визите</h2>${renderFields(visit)}</section>` : ""}
 ${!next && !hr ? `<section class="panel pass-panel"><h2>${state === "received" ? "Заявка завершена" : "Заявка в УКО"}</h2>
 <p class="muted">${state === "received" ? "Получение пропуска подтверждено." : "Когда пропуск будет готов, здесь появится место получения."}</p></section>` : ""}
+${orders.length ? `<section class="panel pass-panel stack"><h2>История заявок</h2>
+<ul class="staff-tasks">${orders.map((o,i)=>`<li><a class="queue-item" href="${path}?order=${o.request_id}"${o===order?' aria-current="page"':""}>
+<div><strong>${html(o.order_ref || "Заявка № "+(orders.length-i))} · ${businessDay(o.visit_date)}</strong>
+<p class="muted">${html(o.location)}${o===order?" · Открыта сейчас":""}</p></div>${passStatus(o.state)}</a></li>`).join("")}</ul></section>`:""}
 </div><aside class="panel pass-panel pass-timeline" aria-label="Ход заявки"><h2>Ход заявки</h2><ol class="pass-steps">
 ${passStages.map(([, label], index) => {
     const current = index === step;
@@ -4297,6 +4313,22 @@ function openBrowserDatabase(SQL, snapshot) {
           WHERE d.employee_id=onboarding_tasks.employee_id AND d.position IN (2,3,4,6,9)
           AND d.status NOT IN ('done','skipped') AND (d.position<>2 OR a.military_required IS NOT 0));
         CREATE TABLE combined_training_v1(applied INTEGER); COMMIT;`);
+      database.needsSave=true;
+    }
+    if (!database.exec("SELECT 1 FROM pragma_table_info('pass_orders') WHERE name='request_id'").length) {
+      database.run(`BEGIN;
+        ALTER TABLE pass_orders RENAME TO pass_single;
+        CREATE TABLE pass_orders (
+          request_id TEXT PRIMARY KEY NOT NULL, employee_id TEXT NOT NULL REFERENCES accounts(id),
+          state TEXT NOT NULL, visit_date TEXT, location TEXT, profile TEXT, collection_at INTEGER,
+          order_ref TEXT, pickup TEXT, updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX pass_by_person ON pass_orders(employee_id,updated_at);
+        INSERT INTO pass_orders SELECT lower(hex(randomblob(16))),p.employee_id,d.pass_state,
+          p.visit_date,p.location,p.profile,p.collection_at,p.order_ref,p.pickup,p.updated_at
+          FROM pass_single p JOIN onboarding_details d ON d.employee_id=p.employee_id WHERE d.pass_state<>'none';
+        DROP TABLE pass_single;
+        COMMIT;`);
       database.needsSave=true;
     }
     if (version < migrations.length) database.needsSave = true;
