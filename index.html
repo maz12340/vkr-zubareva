@@ -1114,12 +1114,11 @@ function staffPage(account, employees, filters, activity, justArchived) {
     && (!queryText || (employee.full_name + " " + employee.department).toLocaleLowerCase("ru").includes(queryText))
     && (!filters.category || employee.route_type === filters.category || (filters.category === "faculty" && employee.route_type === "research")));
   const date = employee => (filters.view === "archive" && employee.archived_at) || employee.created_at;
-  const order = filters.order === "asc" ? 1 : -1;
   visible.sort((a, b) => {
     if (filters.sort === "deadline" && Boolean(a.due_date) !== Boolean(b.due_date)) return a.due_date ? -1 : 1;
     const comparison = filters.sort === "progress" ? a.percent - b.percent
       : filters.sort === "deadline" ? a.due_date.localeCompare(b.due_date) : date(a) - date(b);
-    return order * (comparison || a.created_at - b.created_at) || a.id.localeCompare(b.id);
+    return -(comparison || a.created_at - b.created_at) || a.id.localeCompare(b.id);
   });
   const pending = all.filter(employee => ["requested", "collected", "issued"].includes(employee.pass_state));
   const active = all.filter(employee => !employee.archived_at);
@@ -1182,8 +1181,7 @@ ${employee.lateStages.length ? stageDeadlines(employee, employee.lateStages) : "
 <div class="field"><label for="roster-search">Поиск по ФИО или кафедре</label><input id="roster-search" type="search" name="q" value="${html(filters.q)}"></div>
 <div class="field chair-filter"><label for="roster-chair">Кафедра</label><select id="roster-chair" name="department">${chairOptions(filters.department,"Все кафедры",[...fuDepartments,...all.map(p=>p.department)])}</select></div>
 <div class="field"><label for="roster-view">Список</label><select id="roster-view" name="view">${Object.entries(views).map(([view,[name, match]]) => `<option value="${view}"${view === filters.view ? " selected" : ""}>${name} (${all.filter(match).length})</option>`).join("")}</select></div>
-<div class="field roster-sorting"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}<option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></div>
-<div class="field"><label for="roster-order">Порядок</label><select id="roster-order" name="order">${options({desc:"По убыванию",asc:"По возрастанию"},"Выберите",filters.order)}</select></div>
+<div class="field roster-sorting"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
 <div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(selectableCategories(labels), "Все доступные категории", filters.category)}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>${roster}</section><section id="uko-overview" class="panel dash-metrics uko-metrics" aria-label="Сводка кабинета">
 ${metrics.map(([label, total, description, href]) => {
@@ -1193,7 +1191,7 @@ ${metrics.map(([label, total, description, href]) => {
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
 <div class="panel form-panel stack calendar-stats">
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "order", "category", "department", "attention", "q"])}
+<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "category", "department", "attention", "q"])}
 <input type="hidden" name="stats" value="1">
 <div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
 <div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
@@ -1804,7 +1802,6 @@ async function handle(request, env) {
     const sorting = /^(progress|date|deadline)-(asc|desc)$/.exec(query.get("sorting") || "");
     if (sorting) {
       query.set("sort",sorting[1]);
-      query.set("order",sorting[2]);
     }
     const choice = (name, allowed, fallback = "") => allowed.includes(query.get(name)) ? query.get(name) : fallback;
     const from = query.get("from") ?? "";
@@ -1814,7 +1811,6 @@ async function handle(request, env) {
       department: (query.get("department")||"").slice(0,160),
       category: choice("category", Object.keys(routes.labels)).replace(/^research$/, "faculty"),
       sort: choice("sort", ["date", "deadline", "progress"], "progress"),
-      order: choice("order", ["asc", "desc"], "desc"),
       view: choice("view", ["active", "overdue", "archive"], "active"),
       attention: choice("attention", ["all", "overdue", "review", "passes", "idle"], ""),
       stats: query.get("stats") === "1" ? "1" : "",
@@ -4075,20 +4071,6 @@ function initializeQuickLogin(section) {
 }
 
 function initializePageControls() {
-  const sortMenu = document.getElementById("roster-sort");
-  const orderMenu = document.getElementById("roster-order");
-  if (sortMenu && orderMenu) {
-    let criterion = sortMenu.value || "progress";
-    sortMenu.addEventListener("change", () => {
-      if (["asc","desc"].includes(sortMenu.value)) {
-        orderMenu.value = sortMenu.value;
-        sortMenu.value = criterion;
-        sortMenu.form.requestSubmit();
-      } else {
-        criterion = sortMenu.value || "progress";
-      }
-    });
-  }
 const quickLogin = document.getElementById("quick-login");
 if (quickLogin) initializeQuickLogin(quickLogin);
 clearGuideListeners?.();
