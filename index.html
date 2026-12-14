@@ -185,6 +185,11 @@ input::placeholder { color: #61728b; }
 .back { display: inline-block; margin-bottom: 1rem; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 .panel-heading { padding: 1.2rem 1.45rem; border-bottom: 1px solid var(--line); }
 .empty { padding: .75rem 1.45rem 1.5rem; }
+.instruction-status {display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.instructor-roster .instruction-status {justify-content:space-between}
+.instructor-roster td:last-child {width:46%}
+.instructor-roster .filter-form .field {flex:1 1 12rem;min-width:0}
+.instructor-roster select {max-width:100%}
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: .9rem 1.45rem; }
@@ -2230,14 +2235,10 @@ ${employee.archived_at ? '<p class="status status-done" role="status">Маршр
 
 function taskPage(user, employee, task, files, events, location, routeTasks, message, status = 200) {
   if (instructorDuties.has(user.duty)) {
-    const done = task.status === "done";
-    const action = ["ready","done"].includes(task.status)
-      ? buttonForm(taskUrl(employee,task.position)+(done?"reopen/":"complete/"), done?"Не пройдено":"Пройдено",
-        task.revision,'<input type="hidden" name="return_to" value="queue">',done) : "";
     return page("Карточка сотрудника",`<a class="back" href="/duties/">К списку сотрудников</a>
       <div class="page-heading"><p class="kicker">Карточка сотрудника</p><h1>${html(employee.full_name)}</h1>
       <p>${html(employee.department)}</p><p>Должность · ${html(staffPosition(employee))}</p></div><section class="panel form-panel stack"><h2>${html(task.title)}</h2>
-      ${errorMessage(message)}<p>Статус · ${html(taskStatusLabel(task))}</p>${action}</section>`,{account:user,status});
+      ${errorMessage(message)}${instructionStatus(employee,task)}</section>`,{account:user,status});
   }
   const spec = [8,9].includes(task.position) ? [] : task.position === 2 && militaryRequired(employee) !== 1 ? [] : documentSpec(employee, task.position);
   const url = taskUrl(employee, task.position);
@@ -2611,8 +2612,10 @@ async function taskEndpoint(request, env, account, employee, position, action) {
   } else {
     return problem("Действие недоступно", "У вашей роли нет доступа к этому действию или изменился статус этапа.", 403, account);
   }
+  const back = form.get("return_to") || "";
+  const destination = account.duty && back.startsWith("/duties/") && /^\/duties\/(?:\?.*)?$/.test(back) ? "/duties/" + new URL(back, request.url).search : url;
   return (await changeTask(env.DB, account, employee, task, action, status, comment, corrections))
-    ? redirect(account.duty && form.get("return_to") === "queue" ? "/duties/" : url)
+    ? redirect(account.duty && form.get("return_to") === "queue" ? "/duties/" : destination)
     : problem("Карточка обновилась", "Откройте этап заново, чтобы увидеть его текущий статус.", 409, account);
 }
 
@@ -2735,7 +2738,33 @@ async function resetEmployee(env, account, employee, origin) {
     signInUrl: new URL("/sign-in/", origin).href }, password);
 }
 
-async function dutyPage(env, account) {
+function instructionStatus(employee, task, back = "") {
+  const done = task.status === "done";
+  const action = buttonForm(taskUrl(employee,task.position)+(done?"reopen/":"complete/"),
+    done ? "Отменить отметку" : "Подтвердить прохождение", task.revision,
+    back ? `<input type="hidden" name="return_to" value="${html(back)}">` : "", done);
+  return `<div class="instruction-status"><span class="status status-${done?"done":"waiting"}">${html(taskStatusLabel(task))}</span>${action}</div>`;
+}
+
+function instructorRoster(results, query) {
+  const q=(query.get("q")||"").trim(), department=query.get("department")||"";
+  const state=["ready","done"].includes(query.get("state"))?query.get("state"):"";
+  const visible=results.filter(t=>(!state||state===t.status)&&(!department||department===t.department)
+    && (t.full_name+" "+t.department).toLowerCase().includes(q.toLowerCase()))
+    .sort((a,b)=>Number(a.status==="done")-Number(b.status==="done")||a.full_name.localeCompare(b.full_name,"ru"));
+  const back="/duties/"+(query.size?"?"+new URLSearchParams({q,department,state}):"");
+  return `<section class="panel roster instructor-roster"><div class="panel-heading">
+<h2>Сотрудники · ${visible.length}</h2>
+<form class="filter-form" action="/duties/" method="get">
+<div class="field"><label for="iq">Поиск по ФИО или кафедре</label><input id="iq" type="search" name="q" value="${html(q)}"></div>
+<div class="field"><label for="idept">Кафедра</label><select id="idept" name="department">${chairOptions(department,"Все кафедры",[...new Set(results.map(t=>t.department))])}</select></div>
+<div class="field"><label for="istate">Статус</label><select id="istate" name="state"><option value="">Все статусы</option>${["ready","done"].map(status=>`<option value="${status}"${state===status?" selected":""}>${taskStatusLabel({position:6,status})}</option>`).join("")}</select></div>
+<button class="button button-outline">Применить фильтры</button></form></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Сотрудник</th><th scope="col">Статус прохождения инструктажа</th></tr></thead>
+<tbody>${visible.map(t=>`<tr class="${t.status==="done"?"route-completed":""}"><td><a href="${taskUrl(t,t.position)}"><strong>${html(t.full_name)}</strong></a><small>${html(t.department)} · ${html(staffPosition(t))}</small></td><td>${instructionStatus(t,t,back)}</td></tr>`).join("")||'<tr><td colspan="2">Сотрудники не найдены.</td></tr>'}</tbody></table></div></section>`;
+}
+
+async function dutyPage(env, account, query) {
   const [label, position] = staffDuties[account.duty];
   const day = Date.parse(moscowDay() + "T00:00:00+03:00");
   const week = day - 6 * 86400000;
@@ -2758,7 +2787,7 @@ ${buttonForm(taskUrl(task, position) + (done ? "reopen/" : "complete/"), done ? 
 <div class="stack"><section class="panel form-panel"><h2>Статистика подразделения</h2>
 <div class="analytics-grid"><p>Прошли за неделю <strong>${within(week)}</strong></p>
 <p>Прошли за месяц <strong>${within(month)}</strong></p><p>В очереди <strong>${waiting.length}</strong></p></div></section>
-${list("Ожидают прохождения", waiting, false)}${list("Прошли процедуру", completed, true)}</div>`, { account });
+${instructorDuties.has(account.duty) ? instructorRoster(results,query) : list("Ожидают прохождения", waiting, false)+list("Прошли процедуру", completed, true)}</div>`, { account });
 }
 
 async function dutyManagement(request, env, account, origin) {
@@ -2907,7 +2936,7 @@ async function workflowHandle(request, env, url) {
   if (path === "/staff/duties/") return dutyManagement(request, env, account, url.origin);
   if (path === "/staff/directory/") return directoryPage(request, env, account, url);
   if (path === "/staff/templates/") return templatesPage(request, env, account, url);
-  if (path === "/duties/" && request.method === "GET" && Object.hasOwn(staffDuties, account.duty)) return dutyPage(env, account);
+  if (path === "/duties/" && request.method === "GET" && Object.hasOwn(staffDuties, account.duty)) return dutyPage(env, account, url.searchParams);
   if (path === "/employee/steps/" && request.method === "GET" && account.role === "employee") return employeeResume(env.DB, account);
   if (path === "/employee/history/" && request.method === "GET" && account.role === "employee") {
     return page("История маршрута", `${employeeNavigation("/employee/history/")}<a class="back" href="/employee/checklist/">К чек-листу</a><div class="page-heading"><h1>История маршрута</h1></div>
