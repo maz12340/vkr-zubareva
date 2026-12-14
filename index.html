@@ -1707,7 +1707,9 @@ async function extraCabinet(request, env, url) {
   }
   if (request.method !== "GET") return problem("Действие недоступно", "Откройте заявку из кабинета.", 405, account);
 
-  const step = passStages.findIndex(([code]) => code === state);
+  const timelineStages = passStages.filter(([code]) => code !== "collected" && code !== "received");
+  const timelineState = state === "collected" ? "requested" : state;
+  const step = timelineStages.findIndex(([code]) => code === timelineState);
   const visitFields = ["requested", "issued"].includes(next) ? `<div class="date-fields">
 <div class="field"><label for="visit_date">Дата визита</label><input id="visit_date" name="visit_date" type="date" min="${moscowDay()}" value="${html(order?.visit_date ?? "")}" required></div>
 ${passLocationField(order?.location)}</div>
@@ -1740,7 +1742,7 @@ ${orders.length ? `<section class="panel pass-panel stack"><h2>История з
 <div><strong>${html(o.order_ref || "Заявка № "+(orders.length-i))} · ${businessDay(o.visit_date)}</strong>
 <p class="muted">${html(o.location)}${o===order?" · Открыта сейчас":""}</p></div>${passStatus(o.state)}</a></li>`).join("")}</ul></section>`:""}
 </div><aside class="panel pass-panel pass-timeline" aria-label="Ход заявки"><h2>Ход заявки</h2><ol class="pass-steps">
-${passStages.map(([, label], index) => {
+${timelineStages.map(([, label], index) => {
     const current = index === step;
     const complete = index < step || state === "received";
     return `<li${current ? ' aria-current="step"' : ""}${complete ? " data-done" : ""}>
