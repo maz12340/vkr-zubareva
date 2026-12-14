@@ -186,7 +186,10 @@ input::placeholder { color: #61728b; }
 .panel-heading { padding: 1.2rem 1.45rem; border-bottom: 1px solid var(--line); }
 .empty { padding: .75rem 1.45rem 1.5rem; }
 .instruction-status {display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
-.instructor-roster td:last-child {width:46%}
+.instructor-roster th:last-child, .instructor-roster td:last-child {width:32%;text-align:center}
+.instructor-roster .instruction-link {display:inline-block;border-radius:8px;text-decoration:none}
+.instructor-roster .instruction-link .status {padding:.52rem .85rem;min-width:8rem}
+.instructor-roster .instruction-link:hover,.instructor-roster .instruction-link:focus-visible {outline:2px solid #255f4b;outline-offset:2px}
 .instructor-roster .filter-form .field {flex:1 1 12rem;min-width:0}
 .instructor-roster select {max-width:100%}
 .table-wrap { overflow-x: auto; }
@@ -2761,7 +2764,7 @@ function instructorRoster(results, query) {
 <div class="field"><label for="istate">Статус</label><select id="istate" name="state"><option value="">Все статусы</option>${["ready","done"].map(status=>`<option value="${status}"${state===status?" selected":""}>${taskStatusLabel({position:6,status})}</option>`).join("")}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>
 <div class="table-wrap"><table><thead><tr><th scope="col">Сотрудник</th><th scope="col">Статус прохождения инструктажа</th></tr></thead>
-<tbody>${visible.map(t=>`<tr class="${t.status==="done"?"route-completed":""}"><td><a href="${taskUrl(t,t.position)}"><strong>${html(t.full_name)}</strong></a><small>${html(t.department)} · ${html(staffPosition(t))}</small></td><td>${instructionBadge(t)}</td></tr>`).join("")||'<tr><td colspan="2">Сотрудники не найдены.</td></tr>'}</tbody></table></div></section>`;
+<tbody>${visible.map(t=>`<tr class="${t.status==="done"?"route-completed":""}"><td><a href="${taskUrl(t,t.position)}"><strong>${html(t.full_name)}</strong></a><small>${html(t.department)} · ${html(staffPosition(t))}</small></td><td><a class="instruction-link" href="${taskUrl(t,t.position)}" aria-label="${html(taskStatusLabel(t))} · Открыть карточку ${html(t.full_name)}">${instructionBadge(t)}</a></td></tr>`).join("")||'<tr><td colspan="2">Сотрудники не найдены.</td></tr>'}</tbody></table></div></section>`;
 }
 
 async function dutyPage(env, account, query) {
