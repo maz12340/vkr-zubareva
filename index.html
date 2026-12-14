@@ -924,10 +924,9 @@ ${field("confirmation", "Подтверждение нового пароля", 
 <div><button class="button button-primary">Сохранить и открыть чек-лист</button></div></form>`, { account, layout: "narrow", status });
 }
 
-const outsidePps = " · вне рамок ВКР";
 function selectableCategories(labels) {
   return Object.fromEntries(Object.entries(labels).filter(([key]) => key !== "research")
-    .map(([key, label]) => [key, key === "faculty" ? label : label + outsidePps]));
+    .map(([key, label]) => [key, label]));
 }
 
 function shiftDay(day, offset) {
