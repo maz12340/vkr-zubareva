@@ -1146,7 +1146,7 @@ function staffPage(account, employees, filters, activity, justArchived) {
   const queryText = filters.q.toLocaleLowerCase("ru");
   let visible = all.filter(employee => matchesView(employee)
     && (!filters.department || employee.department===filters.department)
-    && (!queryText || (employee.full_name + " " + employee.department).toLocaleLowerCase("ru").includes(queryText))
+    && (!queryText || employee.full_name.toLocaleLowerCase("ru").includes(queryText))
     && (!filters.category || employee.route_type === filters.category || (filters.category === "faculty" && employee.route_type === "research")));
   const date = employee => (filters.view === "archive" && employee.archived_at) || employee.created_at;
   visible.sort((a, b) => {
@@ -1213,7 +1213,7 @@ ${employee.lateStages.length ? stageDeadlines(employee, employee.lateStages) : "
   }).join("")}</ul>` : ''}</section>
 <section id="uko-roster" class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Сотрудники${filters.attention ? " · " + attentionViews[filters.attention][0] : ""}</h2>
 <form class="filter-form" action="/staff/" method="get">${hidden(["stats", "period", "from", "to"])}
-<div class="field"><label for="roster-search">Поиск по ФИО или кафедре</label><input id="roster-search" type="search" name="q" value="${html(filters.q)}"></div>
+<div class="field"><label for="roster-search">Поиск по ФИО</label><input id="roster-search" type="search" name="q" value="${html(filters.q)}"></div>
 <div class="field chair-filter"><label for="roster-chair">Кафедра</label><select id="roster-chair" name="department">${chairOptions(filters.department,"Все кафедры",[...fuDepartments,...all.map(p=>p.department)])}</select></div>
 <div class="field"><label for="roster-view">Список</label><select id="roster-view" name="view">${Object.entries(views).map(([view,[name, match]]) => `<option value="${view}"${view === filters.view ? " selected" : ""}>${name} (${all.filter(match).length})</option>`).join("")}</select></div>
 <div class="field roster-sorting"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
