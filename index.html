@@ -1216,22 +1216,6 @@ function options(values, placeholder, selected) {
 
 const fuDepartments = [
 
-  "Базовая кафедра Альфа-Банка",
-  "Базовая кафедра «Банковская автоматизация и информационные технологии»",
-  "Базовая кафедра «ВТБ: современная практика и технологии банковского бизнеса»",
-  "Базовая кафедра «Государственно-частное партнерство»",
-  "Базовая кафедра «Группа компаний Б1»",
-  "Базовая кафедра «Ипотечное жилищное кредитование и финансовые инструменты рынка недвижимости»",
-  "Базовая кафедра компании «Технологии Доверия»",
-  "Базовая кафедра «Кэпт»",
-  "Базовая кафедра Минстроя России",
-  "Базовая кафедра Минтруда России «Современная социальная политика»",
-  "Базовая кафедра «ПСБ»",
-  "Базовая кафедра Роспатента «Управление интеллектуальной собственностью»",
-  "Базовая кафедра «Счетная палата Российской Федерации. Государственный аудит»",
-  "Базовая кафедра «Технологии 1С»",
-  "Базовая кафедра «Федеральная антимонопольная служба»",
-  "Базовая кафедра «ФНС России»",
   "Кафедра английского языка и профессиональной коммуникации",
   "Кафедра аудита и корпоративной отчетности",
   "Кафедра банковского дела и монетарного регулирования",
@@ -1278,17 +1262,18 @@ const fuDepartments = [
 
 ].sort((a,b)=>a.localeCompare(b,"ru",{ignorePunctuation:true}));
 function chairOptions(selected,placeholder="Все кафедры",list=fuDepartments){
-  const values=[...new Set(list)].filter(Boolean);
-  return '<option value="">'+html(placeholder)+'</option>'+["Кафедры","Базовые кафедры","Ранее указанные подразделения"].map((label,i)=>{
-    const entries=values.filter(n=>(!fuDepartments.includes(n)?2:n.startsWith("Базовая")?1:0)===i);
+  const values=[...new Set(list)].filter(n=>n && !n.startsWith("Базовая кафедра"));
+  return '<option value="">'+html(placeholder)+'</option>'+["Кафедры","Ранее указанные подразделения"].map((label,i)=>{
+    const entries=values.filter(n=>fuDepartments.includes(n)===(i===0));
     return entries.length?`<optgroup label="${label}">${entries.map(n=>`<option value="${html(n)}"${n===selected?" selected":""}>${html(n)}</option>`).join("")}</optgroup>`:"";
   }).join("");
 }
 function employeeDetailsFields(values, currentDepartment = "") {
+  const keepCurrent = currentDepartment.startsWith("Базовая кафедра");
   const available = currentDepartment && !fuDepartments.includes(currentDepartment)
     ? [currentDepartment, ...fuDepartments] : fuDepartments;
   return `${field("full_name", "Фамилия, имя и отчество", { value: values.fullName })}
-<div class="field"><label for="department">Кафедра</label><select required name="department" id="department">${chairOptions(values.department,"Выберите кафедру",available)}</select>
+<div class="field"><label for="department">Кафедра</label><select ${keepCurrent?"":"required"} name="department" id="department">${chairOptions(values.department,keepCurrent?"Оставить текущую кафедру":"Выберите кафедру",available)}</select>
 </div>
 <div class="date-fields">${field("passport_series", "Серия паспорта", { max: 4, pattern: "[0-9]{4}", inputMode: "numeric", value: values.passportSeries })}
 ${field("passport_number", "Номер паспорта", { max: 6, pattern: "[0-9]{6}", inputMode: "numeric", value: values.passportNumber })}</div>
@@ -2596,6 +2581,7 @@ ${home}<a href="/staff/duties/">Ответственные</a>
 async function updateEmployeeDetails(request, env, account, employee) {
   const form = await readForm(request);
   const values = employeeDetailsValues(form);
+  if (!values.department && employee.department?.startsWith("Базовая кафедра")) values.department=employee.department;
   values.positionTitle = form?.get("position_title") ?? staffPosition(employee);
   if (!["ППС","Доцент"].includes(values.positionTitle) || !validEmployeeDetails(values, employee.department)) {
     return staffRoute(env, account, employee, values, "Проверьте ФИО, кафедру, серию и номер паспорта и контактные данные.");
