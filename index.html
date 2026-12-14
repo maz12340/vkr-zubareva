@@ -1748,7 +1748,7 @@ ${visitFields}${next === "ready" ? field("pickup", "Где получить пр
   return page("Разовый пропуск", `<a class="back" href="${hr ? `/staff/route/${employee.id}/` : "/employee/checklist/"}">${hr ? "К карточке сотрудника" : "К чек-листу"}</a>
 <header class="workspace-heading"><div><h1>Разовый пропуск</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)} · ${html(staffPosition(employee))}</p></div>${passStatus(state)}</header>
 <div class="pass-layout"><div class="stack">
-${order?`<div><a class="button button-${state==="received"?"primary":"outline"}" href="${path}?order=new">Заказать ещё один пропуск</a></div>`:orders.length?`<a class="back" href="${path}">Вернуться к заявкам</a>`:""}
+${order?`<div><a class="button button-${state==="received"?"primary":"outline"}" href="${path}?order=new">Заказать пропуск</a></div>`:orders.length?`<a class="back" href="${path}">Вернуться к заявкам</a>`:""}
 ${next && next !== "collected" ? `<section class="panel pass-panel stack"><h2>${formHeading[next]}</h2>${form}</section>` : ""}
 ${hr && state !== "none" ? `<section class="panel pass-panel stack"><h2>Данные сотрудника</h2>
 ${order?.collection_at ? `<p class="muted">Заявка принята УКО · ${html(promptDate(order.collection_at))}</p>` : ""}
@@ -3481,6 +3481,7 @@ ${account.archived_at ? '<p class="status status-done">Карточка в ар�
 <div class="page-heading pps-welcome"><h1>Чек-лист</h1>
 <p>${html(account.full_name)} · ${html(account.department)} · ${html(staffPosition(account))}</p>
 </div>
+<div class="actions pps-secondary"><a id="employee-pass" class="button button-outline" href="/pass-request/">Заказать пропуск</a>${cabinetGuide(account, "employee")}</div>
 <div class="route-overview pps-route"><section id="employee-next" class="panel form-panel next-card">${finished ? completed : current ?
   `<p class="eyebrow">${actionable ? "Следующее действие" : current.status === "review" ? "На проверке УКО" : "Ожидает предыдущих этапов"}</p>
 <h2>${html(next.title)}</h2>
@@ -3491,7 +3492,6 @@ ${actionable ? `<a class="button button-primary" href="${taskUrl(account, curren
 <section id="employee-progress" class="panel form-panel route-progress"><p class="eyebrow">Прогресс оформления</p>
 <p class="metric"><strong>${percent}%</strong><span>${done} из ${count} обязательных этапов</span></p>
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress></section></div>
-<div class="actions pps-secondary"><a id="employee-pass" class="button button-outline" href="/pass-request/">Заказать пропуск</a>${cabinetGuide(account, "employee")}</div>
 <div class="phase-sections">${phases.map(phase => {
     const summary = routeProgress(phase.tasks);
     return `<details class="panel task-panel phase-panel" id="phase-${phase.id}"${phase.tasks.includes(current) ? " open" : ""}>
