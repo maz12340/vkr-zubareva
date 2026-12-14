@@ -92,6 +92,15 @@ body:has(.cabinet-switcher) { padding-bottom: 5rem; }
 .uko-metrics small { color: var(--muted); }
 .attention-filters { margin: .85rem 0 .45rem; }
 #uko-attention .queue-item { gap: .5rem 1rem; overflow-wrap: anywhere; }
+.cabinet-switcher{position:fixed;right:1rem;bottom:1rem;z-index:75;display:flex;align-items:center;gap:.35rem;background:white;padding:.45rem;border:1px solid #dfe6e2;border-radius:1rem;box-shadow:0 6px 26px #162c2424;max-width:calc(100vw - 2rem);font-size:.875rem}
+.cabinet-switcher-expanded{display:flex;align-items:center;gap:.25rem}
+.cabinet-switcher form{margin:0}
+.cabinet-switcher .mode-title{padding:0 .45rem;color:#59675f}
+.cabinet-switcher .cabinet-switcher-menu{max-width:calc(100vw - 2rem);width:max-content}
+.cabinet-switcher .cabinet-switcher-menu .role-choice{white-space:normal;width:100%}
+.cabinet-switcher .role-choice[aria-current]::before{content:"✓ ";font-weight:bold}
+body:has(.cabinet-switcher){padding-bottom:5rem}
+@media(max-width:540px){.cabinet-switcher{bottom:.5rem;right:.5rem;max-width:calc(100vw - 1rem);padding:.25rem}.cabinet-switcher .mode-title{display:none}.cabinet-switcher button.role-choice,.cabinet-switcher summary.role-choice{padding:.35rem;font-size:.78rem}}
 .cabinet-switcher .role-choice { display: block; min-height: 2.45rem; padding: .48rem .7rem; border: 0; border-radius: .55rem; background: #f0f5f0; color: #204c3a; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; white-space: nowrap; text-align: left; }
 .cabinet-switcher summary.role-choice { display: list-item; }
 .cabinet-switcher .role-choice:hover { background: #e0eee4; }
@@ -876,6 +885,20 @@ function html(value) {
   })[character]);
 }
 
+function cabinetSwitcher(account) {
+  const active = account.role === "employee" ? "employee" : account.duty || "hr";
+  const current = key => active === key && key !== "employee" ? ' aria-current="true"' : "";
+  const choice = (role,label) => `<button class="role-choice" name="role" value="${role}"${current(role)}>${html(label)}</button>`;
+  const group = (label,selected,items) => `<details name="cabinet-mode"><summary class="role-choice${selected?" current-role":""}">${label}</summary><div class="cabinet-switcher-menu">${items}</div></details>`;
+  return `<nav class="cabinet-switcher" aria-label="Переключение кабинетов">
+    <form method="post" action="/demo/switch/" class="cabinet-switcher-expanded">
+      <span class="mode-title">Режим</span>${choice("hr","УКО")}
+      ${group("НПР",active==="employee",Object.entries(demoEmployeeEntries).map(([role,entry])=>choice(role,entry.label.split(" · ")[0])).join(""))}
+      ${group("Инструкторы",instructorDuties.has(active),[...instructorDuties].map(role=>choice(role,staffDuties[role][0])).join(""))}
+    </form>
+    <button type="button" class="role-choice" id="toggle-mode" aria-expanded="true" aria-label="Свернуть" title="Свернуть">×</button></nav>`;
+}
+
 function page(title, content, { account, layout = "", status = 200, headers = {} } = {}) {
   const cabin = account && !account.must_change;
   const signOut = account ? '<form method="post" action="/sign-out/"><button class="button button-outline">Выйти</button></form>' : "";
@@ -886,7 +909,7 @@ function page(title, content, { account, layout = "", status = 200, headers = {}
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="${account ? landing(account) : "/sign-in/"}"><span class="brand-mark" aria-hidden="true">ФУ</span><span><strong>Онбординг ППС</strong><small>Финансовый университет при Правительстве РФ</small></span></a>
 ${signOut}</div></header>
-${cabin ? `<div class="cabin-shell"><aside class="cabin-sidebar">${cabinNavigation(account)}</aside>` : ""}<main id="main" class="container ${layout}">${content}</main>${cabin ? "</div>" : ""}</body></html>`, {
+${cabin ? `<div class="cabin-shell"><aside class="cabin-sidebar">${cabinNavigation(account)}</aside>` : ""}<main id="main" class="container ${layout}">${content}</main>${cabin ? "</div>" : ""}${cabin && account.demo_access ? cabinetSwitcher(account) : ""}</body></html>`, {
     status,
     headers: { ...sharedHeaders, "Content-Type": "text/html; charset=utf-8", ...headers },
   });
@@ -3217,6 +3240,18 @@ async function prepareDemoProfiles(env, workspace) {
 
 async function demoHandle(request, env, url) {
   const path = url.pathname;
+  if (path === "/demo/switch/") {
+    const current = await sessionFor(env.DB,request);
+    const workspace = await currentDemo(env,request);
+    if (!env.browserDemo || !current?.demo_access || current.must_change || !workspace ||
+        workspace.owner_id !== (current.issued_by || current.id) ||
+        request.method !== "POST" || request.headers.get("Origin") !== url.origin)
+      return problem("Нет доступа","Откройте демонстрационный кабинет.",403);
+    const role = (await readForm(request))?.get("role");
+    if (role !== "hr" && !Object.hasOwn(demoEmployeeEntries,role) && !instructorDuties.has(role))
+      return problem("Кабинет недоступен","Выберите доступную роль.",403);
+    return selectCabinetSession(env,request,workspace,role);
+  }
   if (path === "/demo/enter/") {
     if (request.method !== "POST" || request.headers.get("Origin") !== url.origin) {
       return problem("Запрос отклонён", "Откройте главную страницу.", 403);
@@ -4069,7 +4104,24 @@ function initializeQuickLogin(section) {
   }
 }
 
+let modeCollapsed = false;
 function initializePageControls() {
+  const toggleMode = document.getElementById("toggle-mode");
+  if (toggleMode) {
+    const panel = toggleMode.closest("nav");
+    const applyMode = () => {
+      panel.querySelector("form").hidden = modeCollapsed;
+      toggleMode.textContent = modeCollapsed ? "Режим" : "×";
+      toggleMode.title = modeCollapsed ? "Переключить кабинет" : "Свернуть";
+      toggleMode.setAttribute("aria-label",toggleMode.title);
+      toggleMode.setAttribute("aria-expanded",String(!modeCollapsed));
+    };
+    const closeMenus = () => panel.querySelectorAll("details").forEach(d=>d.open=false);
+    panel.addEventListener("keydown",event=>{if(event.key==="Escape"){closeMenus();toggleMode.focus()}});
+    panel.addEventListener("focusout",event=>{if(event.relatedTarget && !panel.contains(event.relatedTarget))closeMenus()});
+    toggleMode.onclick=()=>{closeMenus();modeCollapsed=!modeCollapsed;applyMode()};
+    applyMode();
+  }
 const quickLogin = document.getElementById("quick-login");
 if (quickLogin) initializeQuickLogin(quickLogin);
 clearGuideListeners?.();
