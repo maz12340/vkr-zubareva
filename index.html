@@ -1642,19 +1642,18 @@ async function extraCabinet(request, env, url) {
   const selected = url.searchParams.get("order");
   const fresh = selected === "new";
   const order = fresh ? null : selected ? orders.find(o=>o.request_id===selected)
-    : orders.find(o=>hr ? ["requested","collected","issued"].includes(o.state) : o.state==="ready")
-      ?? orders.find(o=>o.state!=="received") ?? orders[0];
+    : orders.find(o => ["requested", "collected", "issued"].includes(o.state)) ?? orders[0];
   if (selected && !fresh && !order) return problem("Заявка недоступна","Откройте список своих заявок.",404,account);
   const state = order?.state ?? "none";
+  const finished = state === "ready" || state === "received";
   const requestId = order?.request_id ?? crypto.randomUUID();
   const suffix = "?order="+requestId;
   const profile = passProfile(employee, details);
   const next = hr ? { none:"requested", requested: "collected", collected: "issued", issued: "ready" }[state]
-    : { none: "requested", ready: "received" }[state];
+    : state === "none" ? "requested" : undefined;
   const labels = {
     requested: "Заказать пропуск", collected: "Заказать пропуск",
     issued: "Зарегистрировать заказ пропуска", ready: "Отметить готовность пропуска",
-    received: "Подтвердить получение",
   };
   if (request.method === "POST") {
     if (request.headers.get("Origin") !== url.origin) return problem("Запрос отклонён", "Повторите действие.", 403, account);
@@ -1680,7 +1679,7 @@ async function extraCabinet(request, env, url) {
     }
     const recipient = hr ? employee.id : employee.issued_by;
     const label = hr && next==="requested" ? "Создана заявка на разовый пропуск" : hr ? passStages.find(([code]) => code === next)[1] + " · Разовый пропуск"
-      : next === "received" ? `Получение пропуска подтверждено · ${employee.full_name}` : `Заявка на разовый пропуск · ${employee.full_name}`;
+      : `Заявка на разовый пропуск · ${employee.full_name}`;
     const now = Date.now();
     const change = next==="requested"
       ? db.prepare("INSERT OR IGNORE INTO pass_orders(request_id,employee_id,state,visit_date,location,updated_at) VALUES (?,?,?,?,?,?)")
@@ -1724,18 +1723,18 @@ ${visitFields}${next === "ready" ? field("pickup", "Где получить пр
   const renderFields = fields => `<dl class="pass-data">${fields.map(([label, value]) => `<div><dt>${label}</dt><dd>${html(value || "Не указано")}</dd></div>`).join("")}</dl>`;
   const formHeading = {
     requested: "Укажите данные визита", 
-    issued: "Зарегистрируйте заказ", ready: "Укажите место выдачи", received: "Подтвердите получение",
+    issued: "Зарегистрируйте заказ", ready: "Укажите место выдачи",
   };
   return page("Разовый пропуск", `<a class="back" href="${hr ? `/staff/route/${employee.id}/` : "/employee/checklist/"}">${hr ? "К карточке сотрудника" : "К чек-листу"}</a>
 <header class="workspace-heading"><div><h1>Разовый пропуск</h1><p class="muted">${html(employee.full_name)} · ${html(employee.department)} · ${html(staffPosition(employee))}</p></div>${passStatus(state)}</header>
 <div class="pass-layout"><div class="stack">
-${order?`<div><a class="button button-${state==="received"?"primary":"outline"}" href="${path}?order=new">Заказать пропуск</a></div>`:orders.length?`<a class="back" href="${path}">Вернуться к заявкам</a>`:""}
+${order?`<div><a class="button button-${finished ? "primary" : "outline"}" href="${path}?order=new">Заказать пропуск</a></div>`:orders.length?`<a class="back" href="${path}">Вернуться к заявкам</a>`:""}
 ${next && next !== "collected" ? `<section class="panel pass-panel stack"><h2>${formHeading[next]}</h2>${form}</section>` : ""}
 ${hr && state !== "none" ? `<section class="panel pass-panel stack"><h2>Данные сотрудника</h2>
 ${order?.collection_at ? `<p class="muted">Заявка принята УКО · ${html(promptDate(order.collection_at))}</p>` : ""}
 ${renderFields(Object.entries(profile))}${next === "collected" ? form : ""}</section>` : ""}
 ${visit.length ? `<section class="panel pass-panel stack"><h2>Сведения о визите</h2>${renderFields(visit)}</section>` : ""}
-${!next && !hr && state !== "received" ? `<section class="panel pass-panel"><h2>Заявка в УКО</h2>
+${!next && !hr && !finished ? `<section class="panel pass-panel"><h2>Заявка в УКО</h2>
 <p class="muted">Когда пропуск будет готов, здесь появится место получения.</p></section>` : ""}
 ${orders.length ? `<section class="panel pass-panel stack"><h2>История заявок</h2>
 <ul class="staff-tasks">${orders.map((o,i)=>`<li><a class="queue-item" href="${path}?order=${o.request_id}"${o===order?' aria-current="page"':""}>
@@ -1743,8 +1742,8 @@ ${orders.length ? `<section class="panel pass-panel stack"><h2>История з
 <p class="muted">${html(o.location)}${o===order?" · Открыта сейчас":""}</p></div>${passStatus(o.state)}</a></li>`).join("")}</ul></section>`:""}
 </div><aside class="panel pass-panel pass-timeline" aria-label="Ход заявки"><h2>Ход заявки</h2><ol class="pass-steps">
 ${timelineStages.map(([, label], index) => {
-    const current = index === step;
-    const complete = index < step || state === "received";
+    const current = !finished && index === step;
+    const complete = finished || index < step;
     return `<li${current ? ' aria-current="step"' : ""}${complete ? " data-done" : ""}>
 <span class="pass-step-marker" aria-hidden="true">${complete ? "✓" : index + 1}</span>
 <span>${label}<span class="sr-only"> · ${current ? "Текущий статус" : complete ? "Выполнено" : "Ожидается"}</span></span></li>`;
