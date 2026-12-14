@@ -1735,8 +1735,8 @@ ${hr && state !== "none" ? `<section class="panel pass-panel stack"><h2>Данн
 ${order?.collection_at ? `<p class="muted">Заявка принята УКО · ${html(promptDate(order.collection_at))}</p>` : ""}
 ${renderFields(Object.entries(profile))}${next === "collected" ? form : ""}</section>` : ""}
 ${visit.length ? `<section class="panel pass-panel stack"><h2>Сведения о визите</h2>${renderFields(visit)}</section>` : ""}
-${!next && !hr ? `<section class="panel pass-panel"><h2>${state === "received" ? "Заявка завершена" : "Заявка в УКО"}</h2>
-<p class="muted">${state === "received" ? "Получение пропуска подтверждено." : "Когда пропуск будет готов, здесь появится место получения."}</p></section>` : ""}
+${!next && !hr && state !== "received" ? `<section class="panel pass-panel"><h2>Заявка в УКО</h2>
+<p class="muted">Когда пропуск будет готов, здесь появится место получения.</p></section>` : ""}
 ${orders.length ? `<section class="panel pass-panel stack"><h2>История заявок</h2>
 <ul class="staff-tasks">${orders.map((o,i)=>`<li><a class="queue-item" href="${path}?order=${o.request_id}"${o===order?' aria-current="page"':""}>
 <div><strong>${html(o.order_ref || "Заявка № "+(orders.length-i))} · ${businessDay(o.visit_date)}</strong>
