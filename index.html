@@ -91,7 +91,9 @@ body:has(.cabinet-switcher) { padding-bottom: 5rem; }
 .uko-metrics .dash-metric:focus-visible { outline-offset: -3px; }
 .uko-metrics small { color: var(--muted); }
 .attention-filters { margin: .85rem 0 .45rem; }
-#uko-attention .queue-item { gap: .5rem 1rem; overflow-wrap: anywhere; }
+#uko-attention > summary h2 {display:inline;margin:0}
+#uko-attention > summary {cursor:pointer}
+#uko-attention .queue-item {overflow-wrap:anywhere;padding-block:.65rem}
 .cabinet-switcher{position:fixed;right:1rem;bottom:1rem;z-index:75;display:flex;align-items:center;gap:.35rem;background:white;padding:.45rem;border:1px solid #dfe6e2;border-radius:1rem;box-shadow:0 6px 26px #162c2424;max-width:calc(100vw - 2rem);font-size:.875rem}
 .cabinet-switcher-expanded{display:flex;align-items:center;gap:.25rem}
 .cabinet-switcher form{margin:0}
@@ -1048,11 +1050,6 @@ function routeSummary(tasks, employee, demo) {
     overdue: Boolean(lateStages.length) || (!finished && !employee.archived_at && deadlinePassed(overallDue, today)) };
 }
 
-function stageDeadlines(employee, stages) {
-  return `<ul class="queue-items">${stages.map(task => `<li class="queue-item">
-<a href="${taskUrl(employee, task.position)}">${html(stageTitle(employee, task))}</a>
-<span class="status late">${deadlineText(task.due)}</span></li>`).join("")}</ul>`;
-}
 
 function calendarStats(employees, filters) {
   const dayMs = 86400000;
@@ -1175,23 +1172,14 @@ ${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">П
 <p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1></div>
 <div class="actions">${cabinetGuide(account, "hr")}<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></header>
 <div class="stack">
-<section id="uko-attention" class="panel queue-panel"><h2>Ждут моего действия</h2>
+<details id="uko-attention" class="panel queue-panel" open><summary><h2>Ждут моего действия</h2></summary>
 <nav class="actions attention-filters" aria-label="Фильтры задач УКО">${Object.entries(attentionViews).filter(([key]) => key !== "idle").map(([key, [label, rows]]) => {
     const selected = key === filters.attention;
     const query = new URLSearchParams({ ...filters, view: "active", category: "", department: "", q: "", attention: key });
     return `<a class="button button-${selected ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${selected ? ' aria-current="true"' : ""}>${key === "all" ? "Все задачи" : label} · ${rows.length}</a>`;
   }).join("")}</nav>
 ${filters.attention ? `<p><a href="/staff/">Показать всех сотрудников</a></p>` : ""}
-${attentionRows.length ? `<ul class="queue-items">${attentionRows.map(employee => {
-    const reason = Object.entries(attentionGroups).filter(([, [, rows]]) => rows.includes(employee)).map(([key,[label]]) => `<a href="${key === "passes" ? `/pass-request/${employee.id}/` : key === "review" ? taskUrl(employee, 1) : key === "overdue" && employee.lateStages.length ? taskUrl(employee, employee.lateStages[0].position) : `/staff/route/${employee.id}/`}">${html(label)}</a>`);
-    const href = `/staff/route/${employee.id}/`;
-    return `<li><div class="queue-item"><div><a href="${href}"><strong>${html(employee.full_name)}</strong></a>
-<p class="muted">${html(employee.department)} · ${html(staffPosition(employee))}</p></div><div class="actions">
-${employee.lateStages.length ? `<span class="status late">Просроченные этапы: ${employee.lateStages.length}</span>`
-  : employee.overdue ? `<span class="status late">Срок ${businessDay(employee.due_date)}</span>` : ""}
-<span class="muted">${reason.join(" · ")}</span></div></div>
-${employee.lateStages.length ? stageDeadlines(employee, employee.lateStages) : ""}</li>`;
-  }).join("")}</ul>` : ''}</section>
+${attentionRows.length ? `<ul class="queue-items">${attentionRows.map(employee => `<li class="queue-item"><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a></li>`).join("")}</ul>` : ""}</details>
 <section id="uko-roster" class="panel roster" aria-labelledby="roster-title"><div class="panel-heading"><h2 id="roster-title">Сотрудники${filters.attention ? " · " + attentionViews[filters.attention][0] : ""}</h2>
 <form class="filter-form" action="/staff/" method="get">${hidden(["stats", "period", "from", "to"])}
 <div class="field"><label for="roster-search">Поиск по ФИО</label><input id="roster-search" type="search" name="q" value="${html(filters.q)}"></div>
