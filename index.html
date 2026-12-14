@@ -3630,7 +3630,7 @@ ${actionable ? `<a class="button button-primary" href="${taskUrl(account, curren
 
 const employeeLinks = [
   ["/employee/checklist/", "Чек-лист"],
-  ["/employee/resources/", "Документы и контакты"], ["/visits/", "Визиты и встречи"], ["/pass-request/","Заказать пропуск"],
+  ["/employee/resources/", "Документы и контакты"], ["/pass-request/","Заказать пропуск"],
 ];
 const configuredLinks = [
   ["/staff/duties/", "Ответственные"], ["/staff/directory/", "Справочник"],
@@ -4086,7 +4086,8 @@ async function engagementHandle(request, env, url) {
   const employee = account.role === "employee";
   const hr = staffOnly(account);
   if (path.startsWith("/staff/analytics/") && hr) return analytics(request, env, account, path.endsWith("export/"));
-  if (visit && (hr || employee)) return visits(request, env, account, choice);
+  if (visit && employee) return redirect("/employee/checklist/");
+  if (visit && hr) return visits(request, env, account, choice);
   if (meetings && (hr || employee)) return department(request, env, account, choice);
   if (path === "/employee/resources/" && employee) return resources(env, account);
   if (path === "/employee/referral/" && employee) return referral(env, account);
