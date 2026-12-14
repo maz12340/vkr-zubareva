@@ -591,7 +591,7 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
   .pps-route .next-card h2 { font-size: 1.3rem; }
   .phase-panel > summary { flex-wrap: wrap; }
 }
-#uko-attention .attention-filters {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr}
+#uko-attention .attention-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr}
 #uko-attention .button {white-space:normal;text-align:center;padding:.55rem .35rem;overflow-wrap:anywhere}
 .staff-tasks a.status, .task-status a.status {text-decoration:none}
 @media(max-width:1050px){#uko-attention .attention-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -1194,7 +1194,7 @@ ${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">П
 <div class="actions">${cabinetGuide(account, "hr")}<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></header>
 <div class="stack">
 <section id="uko-attention" class="panel queue-panel"><h2>Ждут моего действия</h2>
-<nav class="actions attention-filters" aria-label="Фильтры задач УКО">${Object.entries(attentionViews).map(([key, [label, rows]]) => {
+<nav class="actions attention-filters" aria-label="Фильтры задач УКО">${Object.entries(attentionViews).filter(([key]) => key !== "idle").map(([key, [label, rows]]) => {
     const selected = key === filters.attention;
     const query = new URLSearchParams({ ...filters, view: "active", category: "", department: "", q: "", attention: key });
     return `<a class="button button-${selected ? "primary" : "outline"}" href="/staff/?${html(query.toString())}"${selected ? ' aria-current="true"' : ""}>${key === "all" ? "Все задачи" : label} · ${rows.length}</a>`;
