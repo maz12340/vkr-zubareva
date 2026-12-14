@@ -1079,7 +1079,7 @@ const cabinetGuides = {
   employee: [
     ["Следующее действие", "Карточка подсказывает, что можно сделать сейчас, и открывает нужный этап. Если документы проверяет УКО, статус изменится после решения.", "employee-next"],
     ["Прогресс и этапы", "Индикатор обновляется по мере прохождения. В списке можно открыть доступный этап и посмотреть его статус.", "employee-progress"],
-    ["Разовый пропуск", "По кнопке «Заказать пропуск» можно подать заявку, узнать её статус и подтвердить получение.", "employee-pass"],
+    ["Разовый пропуск", "Укажите дату и адрес визита. Когда пропуск будет готов, в заявке появится место получения.", "employee-pass"],
   ],
 };
 
@@ -1895,9 +1895,9 @@ const ukoTaskDescriptions = {
 };
 const employeeReports = {
   11: { yes: "Карта получена", no: "Карта не получена", button: "Карту получил",
-    instruction: "Когда получите кампусную карту, отметьте получение в этом этапе." },
+    instruction: "Отметьте получение кампусной карты." },
   12: { yes: "Заявление подано", no: "Заявление не подано", button: "Отметить подачу заявления",
-    instruction: "После подачи заявления на оформление получения заработной платы отметьте это в данном этапе." },
+    instruction: "Отметьте, когда подадите заявление." },
 };
 const taskDescription = task => employeeReports[task.position]?.instruction ?? ukoTaskDescriptions[task.position] ?? task.description;
 const demoRecordedPositions = [...demoRecordedDuties].map(role => staffDuties[role][1]);
@@ -2718,7 +2718,7 @@ function instructorRoster(results, query) {
   const q=(query.get("q")||"").trim(), department=query.get("department")||"";
   const state=["ready","done"].includes(query.get("state"))?query.get("state"):"";
   const visible=results.filter(t=>(!state||state===t.status)&&(!department||department===t.department)
-    && (t.full_name+" "+t.department).toLowerCase().includes(q.toLowerCase()))
+    && t.full_name.toLowerCase().includes(q.toLowerCase()))
     .sort((a,b)=>Number(a.status==="done")-Number(b.status==="done")||a.full_name.localeCompare(b.full_name,"ru"));
   return `<section class="panel roster instructor-roster"><div class="panel-heading">
 <h2>Сотрудники · ${visible.length}</h2>
