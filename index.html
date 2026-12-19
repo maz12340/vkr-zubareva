@@ -3559,6 +3559,23 @@ ${next !== "/employee/checklist/" ? '<a href="/employee/checklist/" class="butto
 <p><a href="/employee/checklist/">Посмотреть этапы и ответственных</a></p></section></div>`, { account });
 }
 
+// Show only the nearest unfinished prerequisites in the checklist, not their ancestors.
+function checklistPrerequisiteNames(account, position, tasks) {
+  const blocked = (taskDependencies[position] ?? []).filter(dependency => {
+    const task = tasks.find(item => item.position === dependency);
+    return task && !["done", "skipped"].includes(visibleMilitaryTask(account, task).status);
+  });
+  const dependsOn = (position, ancestor, seen = new Set()) => {
+    if (seen.has(position)) return false;
+    seen.add(position);
+    return (taskDependencies[position] ?? []).some(dependency =>
+      dependency === ancestor || dependsOn(dependency, ancestor, seen));
+  };
+  return blocked.filter(dependency => !blocked.some(other =>
+    other !== dependency && dependsOn(other, dependency)))
+    .map(dependency => stageTitle(account, tasks.find(item => item.position === dependency)));
+}
+
 function taskSummary(account, task, locations, current, routeTasks, sharedNotice = false) {
   const assets = JSON.parse(task.resources);
   const detail = locations[task.position];
@@ -3567,7 +3584,7 @@ function taskSummary(account, task, locations, current, routeTasks, sharedNotice
 <span class="task-mark task-mark-${html(task.status)}" aria-hidden="true">${task.status === "done" ? "✓" : task.status === "returned" ? "!" : ""}</span>
 <div class="task-body"><h3><a href="${taskUrl(account, task.position)}">${html(task.title)}</a></h3>
 <p class="task-owner">${html(stageActor(task))}${detail?.address && task.status !== "skipped" ? " · " + html(detail.address) : ""}</p>
-${task.status === "waiting" && !sharedNotice ? `<p class="muted">Откроется после: ${html(blockedTaskNames(account, task.position, routeTasks).join(", ") || "подтверждения предыдущего этапа")}.</p>` : ""}
+${task.status === "waiting" && !sharedNotice ? `<p class="muted">Откроется после: ${html(checklistPrerequisiteNames(account, task.position, routeTasks).join(", ") || "подтверждения предыдущего этапа")}.</p>` : ""}
 ${task === current ? `<p>${html(taskDescription(task))}</p>` : ""}
 ${assets.length && task === current ? `<details class="task-resources"><summary>Бланки и ссылки</summary><ul class="resource-list">${assets.map(asset => `<li><a href="${html(asset.url)}">${html(asset.label)}</a></li>`).join("")}</ul></details>` : ""}
 </div>${task.status !== "waiting" || binaryProcedure(task.position) ? `<div class="task-status"><a href="${taskUrl(account, task.position)}" class="status status-${html(task.status)}">${html(taskStatusLabel(task))}</a></div>` : ""}</li>`;
