@@ -3620,21 +3620,23 @@ ${actionable ? `<a class="button button-primary" href="${taskUrl(account, curren
 <section id="employee-progress" class="panel form-panel route-progress"><p class="eyebrow">Прогресс оформления</p>
 <p class="metric"><strong>${percent}%</strong><span>${done} из ${count} обязательных этапов</span></p>
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress></section></div>
-<div class="phase-sections">${phases.map(phase => {
+<div class="phase-sections">${phases.map((phase, phaseIndex) => {
     const summary = routeProgress(phase.tasks);
     const documentTitle = "Заявление и комплект документов";
     const sequentialPhase = ["paperwork", "workspace"].includes(phase.id);
-    const sharedTasks = sequentialPhase ? phase.tasks.filter(task => task.status === "waiting") :
-      phase.title === "Медосмотр и инструктажи" ? phase.tasks.filter(task => {
-        if (task.status !== "waiting") return false;
-        const blockers = blockedTaskNames(account, task.position, tasks);
-        return blockers.length === 1 && blockers[0] === documentTitle;
-      }) : [];
-    const sharedNoticeText = sequentialPhase
-      ? "Следующий этап открывается после завершения предыдущих обязательных этапов."
-      : "Откроется после: " + documentTitle + ".";
+    const sharedTasks = phase.title === "Медосмотр и инструктажи" ? phase.tasks.filter(task => {
+      if (task.status !== "waiting") return false;
+      const blockers = blockedTaskNames(account, task.position, tasks);
+      return blockers.length === 1 && blockers[0] === documentTitle;
+    }) : [];
+    const previousPhase = phases[phaseIndex - 1];
+    const showPrevious = sequentialPhase && previousPhase &&
+      phase.tasks.some(task => task.status === "waiting") &&
+      previousPhase.tasks.some(task => !["done", "skipped"].includes(task.status));
+    const sharedNoticeText = showPrevious ? "Откроется после: " + previousPhase.title + "." :
+      sharedTasks.length ? "Откроется после: " + documentTitle + "." : "";
     return `<details class="panel task-panel phase-panel" id="phase-${phase.id}"${phase.tasks.includes(current) ? " open" : ""}>
-<summary class="panel-heading phase-heading"><strong${sharedTasks.length ? ' style="text-align:center"' : ""}>${html(phase.title)}${sharedTasks.length ? `<span style="display:block;font-weight:400;margin-top:.25rem">${html(sharedNoticeText)}</span>` : ""}</strong><span>${summary.done} из ${summary.count} выполнено</span></summary>
+<summary class="panel-heading phase-heading"><strong${sharedNoticeText ? ' style="text-align:center"' : ""}>${html(phase.title)}${sharedNoticeText ? `<span style="display:block;font-weight:400;margin-top:.25rem">${html(sharedNoticeText)}</span>` : ""}</strong><span>${summary.done} из ${summary.count} выполнено</span></summary>
 <ul class="task-list">${phase.tasks.filter(task => task.status !== "skipped").map(task => taskSummary(account, task, locations, current, tasks, sharedTasks.includes(task))).join("")}</ul></details>`;
   }).join("")}</div>`, { account });
 }
