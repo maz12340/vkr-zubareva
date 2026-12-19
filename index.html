@@ -3559,7 +3559,7 @@ ${next !== "/employee/checklist/" ? '<a href="/employee/checklist/" class="butto
 <p><a href="/employee/checklist/">Посмотреть этапы и ответственных</a></p></section></div>`, { account });
 }
 
-function taskSummary(account, task, locations, current, routeTasks) {
+function taskSummary(account, task, locations, current, routeTasks, sharedNotice = false) {
   const assets = JSON.parse(task.resources);
   const detail = locations[task.position];
   const deadline = stageDue(account, task);
@@ -3567,7 +3567,7 @@ function taskSummary(account, task, locations, current, routeTasks) {
 <span class="task-mark task-mark-${html(task.status)}" aria-hidden="true">${task.status === "done" ? "✓" : task.status === "returned" ? "!" : ""}</span>
 <div class="task-body"><h3><a href="${taskUrl(account, task.position)}">${html(task.title)}</a></h3>
 <p class="task-owner">${html(stageActor(task))}${detail?.address && task.status !== "skipped" ? " · " + html(detail.address) : ""}</p>
-${task.status === "waiting" ? `<p class="muted">Откроется после: ${html(blockedTaskNames(account, task.position, routeTasks).join(", ") || "подтверждения предыдущего этапа")}.</p>` : ""}
+${task.status === "waiting" && !sharedNotice ? `<p class="muted">Откроется после: ${html(blockedTaskNames(account, task.position, routeTasks).join(", ") || "подтверждения предыдущего этапа")}.</p>` : ""}
 ${task === current ? `<p>${html(taskDescription(task))}</p>` : ""}
 ${assets.length && task === current ? `<details class="task-resources"><summary>Бланки и ссылки</summary><ul class="resource-list">${assets.map(asset => `<li><a href="${html(asset.url)}">${html(asset.label)}</a></li>`).join("")}</ul></details>` : ""}
 </div>${task.status !== "waiting" || binaryProcedure(task.position) ? `<div class="task-status"><a href="${taskUrl(account, task.position)}" class="status status-${html(task.status)}">${html(taskStatusLabel(task))}</a></div>` : ""}</li>`;
@@ -3622,9 +3622,15 @@ ${actionable ? `<a class="button button-primary" href="${taskUrl(account, curren
 <progress max="100" value="${percent}" aria-label="Общий прогресс оформления"></progress></section></div>
 <div class="phase-sections">${phases.map(phase => {
     const summary = routeProgress(phase.tasks);
+    const documentTitle = "Заявление и комплект документов";
+    const sharedTasks = phase.title === "Медосмотр и инструктажи" ? phase.tasks.filter(task => {
+      if (task.status !== "waiting") return false;
+      const blockers = blockedTaskNames(account, task.position, tasks);
+      return blockers.length === 1 && blockers[0] === documentTitle;
+    }) : [];
     return `<details class="panel task-panel phase-panel" id="phase-${phase.id}"${phase.tasks.includes(current) ? " open" : ""}>
-<summary class="panel-heading phase-heading"><strong>${html(phase.title)}</strong><span>${summary.done} из ${summary.count} выполнено</span></summary>
-<ul class="task-list">${phase.tasks.filter(task => task.status !== "skipped").map(task => taskSummary(account, task, locations, current, tasks)).join("")}</ul></details>`;
+<summary class="panel-heading phase-heading"><strong${sharedTasks.length ? ' style="text-align:center"' : ""}>${html(phase.title)}${sharedTasks.length ? `<span style="display:block;font-weight:400;margin-top:.25rem">Откроется после: ${html(documentTitle)}.</span>` : ""}</strong><span>${summary.done} из ${summary.count} выполнено</span></summary>
+<ul class="task-list">${phase.tasks.filter(task => task.status !== "skipped").map(task => taskSummary(account, task, locations, current, tasks, sharedTasks.includes(task))).join("")}</ul></details>`;
   }).join("")}</div>`, { account });
 }
 
