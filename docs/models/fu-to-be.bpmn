@@ -21,7 +21,7 @@
         <bpmn:flowNodeRef>Meeting</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>End</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane1" name="Портал «Ритм»">
+      <bpmn:lane id="Lane1" name="Портал">
         <bpmn:flowNodeRef>Catalog</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Open</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Fork</bpmn:flowNodeRef>

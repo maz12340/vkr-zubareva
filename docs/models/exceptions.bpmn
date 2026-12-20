@@ -10,7 +10,7 @@
         <bpmn:flowNodeRef>Choose</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Decision</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Ритм">
+      <bpmn:lane id="Lane_1" name="ИС">
         <bpmn:flowNodeRef>Move</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Cancel</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Merge</bpmn:flowNodeRef>

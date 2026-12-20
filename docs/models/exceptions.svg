@@ -8,7 +8,7 @@
 <text x="94" y="139.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">руководитель</text>
 <rect x="22" y="183" width="1246" height="172" fill="#ffffff" stroke="#8c9fb2"/>
 <rect x="22" y="183" width="145" height="172" fill="#f1f5fa" stroke="#8c9fb2"/>
-<text x="94" y="273.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">Ритм</text>
+<text x="94" y="273.0" text-anchor="middle" font-family="DejaVu Sans" font-size="14" fill="#173247" font-weight="700">ИС</text>
 <polyline points="222,122 263,122" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
 <polyline points="423,122 469,122" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>
 <polyline points="509,122 565,122 565,227 614,227" fill="none" stroke="#334d68" stroke-width="1.8" marker-end="url(#arrow)"/>

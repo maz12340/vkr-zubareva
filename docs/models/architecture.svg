@@ -9,7 +9,7 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(18 169)">
 <title>Components</title>
 <polygon fill="white" stroke="transparent" points="-18,18 -18,-169 1447,-169 1447,18 -18,18"/>
-<text text-anchor="middle" x="714.5" y="-131" font-family="DejaVu Sans" font-size="20.00">Ритм · компоненты серверной сборки</text>
+<text text-anchor="middle" x="714.5" y="-131" font-family="DejaVu Sans" font-size="20.00">компоненты серверной сборки</text>
 <!-- browser -->
 <g id="node1" class="node">
 <title>browser</title>

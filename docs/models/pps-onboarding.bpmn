@@ -20,7 +20,7 @@
         <bpmn:flowNodeRef>Rules</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Transfer</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="ИС «Ритм»">
+      <bpmn:lane id="Lane_2" name="ИС">
         <bpmn:flowNodeRef>Access</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Fork</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Join</bpmn:flowNodeRef>

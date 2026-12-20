@@ -6,7 +6,7 @@ digraph idef0 {
   input [shape=plaintext, label="Вход\nСведения о преподавателе,\nкафедре и начале работы"];
   control [shape=plaintext, label="Управление\nПравила ФУ, применимость процедур,\nсрок инструктажей, права доступа"];
   result [shape=plaintext, label="Выход\nКадровые отметки, готовые доступы,\nподтверждение действий подразделений"];
-  mechanism [shape=plaintext, label="Механизмы\nУКО, преподаватель, кафедра, службы,\nИС «Ритм» и системы подразделений"];
+  mechanism [shape=plaintext, label="Механизмы\nУКО, преподаватель, кафедра, службы,\nИС и системы подразделений"];
   {rank=same; input; a0; result;}
   control -> a0:n;
   a0:s -> mechanism [dir=back];

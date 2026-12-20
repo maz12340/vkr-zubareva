@@ -25,7 +25,7 @@
         <bpmn:flowNodeRef>Contract</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>OneC</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="ИС «Ритм»">
+      <bpmn:lane id="Lane_3" name="ИС">
         <bpmn:flowNodeRef>OpenAccess</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Fork</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Join</bpmn:flowNodeRef>

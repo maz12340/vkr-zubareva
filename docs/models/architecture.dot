@@ -1,5 +1,5 @@
 digraph Components {
-  graph [rankdir=LR, bgcolor="white", pad=.25, nodesep=.35, ranksep=.60, fontname="DejaVu Sans", fontsize=20, labelloc=t, label="Ритм · компоненты серверной сборки"];
+  graph [rankdir=LR, bgcolor="white", pad=.25, nodesep=.35, ranksep=.60, fontname="DejaVu Sans", fontsize=20, labelloc=t, label="компоненты серверной сборки"];
   node [shape=box, style="rounded,filled",fillcolor="#e8f1ff",color="#7a93b0",fontname="DejaVu Sans",fontsize=13,margin=".2,.14"];
   edge [color="#536980",fontname="DejaVu Sans",fontsize=11];
   browser [label="Браузер\nHR · руководитель · ИТ · новичок"];

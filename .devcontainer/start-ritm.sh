@@ -15,7 +15,7 @@ fi
 docker compose --env-file .env.example up --build --wait --wait-timeout 120
 
 if [ -n "${CODESPACE_NAME:-}" ]; then
-    printf '\nРитм · https://%s/hiring/\n' "$forward_host"
+    printf '\nhttps://%s/hiring/\n' "$forward_host"
 else
-    printf '\nРитм · http://127.0.0.1:%s/hiring/\n' "$RITM_PORT"
+    printf '\nhttp://127.0.0.1:%s/hiring/\n' "$RITM_PORT"
 fi

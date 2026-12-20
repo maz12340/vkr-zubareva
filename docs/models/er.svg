@@ -9,7 +9,7 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(17.28 436.74)">
 <title>RITM</title>
 <polygon fill="white" stroke="transparent" points="-17.28,17.28 -17.28,-436.74 1048.28,-436.74 1048.28,17.28 -17.28,17.28"/>
-<text text-anchor="middle" x="515.5" y="-399.46" font-family="DejaVu Sans" font-size="20.00">Ритм · логическая схема данных</text>
+<text text-anchor="middle" x="515.5" y="-399.46" font-family="DejaVu Sans" font-size="20.00">логическая схема данных</text>
 <!-- dept -->
 <g id="node1" class="node">
 <title>dept</title>
