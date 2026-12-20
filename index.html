@@ -871,7 +871,7 @@ const css = "@font-face{font-family:Minipax;src:url(data:font/woff;base64,d09GRk
 const copyScript = "const button = document.querySelector(\"#copy-credentials\");\n\nif (button && navigator.clipboard) {\n  button.hidden = false;\n  button.addEventListener(\"click\", async () => {\n    const url = document.querySelector(\"#issued-url\").textContent;\n    const login = document.querySelector(\"#issued-login\").textContent;\n    const password = document.querySelector(\"#issued-password\").textContent;\n    const feedback = document.querySelector(\"#copy-feedback\");\n    try {\n      await navigator.clipboard.writeText(`Вход: ${url}\\nЛогин: ${login}\\nВременный пароль: ${password}`);\n      feedback.textContent = \"Данные скопированы.\";\n    } catch {\n      feedback.textContent = \"Выделите логин и пароль и скопируйте их вручную.\";\n    }\n  });\n}\n";
 
 const hrLogin = "kadry-demo";
-const browserDemoUko = { username: "uko-demo", password: "Uko-Demo-2026" };
+const browserDemoUko = { username: "user", password: "1234" };
 const sessionCookie = "__Host-pps-session";
 const sessionDuration = 8 * 60 * 60;
 const iterations = 100000;
