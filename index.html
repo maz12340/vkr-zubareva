@@ -1172,7 +1172,20 @@ ${employee.lateStages.length ? `<small><a href="/staff/route/${employee.id}/">П
 <p class="kicker">Кабинет УКО</p><h1>Сотрудники</h1></div>
 <div class="actions">${cabinetGuide(account, "hr")}<a class="button button-primary" href="/staff/new/">Добавить нового сотрудника</a></div></header>
 <div class="stack">
-<details id="uko-attention" class="panel queue-panel" open><summary><h2>Ждут моего действия</h2></summary>
+<section id="uko-overview" class="panel dash-metrics uko-metrics" aria-label="Сводка кабинета">
+${metrics.map(([label, total, description, href]) => {
+    const content = `<span>${label}</span><strong>${total}</strong><small>${description}</small>`;
+    return href ? `<a class="dash-metric" href="${href}">${content}</a>` : `<div class="dash-metric">${content}</div>`;
+  }).join("")}</section>
+<details${filters.stats || filters.from || filters.to ? " open" : ""}>
+<summary class="button button-outline">Календарная статистика</summary>
+<div class="panel form-panel stack calendar-stats">
+<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "category", "department", "attention", "q"])}
+<input type="hidden" name="stats" value="1">
+<div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
+<div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
+<button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</div></details>
+<details id="uko-attention" class="panel queue-panel"><summary><h2>Ждут моего действия</h2></summary>
 <nav class="actions attention-filters" aria-label="Фильтры задач УКО">${Object.entries(attentionViews).filter(([key]) => key !== "idle").map(([key, [label, rows]]) => {
     const selected = key === filters.attention;
     const query = new URLSearchParams({ ...filters, view: "active", category: "", department: "", q: "", attention: key });
@@ -1187,19 +1200,7 @@ ${attentionRows.length ? `<ul class="queue-items">${attentionRows.map(employee =
 <div class="field"><label for="roster-view">Список</label><select id="roster-view" name="view">${Object.entries(views).map(([view,[name, match]]) => `<option value="${view}"${view === filters.view ? " selected" : ""}>${name} (${all.filter(match).length})</option>`).join("")}</select></div>
 <div class="field roster-sorting"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
 <div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(selectableCategories(labels), "Все доступные категории", filters.category)}</select></div>
-<button class="button button-outline">Применить фильтры</button></form></div>${roster}</section><section id="uko-overview" class="panel dash-metrics uko-metrics" aria-label="Сводка кабинета">
-${metrics.map(([label, total, description, href]) => {
-    const content = `<span>${label}</span><strong>${total}</strong><small>${description}</small>`;
-    return href ? `<a class="dash-metric" href="${href}">${content}</a>` : `<div class="dash-metric">${content}</div>`;
-  }).join("")}</section>
-<details${filters.stats || filters.from || filters.to ? " open" : ""}>
-<summary class="button button-outline">Календарная статистика</summary>
-<div class="panel form-panel stack calendar-stats">
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "category", "department", "attention", "q"])}
-<input type="hidden" name="stats" value="1">
-<div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
-<div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
-<button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</div></details>
+<button class="button button-outline">Применить фильтры</button></form></div>${roster}</section>
 <section id="uko-passes" class="panel queue-panel"><div class="workspace-heading"><h2>Заявки на разовый пропуск</h2><a class="button button-primary" href="/pass-request/">Заказать пропуск</a></div>
 ${pending.length ? `<ul class="queue-items">${pending.map(employee => `<li class="queue-item">
 <div><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a>
