@@ -1201,11 +1201,11 @@ ${attentionRows.length ? `<ul class="queue-items">${attentionRows.map(employee =
 <div class="field roster-sorting"><label for="roster-sort">Сортировка</label><select id="roster-sort" name="sort">${options({date:filters.view === "archive" ? "По дате архивации" : "По дате создания",deadline:"По сроку оформления",progress:"По прогрессу"},"Выберите",filters.sort)}</select></div>
 <div class="field"><label for="filter_category">Категория</label><select id="filter_category" name="category">${options(selectableCategories(labels), "Все доступные категории", filters.category)}</select></div>
 <button class="button button-outline">Применить фильтры</button></form></div>${roster}</section>
-<section id="uko-passes" class="panel queue-panel"><div class="workspace-heading"><h2>Заявки на разовый пропуск</h2><a class="button button-primary" href="/pass-request/">Заказать пропуск</a></div>
+<details id="uko-passes" class="panel queue-panel"><summary><h2>Заявки на разовый пропуск</h2></summary><div class="actions"><a class="button button-primary" href="/pass-request/">Заказать пропуск</a></div>
 ${pending.length ? `<ul class="queue-items">${pending.map(employee => `<li class="queue-item">
 <div><a href="/staff/route/${employee.id}/"><strong>${html(employee.full_name)}</strong></a>
 <p class="muted">${html(employee.department)} · ${html(staffPosition(employee))}</p></div>
-<div class="actions">${passStatus(employee.pass_state)} <a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a></div></li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</section>
+<div class="actions">${passStatus(employee.pass_state)} <a class="button button-outline" href="/pass-request/${employee.id}/">Открыть заявку</a></div></li>`).join("")}</ul>` : '<p class="muted">Новых заявок нет.</p>'}</details>
 </div>`, { account });
 }
 
