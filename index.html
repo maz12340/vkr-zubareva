@@ -871,7 +871,7 @@ const css = "@font-face{font-family:Minipax;src:url(data:font/woff;base64,d09GRk
 const copyScript = "const button = document.querySelector(\"#copy-credentials\");\n\nif (button && navigator.clipboard) {\n  button.hidden = false;\n  button.addEventListener(\"click\", async () => {\n    const url = document.querySelector(\"#issued-url\").textContent;\n    const login = document.querySelector(\"#issued-login\").textContent;\n    const password = document.querySelector(\"#issued-password\").textContent;\n    const feedback = document.querySelector(\"#copy-feedback\");\n    try {\n      await navigator.clipboard.writeText(`Вход: ${url}\\nЛогин: ${login}\\nВременный пароль: ${password}`);\n      feedback.textContent = \"Данные скопированы.\";\n    } catch {\n      feedback.textContent = \"Выделите логин и пароль и скопируйте их вручную.\";\n    }\n  });\n}\n";
 
 const hrLogin = "kadry-demo";
-const browserDemoUko = { username: "user", password: "1234" };
+const browserDemoUko = { username: "uko-demo", password: "Uko-Demo-2026" };
 const sessionCookie = "__Host-pps-session";
 const sessionDuration = 8 * 60 * 60;
 const iterations = 100000;
@@ -3050,8 +3050,8 @@ function loginPage(message, status = 200, username = "", headers, browserDemo = 
 <section class="panel form-panel" aria-labelledby="login-title">
 <h2 id="login-title">${browserDemo ? "Вход в кабинет УКО" : "Вход в кабинет"}</h2>
 <form action="/sign-in/" method="post" class="stack">${errorMessage(message)}
-${field("username", "Логин из приглашения", { autocomplete: "username", max: 64, value: username || (browserDemo ? browserDemoUko.username : ""), hint: browserDemo ? browserDemoUko.username : "" })}
-${field("password", "Пароль", { type: "password", autocomplete: "current-password", max: 128, value: browserDemo && !message ? browserDemoUko.password : "", hint: browserDemo ? browserDemoUko.password : "" })}
+${field("username", "Логин из приглашения", { autocomplete: "username", max: 64, value: username, hint: browserDemo ? browserDemoUko.username : "" })}
+${field("password", "Пароль", { type: "password", autocomplete: "current-password", max: 128, hint: browserDemo ? browserDemoUko.password : "" })}
 <button class="button button-primary">Войти</button></form></section>
 ${browserDemo ? `<section id="quick-login" class="panel form-panel stack" aria-labelledby="quick-login-title">
 <h2 id="quick-login-title">Вход без пароля</h2>
