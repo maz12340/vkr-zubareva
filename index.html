@@ -91,8 +91,9 @@ body:has(.cabinet-switcher) { padding-bottom: 5rem; }
 .uko-metrics .dash-metric:focus-visible { outline-offset: -3px; }
 .uko-metrics small { color: var(--muted); }
 .attention-filters { margin: .85rem 0 .45rem; }
-#uko-attention > summary h2 {display:inline;margin:0}
-#uko-attention > summary {cursor:pointer}
+#uko-attention > summary h2, #uko-passes > summary h2 {display:inline;margin:0}
+#uko-attention > summary, #uko-passes > summary {cursor:pointer}
+#uko-passes[open] > .actions {margin-top:.85rem}
 #uko-attention .queue-item {overflow-wrap:anywhere;padding-block:.65rem}
 .cabinet-switcher{position:fixed;right:1rem;bottom:1rem;z-index:75;display:flex;align-items:center;gap:.35rem;background:white;padding:.45rem;border:1px solid #dfe6e2;border-radius:1rem;box-shadow:0 6px 26px #162c2424;max-width:calc(100vw - 2rem);font-size:.875rem}
 .cabinet-switcher-expanded{display:flex;align-items:center;gap:.25rem}
