@@ -632,6 +632,31 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .fuClock{padding:1rem 1.4rem}.fuClock strong{display:block;font:normal 1.65rem Georgia;margin-top:.4rem}
 @media(max-width:980px){.fuStats{grid-template-columns:repeat(2,minmax(0,1fr))}.fuCharts{grid-template-columns:1fr}}
 @media(max-width:540px){.fuStats,.fuCharts{gap:.65rem}.fuStats a,.fuCharts section{padding:.8rem}.fuStats strong{font-size:1.5rem}.fuAvatar{display:none}.fuDate{justify-content:flex-start}.fuPerson .fuName{min-width:70%}.fuDate input{max-width:100%}}
+.analytics-period-panel{margin:.75rem 0 1rem}
+.analytics-period-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.analytics-period-head h2{margin:0 0 .25rem}
+.analytics-range{margin:0;font-size:.9rem}
+.analytics-filter-row{display:flex;align-items:end;gap:.75rem;flex-wrap:wrap;margin:0}
+.analytics-filter-row .field{flex:1 1 190px;min-width:0}
+.analytics-filter-row .field.chair-filter{flex:2 1 270px}
+.analytics-filter-row .actions{flex:0 1 auto}
+.analytics-tabs{margin:0 0 1rem}
+.analytics-method{padding:.75rem 1rem;margin:0 0 1rem;color:var(--muted);font-size:.92rem;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff)}
+.analytics-method p{margin:.7rem 0 0;max-width:85ch;line-height:1.55}
+.analytics-trend-panel .analytics-bars{height:10rem}
+.analytics-trend-panel .analytics-day span{display:block;white-space:nowrap;line-height:1.35}
+.analytics-trend-panel .analytics-legend{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem}
+.analytics-trend-panel .analytics-chart-note{font-size:.87rem}
+.analytics-quality{display:grid;gap:0}
+.analytics-quality a{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 0;border-bottom:1px solid var(--line)}
+.analytics-quality a:last-child{border-bottom:0}
+.analytics-quality small{display:block;margin-top:.2rem;color:var(--muted);font-weight:400}
+.analytics-quality strong{flex-shrink:0;font-size:1.15rem}
+.analytics-more-depts{margin:.6rem 0 0}
+.fuCharts section>p.muted{margin:-.6rem 0 .55rem}
+.fuCharts .fuBar span{align-items:flex-start}
+.fuCharts .fuBar b{flex-shrink:0}
+@media(max-width:540px){.analytics-period-head .actions,.analytics-tabs{display:flex;flex-wrap:wrap;gap:.4rem}.analytics-filter-row .actions{width:100%}.analytics-trend-panel .analytics-bars{height:8rem}.analytics-trend-panel .analytics-day{font-size:.66rem}.fuCharts .fuBar span{flex-wrap:wrap;gap:.3rem}.analytics-quality a{gap:.5rem}}
 </style>
 </head>
 <body>
@@ -1112,8 +1137,7 @@ function daysInWork(employee) {
 
 function staffPage(account, employees, filters, justArchived) {
   const labels = account.category_labels ?? routes.labels;
-  const excludedPositions = new Set(["лаборант", "главный специалист"]);
-  const all = employees.filter(employee => !excludedPositions.has(staffPosition(employee).toLocaleLowerCase("ru"))).map(employee => {
+  const all = employees.filter(staffRosterIncluded).map(employee => {
     const tasks = parseTaskStates(employee.task_states);
     return { ...employee, ...routeSummary(tasks, employee, account.demo_access),
       next: nextStage(employee, tasks.map(task => visibleMilitaryTask(employee, task))), started: tasks.some(task => ["done", "review", "returned"].includes(task.status)) };
@@ -1149,12 +1173,12 @@ function staffPage(account, employees, filters, justArchived) {
   const attentionViews = { all: ["Все", needsAttention], ...attentionGroups };
   const attentionRows = attentionViews[filters.attention || "all"][1];
   if (filters.attention) visible = visible.filter(employee => attentionRows.includes(employee));
-  const average = all.length ? Math.round(all.reduce((sum, employee) => sum + employee.percent, 0) / all.length) + "%" : "—";
+  const average = meanProgress(all);
   const metrics = [
     ["Сотрудники", all.length, "Всего в кабинете"],
     ["Активные онбординги", active.length, "Включая ожидающие архивации", "/staff/?view=active"],
     ["В архиве", all.length - active.length, "Перенесены сотрудниками", "/staff/?view=archive"],
-    ["Средний прогресс", average, "По всем маршрутам"],
+    ["Средний прогресс", average, "По всем маршрутам, включая архив"],
   ];
   const hidden = names => names.map(name => `<input type="hidden" name="${name}" value="${html(filters[name])}">`).join("");
   const roster = visible.length ? `<div class="table-wrap"><table><thead><tr>
@@ -1182,11 +1206,8 @@ ${metrics.map(([label, total, description, href]) => {
 <details${filters.stats || filters.from || filters.to ? " open" : ""}>
 <summary class="button button-outline">Календарная статистика</summary>
 <div class="panel form-panel stack calendar-stats">
-<form class="filter-form" action="/staff/" method="get">${hidden(["view", "sort", "category", "department", "attention", "q"])}
-<input type="hidden" name="stats" value="1">
-<div class="field"><label for="stats-from">С</label><input id="stats-from" type="date" name="from" value="${html(filters.from)}"></div>
-<div class="field"><label for="stats-to">По</label><input id="stats-to" type="date" name="to" value="${html(filters.to)}"></div>
-<button class="button button-outline">Показать статистику</button></form>${calendarStats(all, filters)}</div></details>
+<nav class="actions" aria-label="Период календарной статистики">${[7,30,90].map(days=>{const p=new URLSearchParams({...filters,stats:"1",period:String(days),from:"",to:""});return `<a class="button button-${String(days)===filters.period?"primary":"outline"}" href="/staff/?${html(p.toString())}"${String(days)===filters.period?' aria-current="true"':""}>${days} дней</a>`}).join("")}</nav>
+<p class="muted">${businessDay(shiftDay(moscowDay(),1-Number(filters.period)))} — ${businessDay(moscowDay())}</p>${calendarStats(all, filters)}</div></details>
 <details id="uko-attention" class="panel queue-panel"><summary><h2>Ждут моего действия</h2></summary>
 <nav class="actions attention-filters" aria-label="Фильтры задач УКО">${Object.entries(attentionViews).filter(([key]) => key !== "idle").map(([key, [label, rows]]) => {
     const selected = key === filters.attention;
@@ -1286,6 +1307,8 @@ ${field("phone", "Телефон", { type: "tel", value: values.phone })}
 
 const isDocent = employee => employee.position_title?.trim().toLowerCase() === "доцент";
 const staffPosition = employee => employee.position_title?.trim() || "Не указана";
+const staffRosterIncluded = employee => !["лаборант", "главный специалист"].includes(staffPosition(employee).toLocaleLowerCase("ru"));
+const meanProgress = rows => rows.length ? Math.round(rows.reduce((sum, row) => sum + row.percent, 0) / rows.length) + "%" : "—";
 const positions = ["Ассистент","Преподаватель","Старший преподаватель","Доцент","Профессор","Заведующий кафедрой","Научный сотрудник","Специалист","Методист","Лаборант","Инженер","Ведущий специалист","Главный специалист","Главный специалист международного образования","Главный специалист контент-менеджмента","Главный аналитик Центра практической подготовки и проектной работы","Рабочий по комплексному обслуживанию здания"];
 function positionField(title = "") {
   const list = [...new Set([...positions, title].filter(t=>t && t!=="Не указана"))];
@@ -1825,8 +1848,6 @@ async function handle(request, env) {
       query.set("sort",sorting[1]);
     }
     const choice = (name, allowed, fallback = "") => allowed.includes(query.get(name)) ? query.get(name) : fallback;
-    const from = query.get("from") ?? "";
-    const to = query.get("to") ?? "";
     const filters = {
       q: (query.get("q") ?? "").trim().slice(0, 120),
       department: (query.get("department")||"").slice(0,160),
@@ -1835,9 +1856,9 @@ async function handle(request, env) {
       view: choice("view", ["active", "overdue", "archive"], "active"),
       attention: choice("attention", ["all", "overdue", "review", "passes", "idle"], ""),
       stats: query.get("stats") === "1" ? "1" : "",
-      period: validDay(from) || validDay(to) ? "custom" : choice("period", ["7", "14", "30", "custom"], "7"),
-      from: validDay(from) ? from : "",
-      to: validDay(to) ? to : "",
+      period: choice("period", ["7", "30", "90"], "30"),
+      from: "",
+      to: "",
     };
     const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.sex, a.military_required, a.start_date, a.position_title,
       a.must_change, a.created_at, a.due_date, a.archived_at, t.status AS package_status, d.pass_state,
@@ -3713,7 +3734,7 @@ function analyticsBins(period) {
     const end = Math.min(until, start + width * dayMs);
     const from = moscowDay(new Date(start));
     const to = moscowDay(new Date(end - 1));
-    return { start, end, from, day: businessDay(from).slice(0, 5),
+    return { start, end, from, to, day: businessDay(from).slice(0, 5),
       label: from === to ? businessDay(from) : `${businessDay(from)} — ${businessDay(to)}` };
   });
 }
@@ -3723,66 +3744,117 @@ function inAnalyticsBin(employee, bin, series) {
   return date != null && date >= bin.start && date < bin.end;
 }
 
-function analyticsTrend(people, bins, nav, selectedBin, selectedSeries, urlFor) {
+function analyticsUrl(period, department = "", q = "", params = {}) {
+  const values = { period, department, q, ...params };
+  return "/staff/analytics/?" + new URLSearchParams(Object.entries(values).filter(([, value]) => value !== ""));
+}
+
+function analyticsPeriod(period, bins, department, search, departments, detail = false) {
+  const range = `${businessDay(bins[0].from)} — ${businessDay(bins.at(-1).to)}`;
+  const url = (days, tab = detail ? "detail" : "", dep = department, q = search) => html(analyticsUrl(days, dep, q, { tab }));
+  return `<section class="panel form-panel stack analytics-period-panel">
+<div class="panel-heading analytics-period-head"><div><h2>Период</h2><p class="muted analytics-range">${range} · ${period} календарных дней, включая сегодня</p></div>
+<nav class="actions" aria-label="Период аналитики">${[7,30,90].map(days=>`<a class="button button-${days===period?"primary":"outline"}" href="${url(days)}"${days===period?' aria-current="true"':""}>${days} дней</a>`).join("")}</nav></div>
+<form class="filter-form analytics-filter-row" method="get" action="/staff/analytics/"><input type="hidden" name="period" value="${period}">${detail?'<input type="hidden" name="tab" value="detail">':""}
+<div class="field chair-filter"><label for="analytics-department">Кафедра</label><select name="department" id="analytics-department">${chairOptions(department,"Все кафедры",departments)}</select></div>
+<div class="field"><label for="analytics-search">Поиск по ФИО</label><input id="analytics-search" name="q" type="search" value="${html(search)}" maxlength="120"></div>
+<div class="actions"><button class="button button-primary">Применить</button><a class="button button-outline" href="${url(period,detail?"detail":"","","")}">Сбросить фильтры</a></div></form></section>
+<nav class="actions analytics-tabs" aria-label="Раздел аналитики"><a class="button button-${detail?"outline":"primary"}" href="${url(period,"")}"${detail?"":' aria-current="page"'}>Обзор</a><a class="button button-${detail?"primary":"outline"}" href="${url(period,"detail")}"${detail?' aria-current="page"':""}>Динамика и маршруты</a></nav>`;
+}
+
+function analyticsProgressMethod() {
+  return `<details class="analytics-method"><summary>Как рассчитан средний прогресс</summary><p>Среднее арифметическое индивидуальных процентов оформления сотрудников, чьи карточки созданы за выбранный период, включая завершённые и архивные. Каждый сотрудник имеет одинаковый вес. В демоверсии этапы с фиксированным весом дают по 10%, оставшийся вес распределяется между остальными необходимыми этапами; неприменимые этапы не учитываются. При отсутствии карточек показатель не рассчитывается.</p></details>`;
+}
+
+function analyticsTrend(people, bins, selectedBin, selectedSeries, urlFor) {
   const series = Object.entries(analyticsSeries);
   const counts = bins.map(bin => series.map(([key]) => people.filter(row => inAnalyticsBin(row, bin, key)).length));
+  const totals = series.map((_, column) => counts.reduce((sum, row) => sum + row[column],0));
   const peak = Math.max(1, ...counts.flat());
   const bar = (count, key, label, bin) => {
     const active = selectedBin === bin && selectedSeries === key;
     const href = urlFor("/staff/analytics/", { series: key, from: bin.from, state: "all" });
     const text = `${label} · ${bin.label} · ${count}`;
     return `<a class="analytics-segment" href="${html(href)}" title="${html(text)}" aria-label="${html(text)}"${active ? ' aria-current="true"' : ""}>
-<span aria-hidden="true" class="analytics-bar analytics-${key}" style="--bar-height:${count / peak * 80}%">
-<span>${count}</span></span></a>`;
+<span aria-hidden="true" class="analytics-bar analytics-${key}" style="--bar-height:${count / peak * 80}%"><span>${count}</span></span></a>`;
   };
-  return `<section class="panel form-panel stack"><div class="panel-heading"><h2>Динамика оформления</h2>${nav}</div>
-<p class="analytics-legend"><span class="analytics-created">Создано</span><span class="analytics-completed">Завершено</span></p>
+  return `<section class="panel form-panel stack analytics-trend-panel"><div class="panel-heading"><h2>Динамика оформления</h2></div>
+<p class="analytics-legend"><span class="analytics-created">Создано · <strong>${totals[0]}</strong></span><span class="analytics-completed">Завершено · <strong>${totals[1]}</strong></span></p>
 <ol class="analytics-trend" style="--columns:${bins.length}" aria-label="Созданные и завершённые маршруты по периодам">
 ${bins.map((bin, index) => `<li><div class="analytics-bars">${series.map(([key, { label }], column) =>
-  bar(counts[index][column], key, label, bin)).join("")}</div><span class="analytics-day">${bin.day}</span></li>`).join("")}</ol>
-<p class="muted">Нажмите на столбик, чтобы увидеть сотрудников за этот период.</p></section>`;
+  bar(counts[index][column], key, label, bin)).join("")}</div><span class="analytics-day"><span>${bin.day}</span>${bin.to!==bin.from?`<span>– ${businessDay(bin.to).slice(0,5)}</span>`:""}</span></li>`).join("")}</ol>
+<p class="muted analytics-chart-note">${bins[0].from===bins[0].to?"По дням.":`Интервалы по ${Math.round((bins[0].end-bins[0].start)/86400000)} дней.`} Создание и завершение считаются по датам соответствующих событий. Нажмите на столбик, чтобы открыть карточки.</p>${totals.every(n=>n===0)?'<p class="muted">За выбранный период нет событий.</p>':""}</section>`;
 }
 
-function overview(rows,account,since,until,selected,chair,departments){
- const url='/staff/analytics/?since='+since+'&amp;until='+until+"&amp;department="+encodeURIComponent(chair), groups=new Map(),l=rows.length,today=moscowDay();
- const fmt=n=>n.toFixed(1).replace('.',','),pct=(n,d)=>d?Math.round(n*100/d)+'%':'—'
- function href(key,label,items){groups.set(key,{label,items});return url+'&amp;group='+encodeURIComponent(key)}
- const tile=(key,label,value,note,items)=>`<a class="panel" href="${href(key,label,items)}">${label}<strong>${value}</strong><small>${note}</small></a>`
- function bar(key,label,value,ratio,items,yellow=false){
- return `<a class="fuBar" href="${href(key,(yellow?'Не прошли · ':'')+label,items)}"><span>${html(label)}<b>${value}</b></span><i class="${yellow?'pending':''}"><em style="width:${Math.min(100,ratio*100)||0}%"></em></i></a>`
- }
- const block=(title,body)=>`<section class="panel"><h2>${title}</h2>${body}</section>`
- const done=rows.filter(p=>p.finished),accepted=rows.filter(p=>p.tasks.some(t=>t.position===1&&t.status==='done')),first=accepted.filter(p=>!p.returns),returns=rows.filter(p=>p.returns),late=rows.filter(p=>p.overdue)
- const stats=tile('people','Сотрудники',l,'Завершили оформление · '+done.length,rows)+tile('duration','Средний срок',done.length?fmt(done.reduce((s,p)=>s+daysInWork(p),0)/done.length)+' дн.':'—','Завершённые маршруты',done)+tile('first','С первой подачи',pct(first.length,accepted.length),first.length+' из '+accepted.length+' принятых комплектов',first)+tile('returns','Возвраты',rows.reduce((s,p)=>s+p.returns,0),'Сотрудников · '+returns.length,returns)
- const training=[...instructorStages],passed=(p,n)=>p.tasks.some(t=>t.position===n&&t.status==='done')
- const funnel=[['Карточка создана',rows],['Документы поданы',rows.filter(p=>p.tasks.some(t=>t.position===1&&['done','review','returned'].includes(t.status)))],['Комплект принят',accepted],['Инструктажи пройдены',rows.filter(p=>training.every(n=>passed(p,n)))],['Оформление завершено',done]].map(([label,g],i)=>bar('step'+i,label,g.length+' · '+pct(g.length,l),g.length/l,g)).join('')
- const steps=new Map(['Подготовка документов','Проверка и исправления','Инструктажи','Кадровое оформление','Получение доступов'].map(name=>[name,[]]))
- for(const p of rows.filter(p=>!p.finished)){
- const t=nextStage(p,p.tasks)?.task;if(!t)continue
- const key=t.position===1?(t.status==='ready'?'Подготовка документов':'Проверка и исправления'):training.includes(t.position)?'Инструктажи':[10,11,12].includes(t.position)?'Получение доступов':'Кадровое оформление'
- const start=JSON.parse(p.entered||'{}')[t.position]||p.created_at
- steps.get(key).push({...p,age:daysInWork({created_at:start})})
- }
- const times=[...steps].map(([label,g])=>({label,g,v:g.length?g.reduce((s,p)=>s+p.age,0)/g.length:0})).sort((a,b)=>b.v-a.v)
- const delays=times.map(({label,g,v})=>bar('delay'+label,label,g.length?fmt(v):'—',v/Math.max(14,times[0].v),g)).join('')
- const instruct=training.map(n=>{const pending=rows.filter(p=>!passed(p,n));return bar('training'+n,Object.values(staffDuties).find(d=>d[1]===n)[0],(l-pending.length)+' из '+l,(l-pending.length)/l,pending,true)}).join('')
- const depts=[...new Set(rows.map(p=>p.department))].sort((a,b)=>a.localeCompare(b,'ru')).map(d=>{const g=rows.filter(p=>p.department===d),v=Math.round(g.reduce((s,p)=>s+p.percent,0)/g.length);return bar('department'+d,d||'Без подразделения',g.length+' чел. · '+v+'%',v/100,g)}).join('')
- function metric(label,k){const base=rows.filter(p=>p[k]&&p[k]<=today),g=base.filter(p=>p.finished&&p.completed_at&&moscowDay(new Date(p.completed_at))<=p[k]);return bar(k,label,pct(g.length,base.length),g.length/base.length,g)}
- const charts=block('Воронка оформления',funnel)+block('Где задерживается оформление','<p class="muted">Среднее время на текущем шаге, в днях</p>'+delays+`<a class="button button-outline" href="${href('late','Просрочено',late)}">Просрочено · ${late.length}</a>`)+block('Инструктажи','<p class="muted">Зелёный — прошли, жёлтый — ещё нет</p>'+instruct+'<small>Нажмите на строку, чтобы увидеть, кто ещё не прошёл инструктаж.</small>')+block('Прогресс по кафедрам','<p class="muted">Количество сотрудников и средний прогресс</p>'+depts)+block('Эффективность онбординга',metric('К1 · Готовы к первому дню','start_date')+metric('К3 · Завершили в срок','target')+'<details><summary>Как рассчитаны показатели</summary><p>К1 — доля сотрудников, завершивших оформление к дате выхода, среди тех, у кого эта дата наступила. К3 — доля завершивших к контрольному сроку среди тех, чей срок наступил. Карточки без соответствующей даты исключаются. Прочерк означает, что данных нет.</p><p>Срок считается в календарных днях, включая первый день. Для текущего шага отсчёт идёт с последней смены статуса или с создания карточки, если смен не было.</p></details>')
- const group=groups.get(selected)
- if(group)return page('Аналитика',`<a class="back" href="${url}">К аналитике</a><div class="workspace-heading"><h1>${html(group.label)}</h1><span>Сотрудников · ${group.items.length}</span></div><section class="panel form-panel">${group.items.map(p=>`<a class="fuPerson" href="/staff/route/${p.id}/"><span class="fuAvatar">${html(p.full_name.split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span><span class="fuName"><strong>${html(p.full_name)}</strong><small>${html(p.department)} · ${html(staffPosition(p))}</small></span><span class="status status-${p.finished?'done':'waiting'}">${p.finished?'Завершено':analyticsStates[p.state]}</span><span>${p.percent}%<progress max="100" value="${p.percent}"></progress></span><span class="fuDay">${workDuration(p)} ›</span></a>`).join('')||'Сотрудников нет.'}</section>`,{account})
- return page('Аналитика',`<div class="fuHead"><h1>Аналитика</h1><form action="/staff/analytics/" method="get" class="fuDate"><label>Кафедра<select name="department">${chairOptions(chair,"Все кафедры",departments)}</select></label><label>С <input type="date" name="since" value="${since}"></label><label>по <input type="date" name="until" value="${until}"></label><button class="button button-primary">Применить</button><a class="button button-outline" href="/staff/analytics/">Сбросить</a></form></div><p class="muted">По дате создания карточки</p><nav class="actions"><a class="button button-primary" aria-current="page" href="${url}">Обзор</a><a class="button button-outline" href="${url}&amp;tab=detail">Динамика и маршруты</a></nav>${l?`<div class="fuStats">${stats}</div><div class="fuCharts">${charts}</div>`:`<p class="panel form-panel">${since&&until&&since>until?'Дата начала должна быть не позже даты окончания.':'За указанный период нет карточек.'}</p>`}`,{account})
+function overview(rows, trendPeople, completed, account, period, bins, selected, chair, departments, search) {
+  const baseUrl = analyticsUrl(period, chair, search);
+  const url=html(baseUrl), groups=new Map(),l=rows.length;
+  const fmt=n=>n.toFixed(1).replace('.',','),pct=(n,d)=>d?Math.round(n*100/d)+'%':'—';
+  function href(key,label,items){
+    groups.set(key,{label,items});
+    return html(analyticsUrl(period, chair, search, {group:key}));
+  }
+  const tile=(key,label,value,note,items)=>`<a class="panel" href="${href(key,label,items)}">${label}<strong>${value}</strong><small>${note}</small></a>`;
+  function bar(key,label,value,ratio,items,yellow=false,groupLabel=label){
+    return `<a class="fuBar" href="${href(key,groupLabel,items)}"><span>${html(label)}<b>${value}</b></span><i class="${yellow?'pending':''}"><em style="width:${Math.max(0,Math.min(100,ratio*100)||0)}%"></em></i></a>`;
+  }
+  const block=(title,body)=>`<section class="panel"><h2>${title}</h2>${body}</section>`;
+  const done=rows.filter(p=>p.finished),accepted=rows.filter(p=>p.tasks.some(t=>t.position===1&&t.status==='done')),first=accepted.filter(p=>!p.returns),returns=rows.filter(p=>p.returns),late=rows.filter(p=>p.overdue);
+  const stats=tile('created','Создано карточек',l,`Из них завершено · ${done.length}`,rows)
+    +tile('completed','Завершено за период',completed.length,'По дате завершения',completed)
+    +tile('progress','Средний прогресс',meanProgress(rows),'По созданным за период',rows)
+    +tile('late','Просрочено',late.length,'Из созданных за период',late);
+  const training=[...instructorStages],passed=(p,n)=>p.tasks.some(t=>t.position===n&&t.status==='done');
+  const funnel=l?[['Карточка создана',rows],['Документы поданы',rows.filter(p=>p.tasks.some(t=>t.position===1&&['done','review','returned'].includes(t.status)))],['Комплект принят',accepted],['Инструктажи пройдены',rows.filter(p=>training.every(n=>p.tasks.some(t=>t.position===n&&['done','skipped'].includes(t.status))))],['Оформление завершено',done]]
+    .map(([label,g],i)=>bar('step'+i,label,g.length+' · '+pct(g.length,l),g.length/l,g)).join(""):'<p class="muted">Нет карточек, созданных за период.</p>';
+  const steps=new Map(['Подготовка документов','Проверка и исправления','Инструктажи','Кадровое оформление','Получение доступов'].map(name=>[name,[]]));
+  for(const p of rows.filter(p=>!p.finished)){
+    const t=nextStage(p,p.tasks)?.task;if(!t)continue;
+    const key=t.position===1?(t.status==='ready'?'Подготовка документов':'Проверка и исправления'):training.includes(t.position)?'Инструктажи':[10,11,12].includes(t.position)?'Получение доступов':'Кадровое оформление';
+    const start=JSON.parse(p.entered||'{}')[t.position]||p.created_at;
+    steps.get(key).push({...p,age:daysInWork({created_at:start})});
+  }
+  const times=[...steps].filter(([,g])=>g.length).map(([label,g])=>({label,g,v:g.reduce((s,p)=>s+p.age,0)/g.length})).sort((a,b)=>b.v-a.v);
+  const delays=times.length?times.map(({label,g,v})=>bar('delay'+label,label,`${fmt(v)} дн. · ${g.length} чел.`,v/Math.max(1,times[0].v),g)).join(""):'<p class="muted">Нет незавершённых маршрутов за период.</p>';
+  const instruct=l?training.map(n=>{
+    const applicable=rows.filter(p=>p.tasks.some(t=>t.position===n&&t.status!=="skipped"));
+    const pending=applicable.filter(p=>!passed(p,n)),label=Object.values(staffDuties).find(d=>d[1]===n)[0];
+    return bar('training'+n,label,`${applicable.length-pending.length} из ${applicable.length}`,(applicable.length-pending.length)/Math.max(1,applicable.length),pending,true,"Не прошли · "+label);
+  }).join(""):'<p class="muted">Нет данных за период.</p>';
+  const deptGroups=[...new Set(rows.map(p=>p.department))].map(d=>{
+    const g=rows.filter(p=>p.department===d);
+    return {d,g,v:Math.round(g.reduce((s,p)=>s+p.percent,0)/g.length)};
+  }).sort((a,b)=>b.g.length-a.g.length||a.v-b.v||a.d.localeCompare(b.d,'ru'));
+  const deptRow=({d,g,v})=>bar("department"+d,d||"Без подразделения",`${g.length} чел. · ${v}%`,v/100,g);
+  const depts=deptGroups.length?deptGroups.slice(0,6).map(deptRow).join("")+(deptGroups.length>6?`<details class="analytics-more-depts"><summary>Остальные кафедры (${deptGroups.length-6})</summary>${deptGroups.slice(6).map(deptRow).join("")}</details>`:""):'<p class="muted">Нет данных по кафедрам.</p>';
+  const quality=`<div class="analytics-quality"><a href="${href('duration','Завершённые за период',completed)}"><span>Средний срок оформления<small>По завершённым за период, календарные дни</small></span><strong>${completed.length?fmt(completed.reduce((s,p)=>s+daysInWork(p),0)/completed.length)+' дн.':'—'}</strong></a>
+<a href="${href('first','Принято с первой подачи',first)}"><span>Принято с первой подачи<small>${first.length} из ${accepted.length} принятых комплектов</small></span><strong>${pct(first.length,accepted.length)}</strong></a>
+<a href="${href('returns','Карточки с возвратами',returns)}"><span>Возвраты документов<small>Сотрудников с возвратом · ${returns.length}</small></span><strong>${rows.reduce((s,p)=>s+p.returns,0)}</strong></a></div>`;
+  const charts=block('Процесс оформления','<p class="muted">Доля сотрудников из карточек, созданных за период, достигших каждого этапа.</p>'+funnel)
+    +block('Где задерживается оформление','<p class="muted">Среднее время на текущем шаге, в календарных днях, и число сотрудников на нём.</p>'+delays)
+    +block('Инструктажи','<p class="muted">Зелёный — прошли, жёлтый — ещё нет.</p>'+instruct+'<small>Нажмите на строку, чтобы увидеть сотрудников, которым осталось пройти инструктаж.</small>')
+    +block('Сроки и документы',quality)
+    +block('Прогресс по кафедрам','<p class="muted">Число сотрудников и их средний прогресс по карточкам, созданным за период.</p>'+depts);
+  const group=groups.get(selected);
+  if(group)return page('Аналитика',`<a class="back" href="${url}">К аналитике</a><div class="workspace-heading"><h1>${html(group.label)}</h1><span>Сотрудников · ${group.items.length}</span></div><section class="panel form-panel">${group.items.map(p=>`<a class="fuPerson" href="/staff/route/${p.id}/"><span class="fuAvatar">${html(p.full_name.split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span><span class="fuName"><strong>${html(p.full_name)}</strong><small>${html(p.department)} · ${html(staffPosition(p))}</small></span><span class="status status-${p.finished?'done':'waiting'}">${p.finished?'Завершено':analyticsStates[p.state]}</span><span>${p.percent}%<progress max="100" value="${p.percent}"></progress></span><span class="fuDay">${workDuration(p)} ›</span></a>`).join('')||'Сотрудников нет.'}</section>`,{account});
+  const withQuery=(_,params)=>analyticsUrl(period,chair,search,{...params,tab:"detail"});
+  return page('Аналитика',`<header class="workspace-heading"><h1>Аналитика</h1></header>${analyticsPeriod(period,bins,chair,search,departments)}
+<div class="fuStats">${stats}</div>${analyticsProgressMethod()}
+${analyticsTrend(trendPeople,bins,null,"",withQuery)}
+<div class="fuCharts">${charts}</div>`,{account});
 }
+
 async function analytics(request, env, account, exportMode) {
   const query = new URL(request.url).searchParams;
-  const search = (query.get("q") ?? "").trim().slice(0, 120);
-  const selectedDepartment = (query.get("department") ?? "").slice(0, 160);
-  const period = [7, 30, 90].includes(Number(query.get("period"))) ? Number(query.get("period")) : 30;
-  const selectedState = Object.hasOwn(analyticsStates, query.get("state")) ? query.get("state") : "all";
+  const search = (query.get("q") ?? "").trim().slice(0,120);
+  const selectedDepartment = (query.get("department") ?? "").slice(0,160);
+  const period = [7,30,90].includes(Number(query.get("period"))) ? Number(query.get("period")) : 30;
   const bins = analyticsBins(period);
+  const windowStart = bins[0].start, windowEnd = bins.at(-1).end;
+  const within = date => Number.isFinite(date) && date >= windowStart && date < windowEnd;
+  const selectedState = Object.hasOwn(analyticsStates, query.get("state")) ? query.get("state") : "all";
   const selectedSeries = Object.hasOwn(analyticsSeries, query.get("series")) ? query.get("series") : "";
   const selectedBin = selectedSeries ? bins.find(bin => bin.from === query.get("from")) : null;
-  const since=validDay(query.get("since")||"")?query.get("since"):"", until=validDay(query.get("until")||"")?query.get("until"):"";
   const { results } = await env.DB.prepare(`SELECT a.id, a.full_name, a.department, a.route_type, a.position_title, a.start_date, a.due_date, a.sex, a.military_required, a.created_at, a.archived_at,
     (SELECT COUNT(*) FROM workflow_events WHERE employee_id=a.id AND position=1 AND action='return') AS returns,
     (SELECT json_group_object(position,stamp) FROM (SELECT position,MAX(occurred_at) AS stamp FROM workflow_events WHERE employee_id=a.id AND to_status IS NOT NULL GROUP BY position)) AS entered,
@@ -3791,90 +3863,69 @@ async function analytics(request, env, account, exportMode) {
       WHERE employee_id=a.id AND (to_status='done' OR (action='military_skipped' AND a.military_required=0))) AS completed_at
     FROM accounts a LEFT JOIN onboarding_details d ON d.employee_id=a.id
     WHERE a.issued_by=? AND a.role='employee' ORDER BY a.created_at DESC`).bind(account.id).all();
-  const departments=[...new Set([...fuDepartments,...results.map(p=>p.department).filter(Boolean)])];
-  const people = results.filter(row => (!since||moscowDay(new Date(row.created_at))>=since)&&(!until||moscowDay(new Date(row.created_at))<=until)&& (!selectedDepartment || row.department === selectedDepartment)
-    && (!search || row.full_name.toLowerCase().includes(search.toLowerCase()))).map(row => {
-    const tasks = parseTaskStates(row.task_states).map(task => visibleMilitaryTask(row, task));
-    const progress = routeSummary(tasks, row, account.demo_access);
+  const eligible = results.filter(staffRosterIncluded);
+  const departments=[...new Set([...fuDepartments,...eligible.map(p=>p.department).filter(Boolean)])];
+  const trendPeople = eligible.filter(row => (!selectedDepartment || row.department===selectedDepartment) &&
+    (!search || row.full_name.toLocaleLowerCase("ru").includes(search.toLocaleLowerCase("ru")))).map(row => {
+    const tasks = parseTaskStates(row.task_states).map(task => visibleMilitaryTask(row,task));
+    const progress = routeSummary(tasks,row,account.demo_access);
     const state = row.archived_at ? "archive" : progress.finished ? "finished" : progress.overdue ? "overdue"
-      : tasks.some(task => ["done", "review", "returned"].includes(task.status)) ? "active" : "pending";
-    return { ...row, target:row.due_date, ...progress, tasks, state };
+      : tasks.some(task=>["done","review","returned"].includes(task.status)) ? "active" : "pending";
+    return {...row,target:row.due_date,...progress,tasks,state};
   });
-  const counts = Object.fromEntries(Object.keys(analyticsStates).map(key =>
-    [key, key === "all" ? people.length : people.filter(row => row.state === key).length]));
-  const cohort = selectedBin ? people.filter(row => inAnalyticsBin(row, selectedBin, selectedSeries)) : people;
-  const visible = selectedState === "all" ? cohort : cohort.filter(row => row.state === selectedState);
-  const chartParams = selectedBin ? { series: selectedSeries, from: selectedBin.from } : {};
-  const withQuery = (path, params = {}) => path + "?" + new URLSearchParams({
-    tab:"detail",since,until,q: search, department: selectedDepartment, period, state: selectedState, ...chartParams, ...params,
-  });
-  const analyticsLink = (params, label, active = false) => `<a class="button button-${active ? "primary" : "outline"}"
-    href="${html(withQuery("/staff/analytics/", params))}"${active ? ' aria-current="true"' : ""}>${label}</a>`;
-  const employeeHeaders = ["Сотрудник", "Кафедра", "Должность", "Прогресс", "Этапы", "Срок", "Статус"];
-  if (exportMode) {
-    const stages = new Map([...routes.tasks.faculty, localRulesTask].filter(task => task.position !== 13)
-      .map(task => [task.position, { title: task.title, counts: new Map(), late: 0 }]));
-    for (const employee of visible) {
-      const latePositions = new Set(employee.lateStages.map(task => task.position));
-      for (const task of employee.tasks) {
-        const stage = stages.get(task.position);
-        if (!stage) continue;
-        stage.counts.set(task.status, (stage.counts.get(task.status) ?? 0) + 1);
-        if (latePositions.has(task.position)) stage.late++;
+  const people = trendPeople.filter(row=>within(row.created_at));
+  const completed = trendPeople.filter(row=>row.finished&&within(row.completed_at));
+  const cohort = selectedBin ? trendPeople.filter(row=>inAnalyticsBin(row,selectedBin,selectedSeries)) : people;
+  const counts = Object.fromEntries(Object.keys(analyticsStates).map(key=>[key,key==="all"?cohort.length:cohort.filter(row=>row.state===key).length]));
+  const visible = selectedState==="all"?cohort:cohort.filter(row=>row.state===selectedState);
+  const chartParams = selectedBin ? {series:selectedSeries,from:selectedBin.from} : {};
+  const withQuery = (path,params={}) => path+"?"+new URLSearchParams(Object.entries({
+    tab:"detail",period,department:selectedDepartment,q:search,state:selectedState,...chartParams,...params,
+  }).filter(([,value])=>value!==""));
+  const analyticsLink=(params,label,active=false)=>`<a class="button button-${active?"primary":"outline"}" href="${html(withQuery("/staff/analytics/",params))}"${active?' aria-current="true"':""}>${label}</a>`;
+  const employeeHeaders=["Сотрудник","Кафедра","Должность","Прогресс","Этапы","Срок","Статус"];
+  if(exportMode){
+    const stages = new Map([...routes.tasks.faculty,localRulesTask].filter(task=>task.position!==13).map(task=>[task.position,{title:task.title,counts:new Map(),late:0}]));
+    for(const employee of visible){
+      const latePositions=new Set(employee.lateStages.map(task=>task.position));
+      for(const task of employee.tasks){
+        const stage=stages.get(task.position); if(!stage)continue;
+        stage.counts.set(task.status,(stage.counts.get(task.status)??0)+1);
+        if(latePositions.has(task.position))stage.late++;
       }
     }
-    const statusPairs = Object.entries(routes.statuses);
-    const stageHeaders = ["Этап", ...statusPairs.map(([, title]) => title), "Просрочено"];
-    const stageRows = Array.from(stages.values(), stage => [
-      stage.title, ...statusPairs.map(([code]) => stage.counts.get(code) ?? 0), stage.late,
-    ]);
-    return reportCsv("onboarding-analytics.csv", [
-      employeeHeaders,
-      ...visible.map(row => [row.full_name, row.department, staffPosition(row), row.percent + "%", row.done + " / " + row.count, row.due_date, analyticsStates[row.state]]),
-      [], stageHeaders, ...stageRows,
-    ]);
+    const statusPairs=Object.entries(routes.statuses);
+    const stageHeaders=["Этап",...statusPairs.map(([,title])=>title),"Просрочено"];
+    const stageRows=Array.from(stages.values(),stage=>[stage.title,...statusPairs.map(([code])=>stage.counts.get(code)??0),stage.late]);
+    return reportCsv("onboarding-analytics.csv",[employeeHeaders,
+      ...visible.map(row=>[row.full_name,row.department,staffPosition(row),row.percent+"%",row.done+" / "+row.count,row.due_date,analyticsStates[row.state]]),
+      [],stageHeaders,...stageRows]);
   }
-  const average = people.length ? Math.round(people.reduce((sum, row) => sum + row.percent, 0) / people.length) + "%" : "—";
-  const kpis = [["Сотрудников", people.length], ["Завершили оформление", counts.archive + counts.finished], ["Средний прогресс", average], ["Просрочены", counts.overdue]];
-  const tag = state => state === "overdue" ? "late" : ["archive", "finished"].includes(state) ? "status-done" : "status-waiting";
-  const headings = headers => headers.map(label => `<th scope="col">${html(label)}</th>`).join("");
-  if(query.get("tab")!=="detail"&&!query.has("state")&&!query.has("period")&&!query.has("series")) return overview(people,account,since,until,query.get("group"),selectedDepartment,departments);
-  return page("Аналитика", `<header class="workspace-heading"><h1>Динамика и маршруты</h1>
-</header>
-<div class="stack">
-<nav class="actions"><a class="button button-outline" href="/staff/analytics/?since=${since}&amp;until=${until}&amp;department=${encodeURIComponent(selectedDepartment)}">Обзор</a><a class="button button-primary" aria-current="page" href="/staff/analytics/?tab=detail">Динамика и маршруты</a></nav>
-<form class="panel form-panel analytics-filters" action="/staff/analytics/" method="get">
-<input type="hidden" name="period" value="${period}"><input type="hidden" name="state" value="${selectedState}">
-<input type="hidden" name="tab" value="detail"><input type="hidden" name="since" value="${since}"><input type="hidden" name="until" value="${until}">${since||until?`<p>Дата создания · ${businessDay(since)||"с начала"} — ${businessDay(until)||"сегодня"}</p>`:""}
-${selectedBin ? `<input type="hidden" name="series" value="${selectedSeries}"><input type="hidden" name="from" value="${selectedBin.from}">` : ""}
-<div class="field"><label for="analytics-search">Поиск по ФИО</label>
-<input id="analytics-search" name="q" type="search" value="${html(search)}" maxlength="120"></div>
-<div class="field"><label for="analytics-department">Кафедра</label>
-<select id="analytics-department" name="department">${chairOptions(selectedDepartment,"Все кафедры",departments)}</select></div>
-<div class="actions"><button class="button button-primary">Применить</button><a href="/staff/analytics/?tab=detail">Сбросить</a></div></form>
-<section class="panel dash-metrics uko-metrics" aria-label="Сводка аналитики">
-${kpis.map(([label, count]) => `<div class="dash-metric"><span>${label}</span><strong>${count}</strong></div>`).join("")}</section>
+  const detail = query.get("tab")==="detail" || query.has("state") || query.has("series");
+  if(!detail) return overview(people,trendPeople,completed,account,period,bins,query.get("group"),selectedDepartment,departments,search);
+  const kpis=[["Создано карточек",people.length,"За выбранный период"],["Завершено за период",completed.length,"По дате завершения"],["Средний прогресс",meanProgress(people),"По созданным за период"],["Просрочено",people.filter(row=>row.overdue).length,"Из созданных за период"]];
+  const tag=state=>state==="overdue"?"late":["archive","finished"].includes(state)?"status-done":"status-waiting";
+  const headings=headers=>headers.map(label=>`<th scope="col">${html(label)}</th>`).join("");
+  return page("Аналитика",`<header class="workspace-heading"><h1>Аналитика</h1></header>
+${analyticsPeriod(period,bins,selectedDepartment,search,departments,true)}
+<div class="stack"><section class="panel dash-metrics uko-metrics" aria-label="Сводка аналитики">
+${kpis.map(([label,count,note])=>`<div class="dash-metric"><span>${label}</span><strong>${count}</strong><small>${note}</small></div>`).join("")}</section>
 <div class="analytics-charts">
-${analyticsTrend(people, bins, `<nav class="actions" aria-label="Период графика">${[7, 30, 90].map(days =>
-  analyticsLink({ period: days, series: "", from: "" }, days + " дней", days === period)).join("")}</nav>`, selectedBin, selectedSeries, withQuery)}
-<section class="panel form-panel stack"><h2>Статусы маршрутов</h2><ul class="analytics-status-list">
-${Object.entries(analyticsStates).filter(([key]) => key !== "all").map(([key, label]) => `<li>
-<a href="${html(withQuery("/staff/analytics/", { state: key }))}"><span>${label}</span><strong>${counts[key]}</strong></a>
-<progress max="${people.length || 1}" value="${counts[key]}" aria-label="${label}"></progress></li>`).join("")}</ul></section>
-</div>
-<section class="panel form-panel analytics-selection" id="analytics-roster"${selectedBin ? ' data-analytics-selection tabindex="-1" aria-labelledby="analytics-roster-heading"' : ""}>
-<div class="panel-heading"><h2 id="analytics-roster-heading">Сотрудники</h2><span>${visible.length} из ${cohort.length}</span></div>
-${selectedBin ? `<p class="actions"><strong>${analyticsSeries[selectedSeries].label} · ${selectedBin.label}</strong>
-${analyticsLink({ series: "", from: "" }, "Сбросить период")}</p>` : ""}
-<nav class="actions attention-filters" aria-label="Статус сотрудников">${Object.entries(analyticsStates).map(([key, label]) =>
-  analyticsLink({ state: key }, label, key === selectedState)).join("")}</nav>
-${visible.length ? `<div class="table-wrap"><table><thead><tr>${headings(employeeHeaders)}</tr></thead><tbody>
-${visible.map(row => `<tr><td><a href="/staff/route/${row.id}/">${html(row.full_name)}</a></td><td>${html(row.department)}</td><td>${html(staffPosition(row))}</td>
-<td>${row.percent}%</td><td>${row.done} / ${row.count}</td><td>${row.due_date ? businessDay(row.due_date) : "—"}</td>
-<td><span class="status ${tag(row.state)}">${analyticsStates[row.state]}</span></td></tr>`).join("")}</tbody></table></div>`
-  : '<p class="muted">По выбранным условиям сотрудников нет.</p>'}</section>
-</div>`, { account });
+${analyticsTrend(trendPeople,bins,selectedBin,selectedSeries,withQuery)}
+<section class="panel form-panel stack"><h2>${selectedBin?"Статусы выбранных маршрутов":"Статусы созданных карточек"}</h2><ul class="analytics-status-list">
+${Object.entries(analyticsStates).filter(([key])=>key!=="all").map(([key,label])=>`<li><a href="${html(withQuery("/staff/analytics/",{state:key}))}"><span>${label}</span><strong>${counts[key]}</strong></a>
+<progress max="${cohort.length||1}" value="${counts[key]}" aria-label="${label}"></progress></li>`).join("")}</ul></section></div>
+<section class="panel form-panel analytics-selection" id="analytics-roster"${selectedBin?' data-analytics-selection tabindex="-1" aria-labelledby="analytics-roster-heading"':""}>
+<div class="panel-heading"><h2 id="analytics-roster-heading">${selectedBin?"Сотрудники · выбранный интервал":"Сотрудники с карточками, созданными за период"}</h2><span>${visible.length} из ${cohort.length}</span></div>
+${selectedBin?`<p class="actions"><strong>${analyticsSeries[selectedSeries].label} · ${selectedBin.label}</strong>${analyticsLink({series:"",from:"",state:"all"},"Сбросить выбор столбика")}</p>`:""}
+<nav class="actions attention-filters" aria-label="Статус сотрудников">${Object.entries(analyticsStates).map(([key,label])=>analyticsLink({state:key},label,key===selectedState)).join("")}</nav>
+${visible.length?`<div class="table-wrap"><table><thead><tr>${headings(employeeHeaders)}</tr></thead><tbody>
+${visible.map(row=>`<tr><td><a href="/staff/route/${row.id}/">${html(row.full_name)}</a></td><td>${html(row.department)}</td><td>${html(staffPosition(row))}</td>
+<td>${row.percent}%</td><td>${row.done} / ${row.count}</td><td>${row.due_date?businessDay(row.due_date):"—"}</td><td><span class="status ${tag(row.state)}">${analyticsStates[row.state]}</span></td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">По выбранным условиям сотрудников нет.</p>'}
+<div class="actions"><a class="button button-outline" href="${html(withQuery("/staff/analytics/export/"))}">Экспорт CSV</a></div></section>
+${analyticsProgressMethod()}</div>`,{account});
 }
+
 
 async function inbox(request, env, account) {
   if (request.method === "POST") {
