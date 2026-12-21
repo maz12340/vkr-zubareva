@@ -1112,7 +1112,8 @@ function daysInWork(employee) {
 
 function staffPage(account, employees, filters, justArchived) {
   const labels = account.category_labels ?? routes.labels;
-  const all = employees.map(employee => {
+  const excludedPositions = new Set(["лаборант", "главный специалист"]);
+  const all = employees.filter(employee => !excludedPositions.has(staffPosition(employee).toLocaleLowerCase("ru"))).map(employee => {
     const tasks = parseTaskStates(employee.task_states);
     return { ...employee, ...routeSummary(tasks, employee, account.demo_access),
       next: nextStage(employee, tasks.map(task => visibleMilitaryTask(employee, task))), started: tasks.some(task => ["done", "review", "returned"].includes(task.status)) };
