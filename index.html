@@ -641,12 +641,9 @@ progress{accent-color:#47855c}progress::-webkit-progress-value{background:#47855
 .analytics-filter-row .field.chair-filter{flex:2 1 270px}
 .analytics-filter-row .actions{flex:0 1 auto}
 .analytics-tabs{margin:0 0 1rem}
-.analytics-method{padding:.75rem 1rem;margin:0 0 1rem;color:var(--muted);font-size:.92rem;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff)}
-.analytics-method p{margin:.7rem 0 0;max-width:85ch;line-height:1.55}
 .analytics-trend-panel .analytics-bars{height:10rem}
 .analytics-trend-panel .analytics-day span{display:block;white-space:nowrap;line-height:1.35}
 .analytics-trend-panel .analytics-legend{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem}
-.analytics-trend-panel .analytics-chart-note{font-size:.87rem}
 .analytics-quality{display:grid;gap:0}
 .analytics-quality a{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 0;border-bottom:1px solid var(--line)}
 .analytics-quality a:last-child{border-bottom:0}
@@ -3753,17 +3750,13 @@ function analyticsPeriod(period, bins, department, search, departments, detail =
   const range = `${businessDay(bins[0].from)} — ${businessDay(bins.at(-1).to)}`;
   const url = (days, tab = detail ? "detail" : "", dep = department, q = search) => html(analyticsUrl(days, dep, q, { tab }));
   return `<section class="panel form-panel stack analytics-period-panel">
-<div class="panel-heading analytics-period-head"><div><h2>Период</h2><p class="muted analytics-range">${range} · ${period} календарных дней, включая сегодня</p></div>
+<div class="panel-heading analytics-period-head"><div><h2>Период</h2><p class="muted analytics-range">${range}</p></div>
 <nav class="actions" aria-label="Период аналитики">${[7,30,90].map(days=>`<a class="button button-${days===period?"primary":"outline"}" href="${url(days)}"${days===period?' aria-current="true"':""}>${days} дней</a>`).join("")}</nav></div>
 <form class="filter-form analytics-filter-row" method="get" action="/staff/analytics/"><input type="hidden" name="period" value="${period}">${detail?'<input type="hidden" name="tab" value="detail">':""}
 <div class="field chair-filter"><label for="analytics-department">Кафедра</label><select name="department" id="analytics-department">${chairOptions(department,"Все кафедры",departments)}</select></div>
 <div class="field"><label for="analytics-search">Поиск по ФИО</label><input id="analytics-search" name="q" type="search" value="${html(search)}" maxlength="120"></div>
 <div class="actions"><button class="button button-primary">Применить</button><a class="button button-outline" href="${url(period,detail?"detail":"","","")}">Сбросить фильтры</a></div></form></section>
 <nav class="actions analytics-tabs" aria-label="Раздел аналитики"><a class="button button-${detail?"outline":"primary"}" href="${url(period,"")}"${detail?"":' aria-current="page"'}>Обзор</a><a class="button button-${detail?"primary":"outline"}" href="${url(period,"detail")}"${detail?' aria-current="page"':""}>Динамика и маршруты</a></nav>`;
-}
-
-function analyticsProgressMethod() {
-  return `<details class="analytics-method"><summary>Как рассчитан средний прогресс</summary><p>Среднее арифметическое индивидуальных процентов оформления сотрудников, чьи карточки созданы за выбранный период, включая завершённые и архивные. Каждый сотрудник имеет одинаковый вес. В демоверсии этапы с фиксированным весом дают по 10%, оставшийся вес распределяется между остальными необходимыми этапами; неприменимые этапы не учитываются. При отсутствии карточек показатель не рассчитывается.</p></details>`;
 }
 
 function analyticsTrend(people, bins, selectedBin, selectedSeries, urlFor) {
@@ -3782,8 +3775,7 @@ function analyticsTrend(people, bins, selectedBin, selectedSeries, urlFor) {
 <p class="analytics-legend"><span class="analytics-created">Создано · <strong>${totals[0]}</strong></span><span class="analytics-completed">Завершено · <strong>${totals[1]}</strong></span></p>
 <ol class="analytics-trend" style="--columns:${bins.length}" aria-label="Созданные и завершённые маршруты по периодам">
 ${bins.map((bin, index) => `<li><div class="analytics-bars">${series.map(([key, { label }], column) =>
-  bar(counts[index][column], key, label, bin)).join("")}</div><span class="analytics-day"><span>${bin.day}</span>${bin.to!==bin.from?`<span>– ${businessDay(bin.to).slice(0,5)}</span>`:""}</span></li>`).join("")}</ol>
-<p class="muted analytics-chart-note">${bins[0].from===bins[0].to?"По дням.":`Интервалы по ${Math.round((bins[0].end-bins[0].start)/86400000)} дней.`} Создание и завершение считаются по датам соответствующих событий. Нажмите на столбик, чтобы открыть карточки.</p>${totals.every(n=>n===0)?'<p class="muted">За выбранный период нет событий.</p>':""}</section>`;
+  bar(counts[index][column], key, label, bin)).join("")}</div><span class="analytics-day"><span>${bin.day}</span>${bin.to!==bin.from?`<span>– ${businessDay(bin.to).slice(0,5)}</span>`:""}</span></li>`).join("")}</ol>${totals.every(n=>n===0)?'<p class="muted">За выбранный период нет событий.</p>':""}</section>`;
 }
 
 function overview(rows, trendPeople, completed, account, period, bins, selected, chair, departments, search) {
@@ -3839,7 +3831,7 @@ function overview(rows, trendPeople, completed, account, period, bins, selected,
   if(group)return page('Аналитика',`<a class="back" href="${url}">К аналитике</a><div class="workspace-heading"><h1>${html(group.label)}</h1><span>Сотрудников · ${group.items.length}</span></div><section class="panel form-panel">${group.items.map(p=>`<a class="fuPerson" href="/staff/route/${p.id}/"><span class="fuAvatar">${html(p.full_name.split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span><span class="fuName"><strong>${html(p.full_name)}</strong><small>${html(p.department)} · ${html(staffPosition(p))}</small></span><span class="status status-${p.finished?'done':'waiting'}">${p.finished?'Завершено':analyticsStates[p.state]}</span><span>${p.percent}%<progress max="100" value="${p.percent}"></progress></span><span class="fuDay">${workDuration(p)} ›</span></a>`).join('')||'Сотрудников нет.'}</section>`,{account});
   const withQuery=(_,params)=>analyticsUrl(period,chair,search,{...params,tab:"detail"});
   return page('Аналитика',`<header class="workspace-heading"><h1>Аналитика</h1></header>${analyticsPeriod(period,bins,chair,search,departments)}
-<div class="fuStats">${stats}</div>${analyticsProgressMethod()}
+<div class="fuStats">${stats}</div>
 ${analyticsTrend(trendPeople,bins,null,"",withQuery)}
 <div class="fuCharts">${charts}</div>`,{account});
 }
@@ -3923,7 +3915,7 @@ ${visible.length?`<div class="table-wrap"><table><thead><tr>${headings(employeeH
 ${visible.map(row=>`<tr><td><a href="/staff/route/${row.id}/">${html(row.full_name)}</a></td><td>${html(row.department)}</td><td>${html(staffPosition(row))}</td>
 <td>${row.percent}%</td><td>${row.done} / ${row.count}</td><td>${row.due_date?businessDay(row.due_date):"—"}</td><td><span class="status ${tag(row.state)}">${analyticsStates[row.state]}</span></td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">По выбранным условиям сотрудников нет.</p>'}
 <div class="actions"><a class="button button-outline" href="${html(withQuery("/staff/analytics/export/"))}">Экспорт CSV</a></div></section>
-${analyticsProgressMethod()}</div>`,{account});
+</div>`,{account});
 }
 
 
